@@ -49,20 +49,96 @@ export interface Seed {
   name?: string;
   freeRoam?: boolean;
   voice?: boolean;
+  /** Concept progress in the version 1 format (stars, best, plays, mastery, last, lenses, visited). */
+  progress?: Record<string, unknown>;
 }
 
-/** A returning learner's save (sound off, tutorial already seen). */
+/**
+ * A returning learner's save (sound off, tutorial already seen). It is a
+ * version 1 save, from before the mastery estimate, so every test that seeds
+ * one also checks that old saves migrate.
+ */
 export function saveFor(o: Seed) {
   return {
     v: 1,
     profile: { name: o.name ?? 'Robo', avatar: 0, grade: o.grade },
     settings: { sfx: false, music: false, voice: !!o.voice, freeRoam: !!o.freeRoam, motion: false },
     xp: 0,
-    progress: {},
+    progress: o.progress ?? {},
     bosses: {},
     badges: [],
     stats: { correct: 0, answered: 1, bestCombo: 0, blitzBest: 0, days: [] },
   };
+}
+
+export const DAY = 86_400_000;
+
+/** A version 1 progress entry: `stars` earned on a quest last played `daysAgo` days ago. */
+export function playedAgo(stars: number, daysAgo: number) {
+  return { stars, best: 0.9, plays: 1, mastery: 0.9, last: Date.now() - daysAgo * DAY, lenses: [], visited: true };
+}
+
+/** Record what the app reads aloud (speech synthesis is stubbed, so nothing plays). */
+export async function recordSpeech(page: Page) {
+  await page.addInitScript(() => {
+    const w = window as any;
+    w.__spoken = [];
+    const speak = (u: { text: string }) => void w.__spoken.push(u.text);
+    if (w.speechSynthesis) {
+      w.speechSynthesis.speak = speak;
+      w.speechSynthesis.cancel = () => {};
+    } else {
+      Object.defineProperty(w, 'speechSynthesis', { value: { speak, cancel: () => {}, getVoices: () => [], onvoiceschanged: null } });
+    }
+    if (!w.SpeechSynthesisUtterance) {
+      w.SpeechSynthesisUtterance = function (this: { text: string }, text: string) {
+        this.text = text;
+      };
+    }
+  });
+}
+
+export async function spoken(page: Page): Promise<string[]> {
+  return page.evaluate(() => (window as any).__spoken ?? []);
+}
+
+export interface PlacementStep {
+  id: string;
+  grade: number;
+  answer: boolean | 'unsure';
+}
+
+/**
+ * Answer the placement check until its summary shows. `knows` gets each
+ * question's concept and grade and returns right, wrong, or 'unsure' (the
+ * "I don't know yet" button). With `finishAfter`, presses "Finish early" then.
+ */
+export async function playPlacement(page: Page, knows: (grade: number, id: string) => boolean | 'unsure', o: { finishAfter?: number } = {}): Promise<PlacementStep[]> {
+  const log: PlacementStep[] = [];
+  const done = page.locator('.plc-done');
+  const run = page.locator('.plc-run');
+  // Sequence number of the last question answered: the first one on screen is taken as it is.
+  let seq = 0;
+  for (let i = 0; i < 20; i++) {
+    await expect
+      .poll(async () => (await done.isVisible()) || ((await run.count()) > 0 && (await live(page)).seq > seq), { message: 'waiting for the next placement question' })
+      .toBe(true);
+    if (await done.isVisible()) break;
+    if (o.finishAfter !== undefined && i >= o.finishAfter) {
+      await page.locator('.plc-early').click();
+      break;
+    }
+    const id = (await run.getAttribute('data-concept'))!;
+    const grade = Number(await run.getAttribute('data-grade'));
+    const cur = await live(page);
+    seq = cur.seq;
+    const k = knows(grade, id);
+    if (k === 'unsure') await page.locator('.plc-unsure').click();
+    else await answer(page, cur.p!, k);
+    log.push({ id, grade, answer: k });
+  }
+  await expect(done).toBeVisible();
+  return log;
 }
 
 /** Seed the save once per tab, before the app loads (reloads keep what the app saved). */

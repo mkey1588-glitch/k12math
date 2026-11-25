@@ -7,7 +7,7 @@ npm install
 npm run dev      # http://localhost:5199
 npm run build    # type-check + production build into dist/
 npm run qa       # validate graph and misconceptions, fuzz every generator, check feedback, compile all TeX
-npm test         # unit tests (Vitest): graph rules, progression, K–12 feedback, problem builder
+npm test         # unit tests (Vitest): graph rules, progression, mastery, placement, review, K–12 feedback, problem builder
 npm run e2e      # end-to-end tests (Playwright) at phone, tablet and desktop sizes
 npm run ci       # type-check + QA (RUNS=150) + unit tests + build
 npm run map      # regenerate docs/CURRICULUM_MAP.md
@@ -25,6 +25,7 @@ The first `npm run e2e` needs Playwright's browser: `npx playwright install chro
 | **Stage-tailored teaching** | Four learner stages (Explorer K–2, Builder 3–5, Strategist 6–8, Theorist 9–12, after Piaget, Bruner and Concrete→Pictorial→Abstract). Lenses reorder for the learner; Explorers get read-aloud, picture answers and no timer. |
 | **36 interactives** | 2D animations (number lines, fraction lab, balance scale, grapher, unit circle, Galton board, Riemann sums, slope fields…) and 3D models (base-ten blocks, folding nets, unit-cube volume, live cross-sections, solids of revolution, cone-vs-cylinder pouring, conic slicer). |
 | **Game layer** | Adaptive quests with hearts, combos and levels; 60-second Blitz fluency rounds; 13 realm bosses (procedural 3D creatures); stars, XP, levels, 15 badges, unlock reveals; synthesized music and sound effects. |
+| **Start in the right place, remember** | A mastery estimate per concept (Bayesian Knowledge Tracing) updated by every answer. An optional 10–15-question placement check walks the prerequisite graph and marks what the learner already knows as *assumed known* (☆), so paths skip it. Earned stars fade along a forgetting curve (reviews after 1, 3, 7, 14, 30 days) and come back in a daily Review Orbit. |
 
 ## Project layout
 
@@ -33,9 +34,10 @@ src/data/curriculum/*.ts   203 concepts (content + problem generators), one file
 src/data/misconceptions.ts misconception catalog (K–12) behind tagged wrong answers
 src/data/threads.ts        big-idea threads
 src/data/meta.ts           strands, learner stages, lenses, realms & bosses
-src/graph/graph.ts         dependency graph: unlocks, paths, recommendations, validation
+src/graph/graph.ts         dependency graph: known/assumed status, estimate, unlocks, paths, recommendations, validation
+src/game/                  progression (stars, XP, badges), mastery model, spaced review, placement check
 src/scenes/                3D galaxy atlas and boss scenes (Three.js)
-src/screens/               title, onboarding, atlas, lesson, challenge, results, boss, chart, profile
+src/screens/               title, onboarding, placement, atlas, lesson, challenge, results, boss, review, chart, profile
 src/widgets/w/*.ts         interactives (see src/widgets/CATALOG.md)
 scripts/qa.ts              curriculum QA (365k generated problems checked at RUNS=600)
 tests/                     unit tests (Vitest)

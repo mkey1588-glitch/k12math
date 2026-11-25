@@ -14,6 +14,7 @@ import { renderProblem, answerHtml, answerText, type ProblemView } from '../chal
 import { misconceptionFor, misNote, explainBlock } from '../challenges/feedback';
 import { makeProblem } from './challenge';
 import { recordBoss } from '../game/progression';
+import { recordProblem } from '../game/mastery';
 import { BossScene } from '../scenes/boss3d';
 import { world } from '../world';
 import type { Level, Problem } from '../data/types';
@@ -34,6 +35,9 @@ route('boss', 'dim', (root, grade: number) => {
   let over = false;
   let view: ProblemView | null = null;
   let cur: Problem | null = null;
+  /** Concept and level of the question on screen (every answer updates that concept's estimate). */
+  let curId = '';
+  let curLevel: Level = 1;
   /** True from an answer until the next question: the clock is paused and answers are ignored. */
   let waiting = false;
   let qStart = 0;
@@ -74,6 +78,8 @@ route('boss', 'dim', (root, grade: number) => {
     const lvl = (mastered(c.id) ? 2 : 1) as Level;
     const p = makeProblem(c, rng, lvl, seen);
     cur = p;
+    curId = c.id;
+    curLevel = lvl;
     waiting = false;
     view = renderProblem(p, {
       onAnswer: (ok, choice) => answered(ok, p, choice),
@@ -91,6 +97,7 @@ route('boss', 'dim', (root, grade: number) => {
     if (over || waiting) return;
     waiting = true;
     hush();
+    recordProblem(curId, p, ok, { level: curLevel, source: 'boss' });
     let cont: HTMLButtonElement | null = null;
     if (ok) {
       correct++;

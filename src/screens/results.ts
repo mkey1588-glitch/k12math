@@ -5,7 +5,7 @@ import { say } from '../core/speech';
 import { learnerStage } from '../core/state';
 import { confetti } from '../core/fx';
 import { hud } from '../ui/hud';
-import { get, recommendations } from '../graph/graph';
+import { get, recommendations, weakestPrereq } from '../graph/graph';
 import { DOMAINS, STAGES } from '../data/meta';
 import { badgeInfo, type RunOutcome } from '../game/progression';
 import { conceptChip } from './atlas';
@@ -26,7 +26,9 @@ route('results', 'dim', (root, a: { id: string; mode: 'quest' | 'blitz'; outcome
         : a.mode === 'blitz'
           ? 'Speed builds fluency. Fluency frees your mind for bigger ideas.'
           : `Score 50% or more to earn a star on “${c.title}”.`;
-  const next = o.unlocked[0] ?? recommendations(1)[0];
+  // No star from a quest: the next step is the prerequisite the learner is least sure of.
+  const weak = a.mode === 'quest' && o.stars === 0 ? weakestPrereq(c.id) : undefined;
+  const next = weak ?? o.unlocked[0] ?? recommendations(1)[0];
   const card = h(
     'div',
     { class: 'res-card panel scroll', style: { '--dom': DOMAINS[c.domain].color } },
@@ -41,6 +43,15 @@ route('results', 'dim', (root, a: { id: string; mode: 'quest' | 'blitz'; outcome
       h('div', null, h('b', { style: { color: 'var(--gold)' } }, `+${o.xp}`), h('small', null, 'XP')),
     ),
     o.leveledUp ? h('div', { class: 'unlocks' }, h('h4', null, `🎉 Level up! You reached level ${o.level}`)) : null,
+    weak
+      ? h(
+          'div',
+          { class: 'unlocks weak-step' },
+          h('h4', null, '🧱 Build up first'),
+          h('p', { class: 'muted', style: { margin: '0 0 8px' } }, `“${c.title}” builds on “${weak.title}”, and that is the building block you are least sure of. A quest there will make this one easier.`),
+          h('div', { class: 'chips', style: { justifyContent: 'center' } }, conceptChip(weak.id, (id) => go('lesson', id))),
+        )
+      : null,
     o.unlocked.length
       ? h(
           'div',
@@ -66,7 +77,7 @@ route('results', 'dim', (root, a: { id: string; mode: 'quest' | 'blitz'; outcome
       h('button', { class: 'btn', onclick: () => (sfx.click(), go('challenge', { id: c.id, mode: a.mode })) }, '🔁 Retry'),
       h('button', { class: 'btn', onclick: () => (sfx.click(), go('lesson', c.id)) }, '📖 Lesson'),
       h('button', { class: 'btn btn-primary', onclick: () => (sfx.whoosh(), go('atlas', { focus: o.unlocked[0]?.id ?? c.id })) }, '🌌 Atlas'),
-      next && next.id !== c.id ? h('button', { class: 'btn btn-gold', onclick: () => (sfx.select(), go('lesson', next.id)) }, `Next: ${next.title} →`) : null,
+      next && next.id !== c.id ? h('button', { class: 'btn btn-gold', onclick: () => (sfx.select(), go('lesson', next.id)) }, `${weak ? 'Build up' : 'Next'}: ${next.title} →`) : null,
     ),
   );
   root.classList.add('results');

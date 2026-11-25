@@ -5,8 +5,14 @@ import { sfx } from '../core/audio';
 import { say } from '../core/speech';
 import { AVATARS, avatarSvg, mascotSvg } from '../ui/art';
 import { STAGES, stageForGrade, REALMS, LENS_INFO } from '../data/meta';
+import { mountPlacement } from './placement';
 import type { StageId } from '../data/types';
 
+/**
+ * Onboarding: name and companion → grade → placement check (optional) → how the Atlas works.
+ * The profile is saved when the learner leaves the grade step, so the
+ * placement check can read the grade and record what it finds.
+ */
 route(
   'onboarding',
   'dim',
@@ -17,12 +23,16 @@ route(
     let avatar = Math.floor(Math.random() * AVATARS.length);
     let grade = 3;
     let step = 0;
+    let committed = false;
+    let stopPlacement: (() => void) | null = null;
     const card = h('div', { class: 'onb-card panel scroll' });
     root.appendChild(card);
 
-    const steps = () => h('div', { class: 'onb-steps' }, ...[0, 1, 2].map((i) => h('i', { class: i <= step ? 'on' : '' })));
+    const steps = () => h('div', { class: 'onb-steps' }, ...[0, 1, 2, 3].map((i) => h('i', { class: i <= step ? 'on' : '' })));
 
     const render = () => {
+      stopPlacement?.();
+      stopPlacement = null;
       clear(card);
       card.appendChild(steps());
       if (step === 0) {
@@ -60,6 +70,15 @@ route(
           stageCard(st.id),
           h('div', { class: 'onb-foot' }, h('button', { class: 'btn', onclick: () => ((step = 0), render()) }, '← Back'), h('button', { class: 'btn btn-primary', onclick: next }, 'Next →')),
         );
+      } else if (step === 2) {
+        // Optional placement check: skip it, or answer 10–15 questions so the Atlas starts in the right place.
+        const host = h('div');
+        card.appendChild(host);
+        stopPlacement = mountPlacement(host, {
+          back: () => ((step = 1), render()),
+          skipLabel: 'Skip for now',
+          onDone: () => ((step = 3), render()),
+        });
       } else {
         const free = h('button', { class: 'switch' + (save().settings.freeRoam ? ' on' : '') }) as HTMLButtonElement;
         free.onclick = () => {
@@ -82,7 +101,7 @@ route(
           h(
             'div',
             { class: 'onb-foot' },
-            h('button', { class: 'btn', onclick: () => ((step = 1), render()) }, '← Back'),
+            h('button', { class: 'btn', onclick: () => ((step = 2), render()) }, '← Back'),
             h('button', { class: 'btn btn-primary btn-lg', onclick: finish }, '🚀 Enter the Atlas'),
           ),
         );
@@ -108,23 +127,30 @@ route(
     function next() {
       sfx.click();
       if (step === 0 && !name.trim()) name = AVATARS[avatar].name + ' Explorer';
+      if (step === 1) commitProfile();
       step++;
       render();
       if (step === 1) say('What grade are you in?');
     }
 
-    function finish() {
-      sfx.select();
-      if (prev && prev.name !== name.trim()) {
+    /** Save the profile (once per visit a different explorer starts a fresh save). Safe to repeat. */
+    function commitProfile() {
+      if (!committed && prev && prev.name !== name.trim()) {
         // A different explorer: start a fresh save but keep device settings.
         const keep = { ...save().settings };
         resetAll();
         load();
         Object.assign(save().settings, keep);
       }
+      committed = true;
       setProfile({ name: name.trim().slice(0, 18) || 'Explorer', avatar, grade });
       save().settings.voice = stageForGrade(grade) === 1;
       persist();
+    }
+
+    function finish() {
+      sfx.select();
+      commitProfile();
       go('atlas', { tutorial: true });
     }
 
@@ -134,5 +160,6 @@ route(
       grade = prev.grade;
     }
     render();
+    return () => stopPlacement?.();
   },
 );

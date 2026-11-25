@@ -11,6 +11,7 @@ import { get, dependents, related, threadsOf, status, missingPrereqs } from '../
 import { DOMAINS, STAGES, LENS_INFO, gradeLabel, gradeShort } from '../data/meta';
 import { mountWidget, widgetLabel } from '../widgets';
 import { noteLens, noteVisit } from '../game/progression';
+import { isFading } from '../game/mastery';
 import { THREADS } from '../data/threads';
 import type { Concept, Lens } from '../data/types';
 
@@ -58,7 +59,10 @@ route('lesson', 'dim', (root, id: string) => {
         h('span', { class: 'tag', style: { '--c': '#7c9cff' } }, gradeLabel(c.grade)),
         h('span', { class: 'tag', style: { '--c': dom.color } }, `${dom.icon} ${dom.short}`),
         ...c.std.slice(0, 4).map((s) => h('span', { class: 'tag', style: { '--c': '#64748b' }, title: 'Standard' }, s)),
-        h('span', { html: starsHtml(stars(id)) }),
+        status(id) === 'assumed'
+          ? h('span', { class: 'tag tag-assumed', style: { '--c': 'var(--assumed)' }, title: 'From your placement check. Earn stars with the quest.' }, '☆ Assumed known')
+          : h('span', { html: starsHtml(stars(id)) }),
+        status(id) === 'mastered' && isFading(id) ? h('span', { class: 'tag', style: { '--c': 'var(--fading)' }, title: 'Review it in the Review Orbit' }, '★ Fading') : null,
         p?.plays ? h('span', { class: 'faint', style: { fontSize: '.8rem' } }, `best ${Math.round(p.best * 100)}% · ${p.plays} play${p.plays > 1 ? 's' : ''}`) : null,
       ),
     ),
@@ -245,8 +249,9 @@ function connectionMap(c: Concept): HTMLElement {
     const st = status(id);
     const fill = me ? col : 'rgba(255,255,255,0.05)';
     const tcol = me ? '#0a0f2b' : st === 'locked' ? '#7c86b5' : '#eef1ff';
-    const badge = st === 'mastered' ? ' ★' : '';
-    return `<g class="node" data-id="${id}"><rect x="${x}" y="${y}" width="${bw}" height="${bh}" rx="9" fill="${fill}" stroke="${col}" stroke-width="${me ? 0 : 1.5}"/>
+    const badge = st === 'mastered' ? ' ★' : st === 'assumed' ? ' ☆' : '';
+    const dash = st === 'assumed' && !me ? ' stroke-dasharray="5 3"' : '';
+    return `<g class="node" data-id="${id}"><rect x="${x}" y="${y}" width="${bw}" height="${bh}" rx="9" fill="${fill}" stroke="${col}" stroke-width="${me ? 0 : 1.5}"${dash}/>
     <text x="${x + bw / 2}" y="${y + bh / 2 + 4}" text-anchor="middle" fill="${tcol}" font-size="12" font-weight="800">${escapeXml(trunc(cc.title))}${badge}</text>
     <text x="${x + bw - 6}" y="${y - 3}" text-anchor="end" fill="#6f7aa8" font-size="9" font-weight="800">${gradeShort(cc.grade)}</text></g>`;
   };

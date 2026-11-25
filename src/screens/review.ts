@@ -1,0 +1,184 @@
+/**
+ * Review Orbit: a short daily round of about 5 interleaved questions from
+ * fading stars (at most 10 a day). A right answer restores the star and moves
+ * its next review further out (1 → 3 → 7 → 14 → 30 days); a miss brings it
+ * back tomorrow. Stars are never taken away.
+ */
+import { h, clear } from '../core/dom';
+import { route, go } from '../app';
+import { md } from '../core/markup';
+import { sfx } from '../core/audio';
+import { say, hush } from '../core/speech';
+import { addXP, learnerStage, persist, save } from '../core/state';
+import { confetti, sparksAt } from '../core/fx';
+import { Rng } from '../core/rng';
+import { hud } from '../ui/hud';
+import { get } from '../graph/graph';
+import { DOMAINS, STAGES } from '../data/meta';
+import { renderProblem, answerHtml, answerText, type ProblemView } from '../challenges/render';
+import { misconceptionFor, misNote, explainBlock } from '../challenges/feedback';
+import { makeProblem } from './challenge';
+import { orbitPlan, recordProblem, reviewAnswer, reviewBudget, fadingStars } from '../game/mastery';
+import { conceptChip } from './atlas';
+import { world } from '../world';
+import type { Level, Problem } from '../data/types';
+
+const LEVEL: Level = 2;
+const XP_EACH = 8;
+
+route('review', 'dim', (root) => {
+  const st = STAGES[learnerStage()];
+  const plan = orbitPlan();
+  const rng = new Rng();
+  const seen = new Set<string>();
+  const results: boolean[] = [];
+  const missed = new Set<string>();
+  let i = 0;
+  let view: ProblemView | null = null;
+  let hinted = false;
+
+  const top = hud({ back: { label: 'Atlas', onClick: () => go('atlas') } });
+  const track = h('div', { class: 'track' });
+  const area = h('div', { class: 'rev-area' });
+  const head = h('div', { class: 'chal-top panel' }, h('span', { class: 'tag', style: { '--c': '#fcd34d' } }, '🪐 Review Orbit'), track);
+  const wrap = h('div', { class: 'chal rev', style: { '--dom': '#fcd34d' } }, head, area);
+  root.append(top, wrap);
+
+  function renderTrack() {
+    clear(track);
+    const pct = (k: number) => (k / Math.max(1, plan.length)) * 100;
+    track.append(h('div', { class: 'rail' }), h('div', { class: 'fill', style: { width: pct(i) + '%' } }));
+    for (let k = 0; k < plan.length; k++) track.appendChild(h('div', { class: 'pip ' + (results[k] === true ? 'ok' : results[k] === false ? 'bad' : ''), style: { left: pct(k + 0.5) + '%' } }));
+    track.appendChild(h('div', { class: 'goal' }, '🪐'));
+  }
+
+  function next() {
+    view?.destroy();
+    clear(area);
+    if (i >= plan.length) return end();
+    const c = get(plan[i])!;
+    const dom = DOMAINS[c.domain];
+    hinted = false;
+    const p = makeProblem(c, rng, LEVEL, seen);
+    view = renderProblem(p, {
+      onAnswer: (ok, choice) => answered(c.id, ok, p, choice),
+      stage: st.id,
+      label: `${dom.icon} ${c.title} · ${i + 1} of ${plan.length}`,
+      color: dom.color,
+      onSay: () => say(p.q, true),
+    });
+    view.el.dataset.concept = c.id;
+    area.appendChild(view.el);
+    if (p.hint) {
+      const hint = h('button', { class: 'btn btn-sm hint-btn', style: { alignSelf: 'center' } }, '💡 Hint');
+      hint.onclick = () => {
+        sfx.click();
+        hint.replaceWith(h('div', { class: 'hint-text', role: 'status', html: md('💡 ' + p.hint!) }));
+        hinted = true;
+        if (st.voice) say(p.hint!);
+      };
+      view.el.appendChild(hint);
+    }
+    renderTrack();
+    if (st.voice) say(p.q);
+  }
+
+  function answered(id: string, ok: boolean, p: Problem, choice?: number) {
+    hush();
+    recordProblem(id, p, ok, { level: LEVEL, source: 'review', hinted });
+    reviewAnswer(id, ok);
+    results[i] = ok;
+    if (!ok) missed.add(id);
+    i++;
+    renderTrack();
+    const mis = ok ? null : misconceptionFor(p, choice);
+    const c = get(id)!;
+    if (ok) {
+      sfx.correct(results.filter(Boolean).length);
+      if (view) sparksAt(view.el, '#fcd34d', 26);
+    } else sfx.wrong();
+    const cont = h('button', { class: 'btn btn-primary' }, i >= plan.length ? 'See your orbit →' : 'Next →');
+    cont.onclick = () => (sfx.click(), next());
+    area.appendChild(
+      h(
+        'div',
+        { class: 'feedback panel ' + (ok ? 'ok' : 'no') },
+        h('div', { class: 'big' }, ok ? '🌟' : '🤔'),
+        h(
+          'div',
+          { class: 'msg' },
+          h('b', null, ok ? `“${c.title}” shines again!` : 'Not quite. This star will come back tomorrow.'),
+          !ok ? h('div', { html: `The answer is <b>${answerHtml(p)}</b>.` }) : null,
+          mis ? misNote(mis) : null,
+          p.explain ? explainBlock(p.explain) : null,
+        ),
+        cont,
+      ),
+    );
+    if (st.voice) {
+      const ans = answerText(p).startsWith('<') ? 'shown on screen' : answerText(p);
+      say(ok ? `${c.title} shines again!` : [mis?.say, `The answer is ${ans}.`, p.explain].filter(Boolean).join(' '));
+    }
+    setTimeout(() => cont.focus(), 50);
+  }
+
+  function end() {
+    world.galaxy?.refreshStatus();
+    const right = results.filter(Boolean).length;
+    const concepts = [...new Set(plan)];
+    const restored = concepts.filter((id) => !missed.has(id));
+    const s = save();
+    s.stats.correct += right;
+    s.stats.answered += results.length;
+    persist();
+    const xp = right * XP_EACH;
+    if (xp) addXP(xp);
+    if (restored.length) confetti();
+    const more = orbitPlan().length > 0;
+    const left = reviewBudget();
+    const chipRow = (ids: string[]) => h('div', { class: 'chips', style: { justifyContent: 'center' } }, ...ids.map((id) => conceptChip(id, (x) => go('lesson', x))));
+    const card = h(
+      'div',
+      { class: 'res-card panel scroll rev-done' },
+      h('h2', null, restored.length === concepts.length ? 'Every star shines!' : 'Orbit complete'),
+      h('div', { style: { fontSize: '3.4rem', margin: '10px 0' } }, '🪐'),
+      h('p', { class: 'muted' }, `You answered ${right} of ${results.length} right and earned ${xp} XP. Each review makes a memory last longer: the next one waits days, then weeks.`),
+      restored.length ? h('div', { class: 'unlocks' }, h('h4', null, `🌟 Restored`), chipRow(restored)) : null,
+      missed.size ? h('div', { class: 'unlocks' }, h('h4', null, '🔁 Back tomorrow'), chipRow([...missed])) : null,
+      h('p', { class: 'faint', style: { fontSize: '.85rem' } }, left ? `${left} review question${left === 1 ? '' : 's'} left today.` : 'That is all the reviewing for today. Come back tomorrow!'),
+      h(
+        'div',
+        { class: 'res-actions' },
+        more ? h('button', { class: 'btn', onclick: () => (sfx.click(), go('review')) }, '🪐 Another orbit') : null,
+        h('button', { class: 'btn btn-primary', onclick: () => (sfx.whoosh(), go('atlas')) }, '🌌 Atlas'),
+      ),
+    );
+    clear(area);
+    head.remove();
+    area.appendChild(card);
+    if (st.voice) say(`Orbit complete! You answered ${right} of ${results.length} right.`);
+  }
+
+  if (!plan.length) {
+    const fading = fadingStars().length;
+    area.appendChild(
+      h(
+        'div',
+        { class: 'res-card panel rev-done' },
+        h('h2', null, fading ? 'Done for today' : 'All stars are bright'),
+        h('div', { style: { fontSize: '3.4rem', margin: '10px 0' } }, fading ? '🌙' : '✨'),
+        h('p', { class: 'muted' }, fading ? `You reviewed the most stars allowed for one day. ${fading} more will wait until tomorrow.` : 'Nothing is fading right now. Stars you earn start to dim after a day; come back then to keep them bright.'),
+        h('div', { class: 'res-actions' }, h('button', { class: 'btn btn-primary', onclick: () => go('atlas') }, '🌌 Atlas')),
+      ),
+    );
+    head.remove();
+  } else {
+    sfx.setMood('quest');
+    next();
+  }
+  return () => {
+    view?.destroy();
+    top.destroy();
+    sfx.setMood('calm');
+  };
+});

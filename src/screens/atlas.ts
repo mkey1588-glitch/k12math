@@ -7,12 +7,21 @@ import { say } from '../core/speech';
 import { save, stars, persist, bus } from '../core/state';
 import { hud } from '../ui/hud';
 import { mascotSvg, ringSvg, starsHtml } from '../ui/art';
-import { ALL, get, status, dependents, related, threadsOf, pathTo, recommendations, gradeProgress, byDomain, missingPrereqs, mastered } from '../graph/graph';
+import { ALL, get, status, dependents, related, threadsOf, pathTo, recommendations, repairSteps, gradeProgress, byDomain, missingPrereqs, mastered, assumed, ancestors } from '../graph/graph';
 import { DOMAINS, DOMAIN_ORDER, REALMS, gradeLabel, gradeShort } from '../data/meta';
 import { THREADS } from '../data/threads';
 import { bossReady, bossDefeated } from '../game/progression';
+import { isFading, fadingStars, orbitPlan, starGlow } from '../game/mastery';
 import type { DomainId } from '../data/types';
 import { md1 } from '../core/markup';
+
+/** The star mark for a concept: ★ earned (dim when fading), ☆ assumed known, 🔒 locked. */
+export function statusMark(id: string): HTMLElement | string | null {
+  const st = status(id);
+  if (st === 'mastered') return h('span', { class: 'mark-star' + (isFading(id) ? ' fading' : ''), title: isFading(id) ? 'Earned, fading: review it' : 'Earned' }, '★');
+  if (st === 'assumed') return h('span', { class: 'mark-assumed', title: 'Assumed known from your placement check' }, '☆');
+  return st === 'locked' ? '🔒' : null;
+}
 
 export function conceptChip(id: string, onClick: (id: string) => void): HTMLElement {
   const c = get(id);
@@ -20,10 +29,10 @@ export function conceptChip(id: string, onClick: (id: string) => void): HTMLElem
   const st = status(id);
   return h(
     'button',
-    { class: 'chip' + (st === 'locked' ? ' locked' : ''), style: { '--c': DOMAINS[c.domain].color }, onclick: () => (sfx.click(), onClick(id)), title: `${gradeLabel(c.grade)} · ${DOMAINS[c.domain].short}` },
+    { class: 'chip' + (st === 'locked' ? ' locked' : st === 'assumed' ? ' assumed' : ''), style: { '--c': DOMAINS[c.domain].color }, onclick: () => (sfx.click(), onClick(id)), title: `${gradeLabel(c.grade)} · ${DOMAINS[c.domain].short}` },
     h('span', { class: 'dot' }),
     c.title,
-    st === 'mastered' ? h('span', { style: { color: 'var(--gold)' } }, '★') : st === 'locked' ? '🔒' : null,
+    statusMark(id),
   );
 }
 
@@ -45,7 +54,7 @@ route(
     const top = hud({ search: () => openSearch(), extra: [sideToggle, overviewBtn, chartBtn] });
     const recsLabel = h('div', { class: 'recs-label' }, '✦ Recommended next');
     const recs = h('div', { class: 'recs' });
-    const hint = h('div', { class: 'legend-hint hide-sm', html: '<b>Drag</b> to orbit · <b>Scroll</b> to zoom · <b>Click</b> a star · <b>Double-click</b> to open<br><span style="color:#38e1ff">━ builds on</span> &nbsp; <span style="color:#ffb347">━ leads to</span> &nbsp; <span style="color:var(--gold)">◯ mastered</span>' });
+    const hint = h('div', { class: 'legend-hint hide-sm', html: '<b>Drag</b> to orbit · <b>Scroll</b> to zoom · <b>Click</b> a star · <b>Double-click</b> to open<br><span style="color:#38e1ff">━ builds on</span> &nbsp; <span style="color:#ffb347">━ leads to</span> &nbsp; <span style="color:var(--gold)">◯ mastered</span> &nbsp; <span style="color:var(--fading)">◯ fading</span> &nbsp; <span style="color:var(--assumed)">◌ assumed known</span>' });
     root.append(top, side, recsLabel, recs, hint);
 
     /* ---------------- side panel ---------------- */
@@ -86,7 +95,7 @@ route(
               'div',
               { class: 'realm-item', onclick: () => (sfx.whoosh(), g.select(null, false), card?.remove(), g.focusRing(r.grade)) },
               h('div', { class: 'badge-g', html: ringSvg(p.pct, isMine ? '#fcd34d' : '#7c9cff') + `<span>${gradeShort(r.grade)}</span>` }),
-              h('div', null, h('div', { class: 'nm' }, r.title, isMine ? ' 📍' : ''), h('div', { class: 'sub' }, `${r.name} · ${p.done}/${p.total} mastered`)),
+              h('div', null, h('div', { class: 'nm' }, r.title, isMine ? ' 📍' : ''), h('div', { class: 'sub' }, `${r.name} · ${p.done}/${p.total} mastered${p.assumed ? ` · ${p.assumed} ☆` : ''}`)),
               bossBtn,
             ),
           );
@@ -174,6 +183,21 @@ route(
       const missing = missingPrereqs(id);
       const chips = (ids: string[]) => h('div', { class: 'chips' }, ...ids.map((x) => conceptChip(x, (y) => select(y))));
       const path = pathTo(id);
+      const fading = st === 'mastered' && isFading(id);
+      const skipped = [...ancestors(id)].filter((a) => assumed(a)).length;
+      const myGrade = save().profile?.grade ?? 0;
+      // Without a placement check, a path can start far below the learner's grade: offer the check.
+      const offerPlacement = !save().placement && path.some((pid) => get(pid)!.grade < myGrade - 1);
+      const statusText =
+        st === 'mastered'
+          ? fading
+            ? 'Mastered · fading: a quick review brings it back'
+            : 'Mastered'
+          : st === 'assumed'
+            ? 'Assumed known from your placement check'
+            : st === 'available'
+              ? 'Ready to explore'
+              : 'Locked: build the foundations first';
       const el = h(
         'aside',
         { class: 'ccard panel scroll', style: { '--dom': dom.color } },
@@ -182,25 +206,32 @@ route(
         h('h2', null, c.title),
         h(
           'div',
-          { class: 'status-line' },
-          h('span', { html: starsHtml(stars(id)) }),
-          st === 'mastered' ? 'Mastered' : st === 'available' ? 'Ready to explore' : 'Locked: build the foundations first',
+          { class: 'status-line', dataset: { status: fading ? 'fading' : st } },
+          st === 'assumed'
+            ? h('span', { class: 'stars assumed-stars', title: 'Assumed known' }, '☆')
+            : h('span', { class: fading ? 'stars-fading' : '', style: fading ? { opacity: String(0.35 + 0.65 * starGlow(id)) } : undefined, html: starsHtml(stars(id)) }),
+          statusText,
         ),
         h('p', { class: 'sum', html: md1(c.summary) }),
         h('div', { class: 'big-idea', html: '💡 ' + md1(c.bigIdea) }),
+        fading && orbitPlan().length ? h('button', { class: 'btn btn-sm btn-gold', onclick: () => (sfx.select(), go('review')) }, '🪐 Review it in the Review Orbit') : null,
         st === 'locked' && missing.length
-          ? h('div', { class: 'lock-note' }, `Builds on ${missing.length} idea${missing.length > 1 ? 's' : ''} you haven't mastered yet. Start with “${get(path[0])?.title}”, or peek inside anyway.`)
+          ? h('div', { class: 'lock-note' }, `Builds on ${missing.length} idea${missing.length > 1 ? 's' : ''} you don't know yet. Start with “${get(path[0])?.title}”, or peek inside anyway.`)
           : null,
         pathMode && path.length > 1
           ? h(
               'div',
-              null,
+              { class: 'path-list' },
               h('h5', null, `Your learning path · ${path.length} steps`),
+              skipped ? h('div', { class: 'faint path-skip', style: { fontSize: '.82rem', marginBottom: '4px' } }, `☆ Skipping ${skipped} idea${skipped > 1 ? 's' : ''} you already know.`) : null,
               h(
                 'ol',
                 { style: { margin: 0, paddingLeft: '22px', fontSize: '.9rem' } },
-                ...path.map((pid) => h('li', null, h('a', { href: '#', onclick: (e: Event) => (e.preventDefault(), select(pid)) }, get(pid)!.title), h('span', { class: 'faint' }, ' · ' + gradeShort(get(pid)!.grade)))),
+                ...path.map((pid) => h('li', { dataset: { id: pid } }, h('a', { href: '#', onclick: (e: Event) => (e.preventDefault(), select(pid)) }, get(pid)!.title), h('span', { class: 'faint' }, ' · ' + gradeShort(get(pid)!.grade)))),
               ),
+              offerPlacement
+                ? h('div', { class: 'lock-note path-offer' }, 'Already know the early steps? ', h('a', { href: '#', onclick: (e: Event) => (e.preventDefault(), sfx.click(), go('placement', { from: 'atlas' })) }, 'Take the placement check'), ' (10–15 questions) and your path will skip them.')
+                : null,
             )
           : null,
         c.prereqs.length ? h('div', null, h('h5', null, '⬅ Builds on'), chips(c.prereqs)) : h('div', null, h('h5', null, '⬅ Builds on'), h('div', { class: 'faint', style: { fontSize: '.85rem' } }, 'Nothing: this is a starting point!')),
@@ -217,7 +248,7 @@ route(
         h(
           'div',
           { class: 'col', style: { marginTop: '6px' } },
-          h('button', { class: 'btn btn-primary', onclick: () => openLesson(id) }, st === 'locked' ? '👀 Peek inside' : st === 'mastered' ? '🔁 Revisit lesson' : '🚀 Begin quest'),
+          h('button', { class: 'btn btn-primary', onclick: () => openLesson(id) }, st === 'locked' ? '👀 Peek inside' : st === 'mastered' ? '🔁 Revisit lesson' : st === 'assumed' ? '⭐ Earn its stars' : '🚀 Begin quest'),
           path.length > 1 && !pathMode
             ? h('button', { class: 'btn btn-sm', onclick: () => (sfx.click(), g.showPath(path), card?.remove(), (card = showConceptCard(id, true))) }, `🧭 Show my path here (${path.length} steps)`)
             : null,
@@ -249,7 +280,7 @@ route(
               { style: { marginBottom: '6px' } },
               h('a', { href: '#', onclick: (e: Event) => (e.preventDefault(), select(sid)) }, c.title),
               h('span', { class: 'faint', style: { fontSize: '.82rem' } }, ` · ${gradeLabel(c.grade)} `),
-              mastered(sid) ? h('span', { style: { color: 'var(--gold)' } }, '★') : null,
+              mastered(sid) || assumed(sid) ? statusMark(sid) : null,
             );
           }),
         ),
@@ -262,15 +293,30 @@ route(
     function renderRecs() {
       clear(recs);
       const list = recommendations(10);
-      recsLabel.style.display = list.length ? '' : 'none';
-      for (const c of list) {
-        const dom = DOMAINS[c.domain];
+      const repair = new Map(repairSteps().map((r) => [r.id, r.for]));
+      const plan = orbitPlan();
+      const fading = fadingStars().length;
+      recsLabel.style.display = list.length || plan.length ? '' : 'none';
+      if (plan.length) {
+        // The daily Review Orbit leads the row whenever stars are fading (and today's cap allows).
         recs.appendChild(
           h(
             'div',
-            { class: 'rec panel', style: { '--c': dom.color }, onclick: () => select(c.id) },
+            { class: 'rec panel review-rec', style: { '--c': '#fcd34d' }, onclick: () => (sfx.select(), go('review')) },
+            h('div', { class: 't' }, '🪐 Review Orbit'),
+            h('div', { class: 's' }, `${fading} star${fading === 1 ? '' : 's'} fading · ${plan.length} questions`),
+          ),
+        );
+      }
+      for (const c of list) {
+        const dom = DOMAINS[c.domain];
+        const fix = repair.get(c.id);
+        recs.appendChild(
+          h(
+            'div',
+            { class: 'rec panel' + (fix ? ' repair-rec' : ''), style: { '--c': dom.color }, onclick: () => select(c.id) },
             h('div', { class: 't' }, c.title),
-            h('div', { class: 's' }, `${dom.icon} ${dom.short} · ${gradeLabel(c.grade)}`),
+            h('div', { class: 's' }, fix ? `🧱 Builds up “${get(fix)!.title}”` : `${dom.icon} ${dom.short} · ${gradeLabel(c.grade)}`),
           ),
         );
       }

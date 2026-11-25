@@ -11,7 +11,10 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { ALL, byId, ancestors, descendants, status, dependents } from '../graph/graph';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { ALL, byId, ancestors, descendants, status, dependents, type NodeStatus } from '../graph/graph';
+import { starGlow } from '../game/mastery';
+import { R_DUE } from '../game/memory';
 import { DOMAINS, DOMAIN_ORDER, REALMS } from '../data/meta';
 import { THREADS } from '../data/threads';
 import type { GalaxyMode } from '../app';
@@ -40,8 +43,22 @@ interface NodeInfo {
   size: number;
   scale: number;
   targetScale: number;
-  status: 'mastered' | 'available' | 'locked';
+  status: NodeStatus;
+  /** Brightness of an earned star: 1 fresh, lower as it fades toward its review. */
+  glow: number;
 }
+
+/** A ring broken into dashes: the mark of an assumed-known star (earned stars get a solid gold ring). */
+function dashedRing(radius: number, tube: number, dashes = 10, fill = 0.55): THREE.BufferGeometry {
+  const arc = ((Math.PI * 2) / dashes) * fill;
+  const parts = Array.from({ length: dashes }, (_, i) => new THREE.TorusGeometry(radius, tube, 6, 6, arc).rotateZ((i / dashes) * Math.PI * 2));
+  const g = mergeGeometries(parts)!;
+  parts.forEach((p) => p.dispose());
+  return g;
+}
+
+const WHITE = new THREE.Color('#ffffff');
+const LOCKED = new THREE.Color('#1c2350');
 
 interface Edge {
   from: string;
@@ -119,6 +136,7 @@ export class Galaxy {
   private cores!: THREE.InstancedMesh;
   private halos!: THREE.Points;
   private rings!: THREE.InstancedMesh;
+  private dashRings!: THREE.InstancedMesh;
   private baseEdges!: THREE.LineSegments;
   private hiEdges: THREE.LineSegments | null = null;
   private pulses!: THREE.Points;
@@ -229,6 +247,7 @@ export class Galaxy {
         scale: 0.001,
         targetScale: 1,
         status: 'locked',
+        glow: 1,
       };
       this.nodes.set(c.id, info);
       this.list.push(info);
@@ -440,7 +459,12 @@ export class Galaxy {
       n,
     );
     this.rings.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    // Per-star tint: fading stars get a dimmer gold.
+    for (let i = 0; i < n; i++) this.rings.setColorAt(i, WHITE);
     this.scene.add(this.rings);
+    this.dashRings = new THREE.InstancedMesh(dashedRing(1.9, 0.08), new THREE.MeshBasicMaterial({ color: new THREE.Color('#bae6fd'), transparent: true, opacity: 0.75 }), n);
+    this.dashRings.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.scene.add(this.dashRings);
     const g = new THREE.BufferGeometry();
     const p = new Float32Array(n * 3);
     this.list.forEach((nd, i) => p.set([nd.pos.x, nd.pos.y, nd.pos.z], i * 3));
@@ -488,15 +512,24 @@ export class Galaxy {
 
   /* --------------------------- state & styling --------------------------- */
   refreshStatus() {
-    const locked = new THREE.Color('#1c2350');
+    const now = Date.now();
     for (const nd of this.list) {
       nd.status = status(nd.id);
-      const t = nd.base.clone();
-      if (nd.status === 'locked') t.lerp(locked, 0.68);
-      else if (nd.status === 'mastered') t.lerp(new THREE.Color('#ffffff'), 0.2);
-      nd.target.copy(t);
+      nd.glow = nd.status === 'mastered' ? starGlow(nd.id, now) : 1;
+      nd.target.copy(this.statusColor(nd));
+      this.rings.setColorAt(nd.i, new THREE.Color(nd.glow, nd.glow, nd.glow));
     }
+    if (this.rings.instanceColor) this.rings.instanceColor.needsUpdate = true;
     this.applyFocus();
+  }
+
+  /** Core colour by status: locked stars sink toward the background, earned ones glow (less as they fade). */
+  private statusColor(nd: NodeInfo): THREE.Color {
+    const t = nd.base.clone();
+    if (nd.status === 'locked') t.lerp(LOCKED, 0.68);
+    else if (nd.status === 'mastered') t.lerp(WHITE, 0.2 * nd.glow).multiplyScalar(0.55 + 0.45 * nd.glow);
+    else if (nd.status === 'assumed') t.lerp(WHITE, 0.08);
+    return t;
   }
 
   private applyFocus() {
@@ -506,9 +539,7 @@ export class Galaxy {
       let dim = false;
       if (f && !f.has(nd.id)) dim = true;
       if (this.domainFilter && c.domain !== this.domainFilter) dim = true;
-      const t = nd.base.clone();
-      if (nd.status === 'locked') t.lerp(new THREE.Color('#1c2350'), 0.68);
-      else if (nd.status === 'mastered') t.lerp(new THREE.Color('#ffffff'), 0.2);
+      const t = this.statusColor(nd);
       if (dim) t.multiplyScalar(0.16);
       nd.target.copy(t);
       let s = nd.status === 'locked' ? 0.75 : 1;
@@ -816,12 +847,22 @@ export class Galaxy {
         m4.makeScale(0, 0, 0);
       }
       this.rings.setMatrixAt(nd.i, m4);
+      // Assumed known: a slow dashed ring instead of the spinning gold one.
+      if (nd.status === 'assumed') {
+        tilt.set(Math.PI / 2 + 0.35, t * 0.25 + nd.i, 0);
+        ringQ.setFromEuler(tilt);
+        m4.compose(nd.pos, ringQ, sc);
+      } else {
+        m4.makeScale(0, 0, 0);
+      }
+      this.dashRings.setMatrixAt(nd.i, m4);
       halosCol.setXYZ(nd.i, nd.cur.r, nd.cur.g, nd.cur.b);
-      halosSize.setX(nd.i, s * (nd.status === 'locked' ? 3 : 5.2));
+      halosSize.setX(nd.i, s * (nd.status === 'locked' ? 3 : nd.status === 'mastered' ? 3.6 + 1.6 * nd.glow : 5.2));
     }
     this.cores.instanceMatrix.needsUpdate = true;
     if (this.cores.instanceColor) this.cores.instanceColor.needsUpdate = true;
     this.rings.instanceMatrix.needsUpdate = true;
+    this.dashRings.instanceMatrix.needsUpdate = true;
     halosCol.needsUpdate = true;
     halosSize.needsUpdate = true;
 
@@ -936,9 +977,11 @@ export class Galaxy {
       }
       const c = byId.get(id)!;
       const pathIdx = this.pathOrder.indexOf(id);
-      const text = (pathIdx >= 0 ? `${pathIdx + 1}. ` : '') + c.title + (nd.status === 'mastered' ? ' ★' : nd.status === 'locked' ? ' 🔒' : '');
+      const mark = nd.status === 'mastered' ? ' ★' : nd.status === 'assumed' ? ' ☆' : nd.status === 'locked' ? ' 🔒' : '';
+      const text = (pathIdx >= 0 ? `${pathIdx + 1}. ` : '') + c.title + mark;
       if (el.textContent !== text) el.textContent = text;
-      el.className = 'node-label ' + cls;
+      // A star whose glow is down to the review threshold is due: its label dims too.
+      el.className = 'node-label ' + cls + (nd.status === 'mastered' && nd.glow <= R_DUE ? ' fading' : nd.status === 'assumed' ? ' assumed' : '');
       el.style.display = vis ? 'block' : 'none';
       el.style.left = this.screenPos[nd.i * 3] + 'px';
       el.style.top = this.screenPos[nd.i * 3 + 1] + 'px';

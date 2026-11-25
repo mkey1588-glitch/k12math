@@ -67,6 +67,14 @@ Each concept carries a **hook** (opening scenario, read aloud for Explorers), a 
 - **No repeats.** A per-run set of seen problems makes the generator draw again.
 - **Feedback.** A wrong answer always shows the correct answer and offers **See it another way**, which opens a lens the learner has not tried yet. In every grade, every problem also offers a 💡 hint before answering (a nudge toward a strategy, never the answer) and shows a step-by-step worked explanation afterwards. When a wrong multiple-choice pick comes from a known misconception (§2.6), a targeted note explains that idea first. The wording follows the stage: Explorers hear the hint, the note, the answer and the explanation read aloud in very short sentences; Strategists (grades 6–8) get hints that point to a model or a check (a tape diagram, the number line, "divide y by x in every row") and explanations that end with a check; Theorists (grades 9–12) get hints that name the rule, definition or theorem, and explanations written as justified steps in TeX.
 - **Three answer formats.** Multiple choice (text, TeX or pictures), typed numeric answers (fractions, mixed numbers, decimals and negatives with tolerance), and placing a point on a number line.
+- **Mastery estimate.** Every concept carries the probability that the learner knows it, kept by Bayesian Knowledge Tracing (`src/game/memory.ts`). Every answer in quests, Blitz, bosses, reviews and the placement check updates it. A right answer counts for more when guessing is unlikely (a typed number more than a two-choice pick), and less after a hint; a miss on a harder level counts less against the learner (slip 8%, 10% or 13% by level); each practiced question also carries a 10% chance of learning. A concept never answered starts from the learner's grade. Paths, recommendations and the weakest-prerequisite rule (§3.2) read it.
+- **Placement check.** An optional step after the grade choice, also offered from the profile and from a learning path that reaches far below the learner's grade: 10–15 adaptive questions from the existing generators, with no hearts or score and an "I don't know yet" button. It combines two kinds of evidence, in the style of knowledge-space theory:
+  - a working level on the grade scale, which starts at the chosen grade and lets misses pull the check down to easier grades;
+  - evidence on the prerequisite graph: a right answer is evidence that the concept and everything it builds on are known, and a miss is evidence of a gap in it and in everything built on it.
+
+  Each question goes to the concept whose answer is expected to remove the most uncertainty across the graph. The check stops after 10 questions once no question would add much, and always by 15; it ends sooner only when nothing is left uncertain (a Kindergartner who misses the very first ideas). Concepts that are likely known (80% or more) become **assumed known**, together with everything they build on, minus anything that rests on a missed question; the outer fringe of that set is the starting frontier. Explorers hear every question and have no clock, and neither do Builders (no timers in K–5); Strategists and Theorists get 45 seconds per question, and running out counts as "I don't know yet". On 390 simulated learners across all grades, the check classified 91–94% of the concepts near their grade correctly (the roadmap asks for 80%), and of the concepts it assumed known, at most 4% were wrong in Grades 2–12 (7–9% in K–1, where two- and three-choice questions are easy to guess). A learner who knows exactly Kindergarten–Grade 2 is placed at Grade 3, and their path to *Volume* drops from 28 steps starting at *Counting to 10* to 6 steps starting at *Multiplication: Equal Groups*.
+- **Spaced review.** Earned stars are permanent, but they fade. Each star has a review schedule; retention on the forgetting curve is $0.6^{t/I}$ for time $t$ since the last practice and interval $I$, so a star is at 60% brightness when its review falls due and dims further (to a floor of 35%) after that. Intervals step through **1, 3, 7, 14 and 30 days**; the first one depends on the quest (1★ one day, 2★ three, 3★ seven). The daily **Review Orbit**, first in the atlas's recommendations whenever stars are fading (and on the profile), asks about 5 interleaved questions from the most-faded stars: a different concept each time, neighbors from different strands where possible, and one or two fading stars each come up twice. It is capped at **10 review questions a day**. A right answer restores the star and moves it up an interval; a miss brings it back tomorrow. Replaying a quest counts as a review too. While a star fades its estimate decays with it, to at most half, so a long-unpracticed prerequisite becomes a likely "weakest prerequisite".
+- **Saves from version 1** (stars only) load with everything intact: stars, XP, badges and bosses. Stars and accuracy seed the estimate (1★ 0.80, 2★ 0.88, 3★ 0.95), and each star's review clock starts from the last time its quest was played, so stars earned long ago come back in the Review Orbit.
 
 ### 2.5 Accessibility and comfort
 
@@ -93,19 +101,26 @@ Generators build each wrong choice from one of these ideas and tag it: `tag(a + 
 
 | Rule | Definition |
 |---|---|
-| Mastered | at least 1 star on the concept's quest |
-| Available | at or below the learner's grade, **or** every prerequisite mastered (or Free Roam on) |
-| Unlock reveal | after a first star, concepts whose last missing prerequisite was this one are announced |
-| Learning path | `pathTo(id)`: every unmastered ancestor plus the target, in topological order |
-| Recommendations | available, unmastered concepts ranked by readiness, distance from the learner's grade (slight penalty for being ahead), and how many concepts they unlock |
-| Boss ready | 60% of a grade's concepts mastered (or Free Roam) |
+| Mastered | at least 1 star on the concept's quest. Stars are never taken away. |
+| Assumed known | set by the placement check (§2.4) on a concept with no star yet. Two misses that drop its estimate below 30% retire the assumption; a first star replaces it. |
+| Known | mastered **or** assumed known. The rules below go by this. |
+| Fading | mastered, and its review is due (§2.4) |
+| Estimate | `estimate(id)`: the probability that the learner knows the concept now (BKT, decaying while a star fades) |
+| Available | at or below the learner's grade, **or** every prerequisite known (or Free Roam on) |
+| Unlock reveal | after a first star, concepts whose last missing prerequisite was this one are announced (a concept that was already assumed known unlocks nothing new) |
+| Learning path | `pathTo(id)`: every ancestor not known yet, plus the target, in topological order; assumed-known concepts are skipped |
+| Weakest prerequisite | `weakestPrereq(id)`: the direct prerequisite with the lowest estimate, if it is below 0.9. After a quest without a star, the results screen sends the learner there first ("Build up first"). |
+| Recommendations | first the repair steps: the weakest prerequisite of each of the three concepts most recently tried without earning a star. Then available concepts not known yet, ranked by readiness (every prerequisite known), distance from the learner's grade (slight penalty for being ahead), a bonus for measured gaps below the grade, and how many concepts they unlock |
+| Review queue | fading stars, most faded first, up to what is left of the 10 review questions allowed per day; the Review Orbit takes about 5 at a time |
+| Boss ready | 60% of a grade's concepts known (or Free Roam) |
 
 ### 3.3 How the connections are shown
 
 - **3D galaxy atlas.** Each concept is a star. Distance from the core is grade (Kindergarten at the centre, calculus at the rim); the spiral arm is the strand. Prerequisite links carry flowing pulses; selecting a star lights its ancestors in cyan and descendants in orange. Picking a thread in the Threads tab draws it as a glowing tube through the galaxy, step by step from Kindergarten outward.
 - **Scope & sequence chart.** Grades × strands grid; hovering (or tapping once on touch screens) traces the full ancestry and descendants with curves.
 - **In every lesson.** A connection map (builds on → this → leads to), related ideas, the threads this concept belongs to, and a "heads-up" when prerequisites are not mastered yet.
-- **In the atlas.** The concept card shows the learning path (every unmastered prerequisite in order) and recommended next quests run along the bottom.
+- **In the atlas.** The concept card shows the learning path (every prerequisite not known yet, in order, with a count of the assumed-known ideas it skips) and recommended next quests run along the bottom, led by the Review Orbit when stars are fading.
+- **What the learner knows, everywhere.** An earned star is gold: a spinning gold ring in the galaxy, ★ on chips, labels and the scope chart. A fading star is the same mark, dimmer (its ring and glow follow the forgetting curve). An assumed-known concept is drawn as an outline: a slow dashed pale-blue ring in the galaxy, ☆ on labels and chips, and a dashed border on chips, the scope chart and the lesson's connection map.
 
 ---
 
@@ -122,10 +137,12 @@ Atlas (choose a star) → Lesson (lenses + interactives) → Quest (practice) �
 | **Quest** | 5 questions (Explorer), 6 (Builder) or 8 (Strategist, Theorist). 5 hearts for Explorers, 3 otherwise; a miss costs a heart and the run ends at zero. Stars: ≥ 90% → 3, ≥ 75% → 2, ≥ 50% → 1; 0 if hearts run out. Score = (100 + speed bonus) × (1 + 0.1 × combo) × level factor. |
 | **Blitz** | 60-second fluency round for fact-fluency concepts (K, Grade 2 and Grade 3 facts). No hearts, no hints; best score is recorded. |
 | **Realm boss** | One per grade (13). Mixed questions from the whole grade. Boss and player both have 100 HP; a correct answer deals 12 + up to 10 combo damage; a miss costs 15 HP (Explorer) or 25. After a miss the fight pauses on the answer, any targeted misconception note and the worked explanation until the learner presses Continue. Grades 6+ get a 30-second clock per question, where running out counts as a miss; the clock is paused while feedback is on screen. Each boss is a procedural 3D creature with taunts. |
+| **Review Orbit** | Daily, from the atlas or the profile: about 5 interleaved level-2 questions from fading stars, at most 10 a day. No hearts and no clock; hints and worked explanations as in quests. A right answer restores the star (§2.4). |
+| **Placement check** | Optional, after the grade choice in onboarding and any time from the profile: 10–15 adaptive questions, no hearts or score, "I don't know yet" allowed, "Finish early" uses the answers so far. A retake replaces the earlier assumptions; the profile can also clear them. |
 
 ### 4.3 Progression
 
-- **XP**: 10 per correct answer × level multiplier (1, 1.25, 1.5) + 2 per best-combo step + 25 per new star + 20 for a first mastery; bosses give 12 per correct answer + 150 for a win + 200 for a first win. Level *n* needs 60·(n−1)·n total XP.
+- **XP**: 10 per correct answer × level multiplier (1, 1.25, 1.5) + 2 per best-combo step + 25 per new star + 20 for a first mastery; bosses give 12 per correct answer + 150 for a win + 200 for a first win; the Review Orbit gives 8 per correct answer. The placement check gives no XP. Level *n* needs 60·(n−1)·n total XP.
 - **15 badges**: First Steps, Triple Star, On Fire (10× combo), Many Ways (every lens of a concept), Explorer (25 concepts visited), Bridge Builder, Thread Weaver, Realm Keeper, Boss Breaker, Flawless, Lightning (20 in Blitz), Polymath (all nine strands), Centurion (100 correct), Scholar (50 mastered), Summit (a calculus concept).
 - **Free Roam** (profile setting) opens every concept and boss for teachers, parents and curious learners.
 
@@ -139,7 +156,7 @@ Deep-space glass UI with one neon colour per strand; rounded friendly type (Fred
 
 ### 5.1 Stack
 
-Vite + TypeScript (strict), Three.js for the galaxy, bosses and 3D models (with UnrealBloom post-processing), KaTeX for math, self-hosted fonts. No backend: the build is static files and progress lives in `localStorage` (`axiom-atlas-save-v1`), wrapped in try/catch so private windows still work.
+Vite + TypeScript (strict), Three.js for the galaxy, bosses and 3D models (with UnrealBloom post-processing), KaTeX for math, self-hosted fonts. No backend: the build is static files and progress lives in `localStorage` (`axiom-atlas-save-v1`), wrapped in try/catch so private windows still work. The save format is version 2 (the mastery estimate, review schedules, the daily review count and the last placement check); `migrate()` in `src/core/state.ts` upgrades version 1 saves on load and keeps the key so they are found.
 
 ### 5.2 Layout
 
@@ -150,17 +167,20 @@ src/data/curriculum/explain.ts  formatting helpers for grade 6–12 hints and wo
 src/data/misconceptions.ts  misconception catalog behind tagged distractors (K–12)
 src/data/threads.ts         big-idea threads
 src/data/meta.ts            strands, learner stages, lens info, realms and bosses
-src/graph/graph.ts          graph index, topological order, unlocks, paths, recommendations, validation
+src/graph/graph.ts          graph index, topological order, known/assumed status, estimate, unlocks, paths, weakest prerequisite, recommendations, validation
 src/game/progression.ts     stars, XP, badges, run and boss recording
+src/game/memory.ts          mastery model as pure functions: BKT update, guess and slip rates, forgetting curve, review schedule
+src/game/mastery.ts         estimate updates on every answer, fading stars, review queue, daily cap, Review Orbit plan
+src/game/placement.ts       placement check engine (level + knowledge-space evidence, question choice) and applying its result
 src/core/                   state/save, RNG, fractions, markup + KaTeX, audio, speech, DOM helpers, effects
 src/challenges/             problem builders and tags (problem.ts), rendering (choice, numeric + number pad, number-line placement), misconception feedback
-src/screens/                title, onboarding, atlas, lesson, challenge, results, boss, chart, profile
+src/screens/                title, onboarding, placement check, atlas, lesson, challenge, results, boss, Review Orbit, chart, profile
 src/scenes/                 galaxy.ts (3D atlas) and boss3d.ts (procedural bosses)
 src/widgets/                registry, 2D kit (Surface, Plot, UI controls), 3D kit, 36 widgets in w/
 src/dev/playtest.ts         dev-only playtest bot and widget gallery
 scripts/qa.ts, gen-map.ts   curriculum QA and the generated curriculum map
-tests/                      unit tests (Vitest): graph rules, progression, K–12 feedback, problem builder
-e2e/                        end-to-end tests (Playwright): onboarding, quests, Blitz, bosses at three sizes
+tests/                      unit tests (Vitest): graph rules, progression, mastery model, placement, review queue, save migration, K–12 feedback, problem builder
+e2e/                        end-to-end tests (Playwright): onboarding and placement, quests, Blitz, bosses, Review Orbit at three sizes
 ```
 
 ### 5.3 Key mechanisms
@@ -178,8 +198,8 @@ e2e/                        end-to-end tests (Playwright): onboarding, quests, B
 | Check | What it covers |
 |---|---|
 | `npm run qa` | Graph validity (ids, missing or later-grade prerequisites, cycles, thread steps, ≥ 3 lenses, ≥ 1 interactive, lens→widget links) and the misconception catalog (unique ids, existing concepts); runs every generator at all three levels (`RUNS` per level, default 150; 600 = about 365k problems); checks answer ranges, duplicate choices, non-finite answers, unbalanced or unescaped `$`, leaked `undefined`/`NaN`, and compiles every TeX snippet with KaTeX. **Feedback rules for every grade:** error when a problem has no hint or no worked explanation, or when a distractor is untagged or its tag is unknown or not linked to its concept; warning when an explanation has a single step, a hint contains the answer, or the right answer sits in the same position in more than 80% of a level's problems. Ends with a coverage table (hint, explanation, tagged distractors) for K–5, 6–8 and 9–12. |
-| `npm test` | Vitest unit tests: graph rules (`isAvailable`, `pathTo`, `recommendations`, `newlyUnlockedBy`), progression (stars, XP, badges, bosses), the multiple-choice builder and tags, and a 20-problems-per-level feedback sample for every concept in every grade (hint, step-by-step explanation, no giveaway hint, linked tags). |
-| `npm run e2e` | Playwright end-to-end tests at 375×812, 768×1024 and 1440×900 against a dev server of their own (port 5299, hot reload off): onboarding, quest win and loss (with targeted misconception notes), Blitz, boss win and loss, plus a no-sideways-scroll check on each screen. |
+| `npm test` | Vitest unit tests: graph rules (`isAvailable`, `pathTo`, `recommendations`, `newlyUnlockedBy`, assumed-known status, `weakestPrereq`, repair steps), progression (stars, XP, badges, bosses), the mastery model (BKT updates, guess rates, forgetting curve, review intervals), estimate updates from every source, the review queue (order, daily cap, interleaved orbits), version 1 save migration, the placement check (question count, knowledge-space evidence, a closed assumed set and frontier, agreement with 72 simulated learners, a Grade 3 learner's path to *Volume*), the multiple-choice builder and tags, and a 20-problems-per-level feedback sample for every concept in every grade (hint, step-by-step explanation, no giveaway hint, linked tags). |
+| `npm run e2e` | Playwright end-to-end tests at 375×812, 768×1024 and 1440×900 against a dev server of their own (port 5299, hot reload off): onboarding with the placement check skipped and completed (a Grade 3 learner's path to *Volume*; an Explorer read aloud with no clock), the placement check from the profile with a clock, quest win and loss (with targeted misconception notes), Blitz, boss win and loss, a Review Orbit on an old save with stars last played days to weeks ago, plus a no-sideways-scroll check on each screen. |
 | `npm run ci` | Type check, QA at RUNS=150, unit tests and the production build. |
 | `npm run build` | Strict type-check and production build. |
 | `npm run map` | Regenerates the curriculum map from the data. |
@@ -189,7 +209,7 @@ Status at publication: QA 0 errors / 0 warnings at RUNS=600; all 36 widgets rend
 
 Status after v2 milestone 1 (November 2026): QA reports 0 errors and 0 warnings at RUNS=600 with the K–5 feedback rules. All 156,600 generated K–5 problems carry a hint and a worked explanation, and all 246,699 of their distractors are tagged. 590 unit tests and 30 e2e tests pass.
 
-Status after the v2 milestone 2 feedback pass (November 2026): QA reports 0 errors and 0 warnings at RUNS=600 with the feedback rules applied to every grade. All 365,400 generated problems carry a hint and a worked explanation (156,600 in K–5, 97,200 in grades 6–8, 111,600 in grades 9–12), and all 491,757 distractors are tagged (246,699, 104,981 and 140,077). 1,290 unit tests and 30 e2e tests pass.
+Status after v2 milestone 2 (November 2026), with both parts merged: QA reports 0 errors and 0 warnings at RUNS=600 with the feedback rules applied to every grade. All 365,400 generated problems carry a hint and a worked explanation, and all 491,757 distractors are tagged. 1,377 unit tests and 39 e2e tests pass at phone, tablet and desktop sizes.
 
 ---
 
@@ -201,6 +221,7 @@ Status after the v2 milestone 2 feedback pass (November 2026): QA reports 0 erro
 - Every generated problem has a hint and a worked explanation, and every distractor is tagged, but QA can only check that they exist, have at least two steps and do not give the answer away. A math teacher has not reviewed the wording yet.
 - Misconception notes exist only for multiple-choice distractors. Typed answers and number-line placements get the worked explanation but no targeted note. More than half of grade 6–12 problems (about 55–58%) are typed, so their wrong answers get the explanation only.
 - A misconception note explains the faulty idea in general terms; the worked explanation below it uses the problem's own numbers.
+- The mastery model's numbers (guess and slip rates, learning rate, forgetting curve and intervals) and the placement check's grade curve were chosen by design and tuned on simulated learners. The pilot (roadmap §8) still has to check the placement against a longer reference quiz and fit these to real answers.
 - Some fine-grained interactives (constructions, drag handles) are harder to use with a finger on small phones.
 - Proof and open-ended reasoning are explained, but answers are always numeric, choice or placement; the game cannot assess a written argument.
 

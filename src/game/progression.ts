@@ -1,6 +1,7 @@
 /** Stars, XP, mastery, unlocks and badges. */
 import { addXP, giveBadge, prog, save, persist, levelInfo } from '../core/state';
-import { ALL, byId, byGrade, mastered, newlyUnlockedBy, byDomain } from '../graph/graph';
+import { ALL, byId, byGrade, mastered, known, newlyUnlockedBy, byDomain } from '../graph/graph';
+import { noteQuestReview } from './mastery';
 import { THREADS } from '../data/threads';
 import { DOMAINS } from '../data/meta';
 import type { Concept, DomainId, Level } from '../data/types';
@@ -58,6 +59,8 @@ export function recordRun(r: RunResult): RunOutcome {
   const acc = r.total ? r.correct / r.total : 0;
   const prevStars = p.stars;
   const wasMastered = mastered(r.id);
+  // An assumed-known concept already counted as known, so its first star unlocks nothing new.
+  const wasKnown = known(r.id);
   const lvlBefore = levelInfo().level;
   const earned = r.mode === 'quest' ? starsFor(acc, r.failed) : 0;
   p.plays++;
@@ -65,6 +68,9 @@ export function recordRun(r: RunResult): RunOutcome {
   p.best = Math.max(p.best, acc);
   p.mastery = p.plays === 1 ? acc : 0.6 * p.mastery + 0.4 * acc;
   if (earned > p.stars) p.stars = earned;
+  if (p.stars > 0) delete p.assumed; // earned stars replace the assumption
+  // Earned stars are permanent, but they fade: a first star starts the review clock and a replay counts as a review.
+  if (r.mode === 'quest') noteQuestReview(r.id, prevStars, earned, p.last);
   s.stats.correct += r.correct;
   s.stats.answered += r.total;
   s.stats.bestCombo = Math.max(s.stats.bestCombo, r.bestCombo);
@@ -78,7 +84,7 @@ export function recordRun(r: RunResult): RunOutcome {
   persist();
   addXP(xp);
 
-  const unlocked = !wasMastered && p.stars > 0 ? newlyUnlockedBy(r.id) : [];
+  const unlocked = !wasKnown && p.stars > 0 ? newlyUnlockedBy(r.id) : [];
   const badges = checkBadges(r);
   const lvl = levelInfo().level;
   return { stars: earned, prevStars, xp: Math.round(xp), accuracy: acc, unlocked, badges, level: lvl, leveledUp: lvl > lvlBefore };
@@ -146,11 +152,11 @@ export function noteLens(id: string, kind: string) {
   }
 }
 
-/** A realm boss unlocks once 60% of the grade's concepts have a star. */
+/** A realm boss unlocks once 60% of the grade's concepts are known (a star, or assumed known by placement). */
 export function bossReady(grade: number): boolean {
   const list = byGrade(grade);
   if (!list.length) return false;
-  return list.filter((c) => mastered(c.id)).length / list.length >= 0.6 || save().settings.freeRoam;
+  return list.filter((c) => known(c.id)).length / list.length >= 0.6 || save().settings.freeRoam;
 }
 export function bossDefeated(grade: number): boolean {
   return !!save().bosses[String(grade)]?.defeated;

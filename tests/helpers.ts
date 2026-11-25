@@ -15,3 +15,18 @@ export function learner(grade: number) {
 export function master(ids: string[], stars = 1) {
   for (const id of ids) prog(id).stars = stars;
 }
+
+/** Mark concepts assumed known, as the placement check does. */
+export function assume(ids: string[]) {
+  for (const id of ids) prog(id).assumed = true;
+}
+
+/** Give concepts stars earned at `at` (ms), with the review clock that starts then. */
+export function masterAt(ids: string[], at: number, stars = 1) {
+  for (const id of ids) {
+    const p = prog(id);
+    p.stars = stars;
+    p.last = at;
+    p.plays = Math.max(1, p.plays);
+  }
+}
