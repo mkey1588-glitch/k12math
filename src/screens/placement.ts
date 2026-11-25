@@ -16,7 +16,8 @@ import { hud } from '../ui/hud';
 import { mascotSvg } from '../ui/art';
 import { ALL, get, mastered } from '../graph/graph';
 import { DOMAINS, STAGES, gradeLabel } from '../data/meta';
-import { renderProblem, type ProblemView } from '../challenges/render';
+import { renderProblem, spokenPrompt, type ProblemView } from '../challenges/render';
+import { timeFactor } from '../challenges/check';
 import { makeProblem } from './challenge';
 import { Placement, applyPlacement, PLACEMENT_MAX, PLACEMENT_MIN, type PlacementResult } from '../game/placement';
 import { guessFor } from '../game/memory';
@@ -114,7 +115,7 @@ export function mountPlacement(host: HTMLElement, o: PlacementOpts): () => void 
       h('div', { class: 'plc-top' }, h('span', { class: 'tag', style: { '--c': '#22d3ee' } }, '🧭 Placement'), h('div', { class: 'bar grow' }, fill), h('span', { class: 'faint plc-count' }, `Question ${n + 1}`)),
       st.timed ? h('div', { class: 'timer-bar' }, bar) : null,
     );
-    view = renderProblem(p, { onAnswer: (ok) => answered(id, p, ok, false), stage: st.id, label: `${dom.icon} ${dom.short}`, color: dom.color, onSay: () => say(p.q, true) });
+    view = renderProblem(p, { onAnswer: (ok) => answered(id, p, ok, false), stage: st.id, label: `${dom.icon} ${dom.short}`, color: dom.color, onSay: () => say(spokenPrompt(p, st.id), true) });
     run.appendChild(view.el);
     const unsure = h('button', { class: 'btn btn-sm plc-unsure' }, '🤷 I don’t know yet');
     unsure.onclick = () => answered(id, p, false, true);
@@ -124,13 +125,15 @@ export function mountPlacement(host: HTMLElement, o: PlacementOpts): () => void 
     wrap.appendChild(run);
     qStart = performance.now();
     if (st.timed) {
+      // Hands-on answers (widgets, graphs, ordering) get more time.
+      const limit = TIME_LIMIT * timeFactor(p);
       timer = window.setInterval(() => {
-        const left = TIME_LIMIT - (performance.now() - qStart) / 1000;
-        bar.style.width = `${Math.max(0, (left / TIME_LIMIT) * 100)}%`;
+        const left = limit - (performance.now() - qStart) / 1000;
+        bar.style.width = `${Math.max(0, (left / limit) * 100)}%`;
         if (left <= 0) answered(id, p, false, true);
       }, 200);
     }
-    if (st.voice) say(p.q);
+    if (st.voice) say(spokenPrompt(p, st.id));
   }
 
   function answered(id: string, p: Problem, ok: boolean, unsure: boolean) {
@@ -138,7 +141,7 @@ export function mountPlacement(host: HTMLElement, o: PlacementOpts): () => void 
     busy = true;
     stopClock();
     hush();
-    if (unsure) wrap.querySelectorAll<HTMLButtonElement | HTMLInputElement>('.prob-card button, .prob-card input').forEach((b) => (b.disabled = true));
+    if (unsure) view?.lock();
     wrap.querySelectorAll<HTMLButtonElement>('.plc-actions button').forEach((b) => (b.disabled = true));
     const guess = guessFor(p);
     check.answer(id, ok, guess, unsure);

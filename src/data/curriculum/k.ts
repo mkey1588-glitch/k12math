@@ -1,6 +1,6 @@
 /** Kindergarten — Seedling Shores. Stage 1 (Explorer): stories, touch, pictures. */
 import { def, W, story, hands, visual, symbol, pattern } from '../builder';
-import { mc, emo, emoGroups, tenFrame, shapeSvg, others, tag, tags, countSlips, steps, run } from '../../challenges/problem';
+import { mc, emo, emoGroups, tenFrame, shapeSvg, others, tag, tags, countSlips, steps, run, widgetQ, orderQ } from '../../challenges/problem';
 import type { Concept } from '../types';
 
 const FRUIT = ['🍎', '🍌', '🍓', '🍊', '🍇', '🥕', '🧁', '⭐', '🐞', '🐟', '🌸', '🚗'];
@@ -28,6 +28,15 @@ const concepts: Concept[] = [
     explore: [W('count', { mode: 'count', n: 7 }), W('count', { mode: 'tenframe', n: 6 }, '🔟 Ten Frame')],
     vocab: ['count', 'number', 'how many', 'one more'],
     gen: (r, L) => {
+      // Answer by doing: fill a ten-frame.
+      if (L < 3 && r.chance(0.45)) {
+        const n = L === 1 ? r.int(2, 5) : r.int(5, 10);
+        return widgetQ(`Put **${n}** dots in the ten-frame.`, { w: 'frame', n, frames: 1 }, {
+          wrong: [[{ n: n - 1 }, 'count-skipped'], [{ n: n + 1 }, 'count-twice']],
+          hint: 'Say one number for each dot you put in: one, two, three…',
+          explain: steps(`Say one number for each dot: ${run(1, n)}.`, `When you say ${n}, stop. There are **${n}** dots.`),
+        });
+      }
       const e = r.pick(FRUIT);
       if (L === 3 && r.chance(0.5)) {
         const n = r.int(3, 9);
@@ -71,6 +80,17 @@ const concepts: Concept[] = [
     realWorld: ['Reading numbers on a calendar (up to 31!)', 'Counting by tens with your fingers', 'Finding page 15 in a picture book'],
     explore: [W('numberline', { mode: 'hop', min: 0, max: 20, a: 8, step: 1 }), W('count', { mode: 'teens', n: 14 }, '🔟 Tens & Ones')],
     gen: (r, L) => {
+      // Answer by doing: put number cards in counting order.
+      if (L > 1 && r.chance(0.35)) {
+        const s = r.int(10, 16);
+        const nums = [s, s + 1, s + 2, s + 3];
+        return orderQ('Put the numbers in **counting order**.', nums.map(String), {
+          ends: ['first', 'last'],
+          wrong: [[[3, 2, 1, 0], 'before-after']],
+          hint: `Which number do you say first when you count? Start with ${s}.`,
+          explain: steps(`Count on from ${s}: ${run(s, s + 3)}.`, `Each number is one more than the one before. The order is **${nums.join(', ')}**.`),
+        });
+      }
       if (L === 1) {
         const n = r.int(10, 18);
         return mc(`What number comes after **${n}**?`, n + 1, [...tags('before-after', n - 1, n - 2), ...tags('skipped-a-number', n + 2, n + 3), tag(n + 10, 'one-vs-ten')], {
@@ -117,6 +137,18 @@ const concepts: Concept[] = [
     realWorld: ['Checking if everyone got the same number of stickers', 'Seeing which line at the slide is longer', 'Comparing who has more toy cars'],
     explore: [W('count', { mode: 'compare', a: 6, b: 4 })],
     gen: (r, L) => {
+      // Answer by doing: order number cards from smallest to biggest.
+      if (r.chance(L === 1 ? 0.35 : 0.4)) {
+        const k = L === 3 ? 4 : 3;
+        const vals = r.sample(Array.from({ length: L === 1 ? 6 : 10 }, (_, i) => i + 1), k).sort((x, y) => x - y);
+        const dots = (n: number) => (L === 1 ? `  ${'●'.repeat(n)}` : '');
+        return orderQ('Put the numbers in order, **smallest** first.', vals.map((n) => `**${n}**${dots(n)}`), {
+          ends: ['smallest', 'biggest'],
+          wrong: [[vals.map((_, i) => k - 1 - i), 'more-less-mixup']],
+          hint: 'When you count, which of these numbers do you say first? That one is smallest.',
+          explain: steps(`Count: 1, 2, 3… You say ${vals[0]} first and ${vals[k - 1]} last.`, `Numbers you say first are smaller.`, `Smallest to biggest: **${vals.join(', ')}**.`),
+        });
+      }
       let a = r.int(1, L === 1 ? 6 : 10);
       let b = r.int(1, L === 1 ? 6 : 10);
       if (a === b && L < 3) b = a === 1 ? 2 : a - 1;
@@ -247,6 +279,18 @@ const concepts: Concept[] = [
     realWorld: ['Sharing 8 crackers between two plates', 'How many more stickers to fill a page of 10', 'Splitting toys between two boxes'],
     explore: [W('count', { mode: 'bonds', n: 7 }), W('count', { mode: 'tenframe', n: 6, make10: true }, '🔟 Make Ten')],
     gen: (r, L) => {
+      // Answer by doing: add dots to a ten-frame to make a number.
+      if (r.chance(0.4)) {
+        const whole = L === 1 ? r.int(4, 7) : 10;
+        // At least two dots to add, so "one short" is still a frame the learner can make.
+        const part = r.int(1, whole - 2);
+        const more = whole - part;
+        return widgetQ(`There are **${part}** dots. Add dots to make **${whole}**.`, { w: 'frame', n: whole, frames: 1, given: part }, {
+          wrong: [[{ n: whole - 1 }, 'off-by-one'], [{ n: part + part }, 'make10-counted-dots'], [{ n: part + whole }, 'whole-for-part']],
+          hint: `Count the dots. Keep adding dots and counting until you say ${whole}.`,
+          explain: steps(`There are ${part} dots.`, `Count on as you add: ${run(part + 1, whole)}.`, `${part} and **${more}** make ${whole}. So add ${more} dots.`),
+        });
+      }
       if (L >= 2 && r.chance(0.6)) {
         const n = r.int(1, 9);
         const m = 10 - n;
@@ -327,6 +371,16 @@ const concepts: Concept[] = [
     realWorld: ['A dozen-plus eggs in a carton', 'Fingers on two people’s hands plus a few toes', 'Bundles of 10 pencils plus some extras'],
     explore: [W('baseten', { value: 14, max: 99 }), W('count', { mode: 'teens', n: 13 }, '🔟 Ten-Frames')],
     gen: (r, L) => {
+      // Answer by doing: build the teen number with base-ten blocks.
+      if (r.chance(L === 1 ? 0.35 : 0.45)) {
+        const o = r.int(1, 9);
+        const t = 10 + o;
+        return widgetQ(`Build **${t}** with blocks.`, { w: 'blocks', value: t, max: 99 }, {
+          wrong: [[{ value: o }, 'teen-tens-ones'], [{ value: 20 + o }, 'teen-tens-ones'], [{ value: t + 1 }, 'count-twice'], [{ value: t - 1 }, 'count-skipped']],
+          hint: 'A ten is one long block. How many ones go with it?',
+          explain: steps(`${t} is 10 and ${o} more.`, `Take 1 ten block and ${o} one blocks.`, `1 ten and ${o} ones make **${t}**.`),
+        });
+      }
       const ones = r.int(1, 9);
       const n = 10 + ones;
       const countOn = steps('One full ten-frame is 10.', `Count on ${ones} more: ${run(11, n)}.`, `10 and ${ones} make **${n}**.`);

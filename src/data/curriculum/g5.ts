@@ -1,6 +1,6 @@
 /** Grade 5 — Decimal Dunes. Stage 2 (Builder), bridging to abstraction. */
 import { def, W, story, hands, visual, symbol, pattern, model, proof } from '../builder';
-import { mc, num, place, fracBar, tag, tags, steps } from '../../challenges/problem';
+import { mc, num, place, fracBar, tag, tags, steps, widgetQ, orderQ, orderBy, graphQ } from '../../challenges/problem';
 import { Frac, fmt, round, lcm } from '../../core/frac';
 import type { Concept } from '../types';
 
@@ -35,6 +35,31 @@ const concepts: Concept[] = [
     realWorld: ['Calculating a bill with tax and discounts', 'Spreadsheet formulas', 'Programming calculators'],
     explore: [W('machine', { mode: 'rule', m: 2, b: 3 })],
     gen: (r, L) => {
+      // Answer by doing: put the steps in the right order (a Parsons problem).
+      if (r.chance(0.4)) {
+        const a2 = r.int(2, 9);
+        const b2 = r.int(2, 6);
+        const c2 = r.int(2, 6);
+        const e2 = r.int(1, 4);
+        if (L < 3) {
+          const bc = b2 * c2;
+          return orderQ(`Put the steps for $${a2} + ${b2} \\times ${c2} - ${e2}$ in order.`, [`Multiply: $${b2} \\times ${c2} = ${bc}$`, `Add: $${a2} + ${bc} = ${a2 + bc}$`, `Subtract: $${a2 + bc} - ${e2} = ${a2 + bc - e2}$`], {
+            ends: ['first', 'last'],
+            wrong: [[[1, 0, 2], 'order-ops-left-right']],
+            hint: 'Multiplication and division come before addition and subtraction.',
+            explain: steps('Multiply and divide first, from left to right.', 'Then add and subtract from left to right.', `So: multiply, add, subtract. The value is **${a2 + bc - e2}**.`),
+          });
+        }
+        const s2 = a2 + b2;
+        const sq = e2 * e2;
+        return orderQ(`Put the steps for $(${a2} + ${b2}) \\times ${c2} - ${e2}^2$ in order. (Two steps can go either way.)`, [`Brackets: $${a2} + ${b2} = ${s2}$`, `Exponent: $${e2}^2 = ${sq}$`, `Multiply: $${s2} \\times ${c2} = ${s2 * c2}$`, `Subtract: $${s2 * c2} - ${sq} = ${s2 * c2 - sq}$`], {
+          rank: [0, 0, 1, 2],
+          ends: ['first', 'last'],
+          wrong: [[[2, 0, 1, 3], 'order-ops-left-right'], [[0, 2, 3, 1], 'order-ops-left-right']],
+          hint: 'Brackets and exponents first; then multiply; add and subtract last.',
+          explain: steps('Work out brackets and exponents first: they do not depend on each other, so either can go first.', `Then multiply: $${s2} \\times ${c2} = ${s2 * c2}$.`, `Subtract last. The value is **${s2 * c2 - sq}**.`),
+        });
+      }
       const a = r.int(2, 9);
       const b = r.int(2, 9);
       const c = r.int(2, 9);
@@ -83,6 +108,18 @@ const concepts: Concept[] = [
     realWorld: ['Comparing savings plans', 'Recipe scaling tables', 'Distance-time tables for two runners'],
     explore: [W('machine', { mode: 'rule', m: 2, b: 0 }), W('coord', { mode: 'plot' }, '📍 Plot Pairs')],
     gen: (r, L) => {
+      // Answer by doing: plot the pairs two rules make.
+      if (r.chance(0.4)) {
+        const a2 = r.int(1, 2);
+        const k2 = r.int(2, 3);
+        const pts: [number, number][] = [0, 1, 2].map((i) => [i * a2, i * a2 * k2]);
+        return graphQ(`Rule A starts at 0 and adds ${a2}. Rule B starts at 0 and adds ${a2 * k2}. Plot the first three pairs (A, B).`, { g: 'points', pts }, {
+          view: { x0: 0, x1: 8, y0: 0, y1: 12 },
+          wrong: [[{ g: 'points', pts: pts.map(([x, y]) => [y, x] as [number, number]) }, 'coord-swap'], [{ g: 'points', pts: pts.map(([x]) => [x, x + k2] as [number, number]) }, 'add-vs-multiply-rule']],
+          hint: 'List both rules side by side: the 1st terms make the 1st pair, the 2nd terms the 2nd pair.',
+          explain: steps(`Rule A: 0, ${a2}, ${2 * a2}. Rule B: 0, ${a2 * k2}, ${2 * a2 * k2}.`, `Pair the terms in the same place: ${pts.map(([x, y]) => `(${x}, ${y})`).join(', ')}.`, `Each B term is ${k2} times its A term, so the points line up from (0, 0): **${pts.map(([x, y]) => `(${x}, ${y})`).join(', ')}**.`),
+        });
+      }
       const a = r.int(2, 5);
       const k = r.int(2, 4);
       const A = [0, a, 2 * a, 3 * a];
@@ -167,6 +204,24 @@ const concepts: Concept[] = [
     realWorld: ['Race times', 'Science measurements', 'Gas prices like \\$3.459'],
     explore: [W('numberline', { mode: 'decimal', min: 0, max: 1 }), W('decimal', { mode: 'place', value: 3.452 }, '💯 Place Value')],
     gen: (r, L) => {
+      // Answer by doing: order decimals to thousandths.
+      if (r.chance(0.35)) {
+        const pool = [0.305, 0.35, 0.3, 0.053, 0.5, 0.035, 0.42, 0.402, 0.24, 0.204, 0.6, 0.06];
+        const digits = (v: number) => +String(v).split('.')[1];
+        const places = (v: number) => String(v).split('.')[1].length;
+        let vals: number[] = [];
+        // Keep a set where reading the digits as whole numbers gives a different order.
+        for (let i = 0; i < 40; i++) {
+          vals = r.sample(pool, L === 1 ? 3 : 4).sort((x, y) => x - y);
+          if (orderBy(vals, digits).some((v, k) => v !== k)) break;
+        }
+        return orderQ('Order from **least** to **greatest**.', vals.map(String), {
+          ends: ['least', 'greatest'],
+          wrong: [[orderBy(vals, digits), 'decimal-longer-bigger'], [orderBy(vals, (v) => -places(v) * 10 + v), 'decimal-shorter-bigger']],
+          hint: 'Give every decimal three places (0.3 = 0.300). Then compare them like whole numbers.',
+          explain: steps(`With three places: ${vals.map((v) => v.toFixed(3)).join(', ')}.`, 'Compare the thousandths like whole numbers.', `Least to greatest: **${vals.map(String).join(', ')}**.`),
+        });
+      }
       const N = r.int(1000, 9999); // thousandths
       const v = N / 1000;
       const V = v.toFixed(3);
@@ -565,6 +620,18 @@ const concepts: Concept[] = [
     explore: [W('coord', { mode: 'treasure' })],
     vocab: ['origin', 'x-axis', 'y-axis', 'ordered pair', 'coordinate'],
     gen: (r, L) => {
+      // Answer by doing: plot a point.
+      if (r.chance(0.45)) {
+        const x2 = r.int(L === 1 ? 1 : 0, 9);
+        let y2 = r.int(L === 1 ? 1 : 0, 9);
+        if (y2 === x2) y2 = (y2 + r.int(2, 6)) % 10;
+        return graphQ(`Plot the point **(${x2}, ${y2})**.`, { g: 'points', pts: [[x2, y2]] }, {
+          view: { x0: 0, x1: 10, y0: 0, y1: 10 },
+          wrong: [[{ g: 'points', pts: [[y2, x2]] }, 'coord-swap'], [{ g: 'points', pts: [[x2 + 1, y2]] }, 'grid-count'], [{ g: 'points', pts: [[x2, y2 + 1]] }, 'grid-count']],
+          hint: 'Start at (0, 0). The first number says how far across; the second says how far up.',
+          explain: steps('Start at the origin, (0, 0).', `Go ${x2} across to the right, then ${y2} up.`, `Plot the point there: **(${x2}, ${y2})**.`),
+        });
+      }
       const x = r.int(0, 9);
       let y = r.int(0, 9);
       const pt = (p: number, q: number) => `(${p}, ${q})`;

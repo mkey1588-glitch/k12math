@@ -1,9 +1,10 @@
 /** 3D base-ten blocks: build numbers, click a block to break it into ten smaller ones, bundle ten into one. */
 import * as THREE from 'three';
-import { frame, ui, type Widget } from '../kit';
-import { stage3d, textSprite, floor, solidMat } from '../three-kit';
+import { frame, ui, answer, SPECS, type Widget, type AnswerHandle } from '../kit';
+import { stage3d, textSprite, floor, solidMat, answerStage, pickAt } from '../three-kit';
 import { sfx } from '../../core/audio';
 import { fmt } from '../../core/frac';
+import { MAX_PER_PLACE, type States, type TaskOf } from '../answers';
 
 const U = 0.26; // unit cube size
 const COLORS = ['#fcd34d', '#34d399', '#60a5fa', '#a78bfa']; // ones, tens, hundreds, thousands
@@ -43,14 +44,24 @@ function block(place: number): THREE.Group {
   return g;
 }
 
-const widget: Widget = (host, p) => {
+/**
+ * Without `ctx.answer`: the lesson's block builder. In answer mode `build`
+ * ("Build 247 with blocks") the blocks start from zero, buttons add and take
+ * away each kind of block (they are the keyboard way in), tapping a block
+ * takes it away, the camera stays put, and the number built is not shown.
+ */
+const widget: Widget = (host, p, ctx) => {
+  const A = ctx.answer;
+  const task = A?.task as TaskOf<'blocks'> | undefined;
   const { canvasWrap, overlay, controls } = frame(host);
-  const maxV: number = p.max ?? 999;
+  const maxV: number = task?.max ?? p.max ?? 999;
   const places = maxV >= 1000 ? 4 : maxV >= 100 ? 3 : 2;
-  const st = stage3d(canvasWrap, { cam: [0.6, 4.4, 7.6], target: [0, 1.0, 0] });
+  const st = stage3d(canvasWrap, { cam: A ? [0.4, 4.9, 7.4] : [0.6, 4.4, 7.6], target: [0, 1.0, 0] });
+  const view = A ? answerStage(st, 'Base-ten blocks: none yet') : null;
+  if (A) host.classList.add('aw-blocks', ...(A.big ? ['aw-big'] : []));
   floor(st.scene, 16, 0);
   const counts = [0, 0, 0, 0];
-  let v = Math.min(p.value ?? 47, maxV);
+  let v = A ? 0 : Math.min(p.value ?? 47, maxV);
   for (let i = 0; i < places; i++) {
     counts[i] = v % 10;
     v = Math.floor(v / 10);
@@ -109,8 +120,92 @@ const widget: Widget = (host, p) => {
   for (let pl = 0; pl < places; pl++) for (let i = 0; i < counts[pl]; i++) addBlock(pl);
 
   const value = () => counts.reduce((s, c, i) => s + c * 10 ** i, 0);
+  if (A && task) return buildMode();
   const readout = ui.readout(controls);
   const note = ui.note(overlay);
+
+  function buildMode(): AnswerHandle<States['blocks']> {
+    const t = task!;
+    const spec = SPECS.blocks;
+    const live = answer.live(controls);
+    const state = () => ({ c: counts.slice(0, places) });
+    const sync = () => {
+      makeLabels();
+      const text = spec.say(t, state());
+      live.set(text);
+      view!.label(`Base-ten blocks: ${text}`);
+    };
+    const changed = () => {
+      sync();
+      A!.change(state());
+    };
+    const remove = (pl: number, b?: THREE.Group) => {
+      if (!counts[pl]) return false;
+      const i = b ? blocks[pl].indexOf(b) : blocks[pl].length - 1;
+      const [gone] = blocks[pl].splice(i, 1);
+      if (gone) kill(gone);
+      blocks[pl].forEach((x, k) => (x.userData.target = slot(pl, k)));
+      counts[pl]--;
+      return true;
+    };
+    const setCounts = (c: number[]) => {
+      for (let pl = 0; pl < places; pl++) {
+        const want = Math.max(0, Math.min(MAX_PER_PLACE, c[pl] ?? 0));
+        while (counts[pl] > want) remove(pl);
+        while (counts[pl] < want) {
+          counts[pl]++;
+          addBlock(pl);
+        }
+      }
+      changed();
+    };
+    const h = answer.handle<States['blocks']>({ get: state, set: (s2) => setCounts(s2.c), destroy: () => st.dispose(), onLock: () => host.classList.add('locked') });
+    const btns: { label: string; aria: string; on: () => void; cls?: string }[] = [];
+    for (let pl = places - 1; pl >= 0; pl--) {
+      const name = NAMES[pl].slice(0, -1).toLowerCase();
+      btns.push(
+        {
+          label: `+${fmt(10 ** pl)}`,
+          aria: `Add a ${name}`,
+          cls: `bt-${pl}`,
+          on: () => {
+            if (h.locked()) return;
+            if (counts[pl] >= MAX_PER_PLACE) return sfx.wrong();
+            counts[pl]++;
+            addBlock(pl);
+            sfx.pop();
+            changed();
+          },
+        },
+        {
+          label: `−${fmt(10 ** pl)}`,
+          aria: `Take away a ${name}`,
+          cls: `bt-${pl}`,
+          on: () => {
+            if (h.locked()) return;
+            if (!remove(pl)) return sfx.wrong();
+            sfx.tick();
+            changed();
+          },
+        },
+      );
+    }
+    answer.buttons(controls, btns);
+    answer.help(controls, spec.help(t, A!.big));
+    st.el.addEventListener('click', (e) => {
+      if (h.locked()) return;
+      const hit = pickAt(st, blocks.flat(), e.clientX, e.clientY);
+      let o: THREE.Object3D | null = hit?.object ?? null;
+      while (o && o.userData.place === undefined) o = o.parent;
+      if (!o || !remove(o.userData.place as number, o as THREE.Group)) return;
+      sfx.tick();
+      changed();
+    });
+    animate();
+    sync();
+    return h.handle;
+  }
+
   const sync = () => {
     const parts = counts
       .slice(0, places)
@@ -187,8 +282,9 @@ const widget: Widget = (host, p) => {
     sync();
   });
 
-  st.onFrame((t, dt) => {
-    for (const list of blocks)
+  function animate() {
+    st.onFrame((t, dt) => {
+      for (const list of blocks)
       for (const b of list) {
         b.position.lerp(b.userData.target, Math.min(1, dt * 7));
         b.scale.setScalar(Math.min(1, b.scale.x + dt * 3));
@@ -202,7 +298,9 @@ const widget: Widget = (host, p) => {
         dying.splice(i, 1);
       }
     }
-  });
+    });
+  }
+  animate();
   sync();
   return () => st.dispose();
 };

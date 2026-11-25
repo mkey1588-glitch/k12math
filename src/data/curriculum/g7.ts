@@ -1,6 +1,6 @@
 /** Grade 7 — Negative Nebula. Stage 3 (Strategist). */
 import { def, W, story, hands, visual, symbol, pattern, model, proof } from '../builder';
-import { mc, num, tag, tags, steps } from '../../challenges/problem';
+import { mc, num, tag, tags, steps, widgetQ, exprQ, graphQ, orderQ } from '../../challenges/problem';
 import { Frac, round, expr, gcd, fmt, num as n2 } from '../../core/frac';
 import { P, undo, primeFactors, decimalTex, solveSteps } from './explain';
 import type { Concept } from '../types';
@@ -222,6 +222,32 @@ const concepts: Concept[] = [
     realWorld: ['Price increases and discounts', 'Perimeter formulas', 'Budget formulas in spreadsheets'],
     explore: [W('tiles', { mode: 'multiply', a: 2, b: -3 })],
     gen: (r, L) => {
+      // Answer by doing: simplify and type the result.
+      if (r.chance(0.4)) {
+        if (L < 3) {
+          const a2 = r.int(3, 9);
+          const c2 = r.int(1, a2 - 1);
+          const b2 = r.int(1, 9);
+          const d2 = r.int(1, 9);
+          const ans = expr([a2 - c2, 'x'], [b2 + d2, '']);
+          return exprQ(`Simplify $${a2}x + ${b2} - ${c2 === 1 ? '' : c2}x + ${d2}$.`, ans, {
+            form: 'expanded',
+            wrong: [[expr([a2 + c2, 'x'], [b2 + d2, '']), 'sign-slip'], [`${a2 - c2 + b2 + d2}x`, 'combine-unlike-terms'], [expr([a2 - c2, 'x'], [b2 * d2, '']), 'combine-by-multiplying']],
+            hint: 'Group the x-terms and the numbers. Keep each sign with the term after it.',
+            explain: steps(`x-terms: $${a2}x - ${c2}x = ${a2 - c2}x$.`, `Numbers: $${b2} + ${d2} = ${b2 + d2}$.`, `So the expression simplifies to **$${ans}$**.`),
+          });
+        }
+        const k2 = r.int(2, 6);
+        const m2 = r.int(1, 6);
+        const c2 = r.int(5, 15);
+        const ans = expr([-k2, 'x'], [c2 + k2 * m2, '']);
+        return exprQ(`Simplify $${c2} - ${k2}(x - ${m2})$.`, ans, {
+          form: 'expanded',
+          wrong: [[expr([-k2, 'x'], [c2 - k2 * m2, '']), 'distribute-negative'], [expr([-k2, 'x'], [c2 - m2, '']), 'distribute-first-term']],
+          hint: `Distribute $-${k2}$ to both terms in the brackets. What is $-${k2} \\times (-${m2})$?`,
+          explain: steps(`$-${k2}(x - ${m2}) = -${k2}x + ${k2 * m2}$, because a negative times a negative is positive.`, `$${c2} - ${k2}x + ${k2 * m2} = -${k2}x + ${c2 + k2 * m2}$.`, `So the answer is **$${ans}$**.`),
+        });
+      }
       const a = r.nz(-6, 6);
       const b = r.nz(-9, 9);
       const c = r.nz(-6, 6);
@@ -265,6 +291,27 @@ const concepts: Concept[] = [
     realWorld: ['Phone plans with a base fee', 'Fair and arcade costs', 'Saving to reach a goal'],
     explore: [W('balance', { mode: 'solve', a: 3, b: 5, c: 32 })],
     gen: (r, L) => {
+      // Answer by doing: put the solving steps in order.
+      if (r.chance(0.4)) {
+        const a2 = r.int(2, 9);
+        const x2 = r.int(2, 9);
+        const b2 = r.int(1, 12);
+        if (L < 3) {
+          const c2 = a2 * x2 + b2;
+          return orderQ(`Put the steps for solving $${a2}x + ${b2} = ${c2}$ in order.`, [`Subtract ${b2} from both sides: $${a2}x = ${a2 * x2}$`, `Divide both sides by ${a2}: $x = ${x2}$`, `Check: $${a2} \\cdot ${x2} + ${b2} = ${c2}$ ✓`], {
+            ends: ['first', 'last'],
+            wrong: [[[1, 0, 2], 'undo-order']],
+            hint: 'Undo the operations in the reverse order they were done to x: the + comes off first.',
+            explain: steps(`To get $${a2}x + ${b2}$, x was multiplied by ${a2}, then ${b2} was added.`, `Undo in reverse: subtract ${b2} first, then divide by ${a2}, then check.`, `The solution is **$x = ${x2}$**.`),
+          });
+        }
+        return orderQ(`Put the steps for solving $\\frac{x}{${a2}} - ${b2} = ${x2 - b2}$ in order.`, [`Add ${b2} to both sides: $\\frac{x}{${a2}} = ${x2}$`, `Multiply both sides by ${a2}: $x = ${a2 * x2}$`, `Check: $\\frac{${a2 * x2}}{${a2}} - ${b2} = ${x2 - b2}$ ✓`], {
+          ends: ['first', 'last'],
+          wrong: [[[1, 0, 2], 'undo-order']],
+          hint: 'Undo the subtraction first, then the division.',
+          explain: steps(`x was divided by ${a2}, then ${b2} was subtracted.`, `Undo in reverse order: add ${b2}, then multiply by ${a2}, then check.`, `The solution is **$x = ${a2 * x2}$**.`),
+        });
+      }
       const x = r.int(-9, 12);
       const a = r.nz(-7, 9);
       const b = r.int(-15, 15);

@@ -1,46 +1,63 @@
-/** Renders any Problem (multiple choice, typed number, number-line placement). */
+/**
+ * Renders any Problem: multiple choice, typed number, number-line placement,
+ * and the "answer by doing" kinds (a widget, a typed expression, graph input,
+ * putting items in order), whose answer areas live in answer-ui.ts.
+ */
 import { h } from '../core/dom';
 import { md, md1 } from '../core/markup';
 import { fmt, parseAnswer, Frac } from '../core/frac';
 import { sfx } from '../core/audio';
+import { isDo } from './check';
+import { tolFor } from './answer-text';
+import { mountDo, padHelp, type DoView } from './answer-ui';
 import type { Problem, StageId, NumProblem, PlaceProblem } from '../data/types';
+import type { MisconceptionId } from '../data/misconceptions';
 
 export interface ProblemView {
   el: HTMLElement;
   destroy(): void;
+  /** Stop taking answers (a clock ran out, or "I don't know yet"). */
+  lock(): void;
 }
 
-export function tolFor(p: NumProblem): number {
-  if (p.tol !== undefined) return p.tol;
-  return Number.isInteger(p.answer) ? 1e-9 : Math.max(0.0051 * Math.max(1, Math.abs(p.answer)), 1e-9);
+/** What the learner answered: the choice picked, or the misconception behind a known wrong answer. */
+export interface Given {
+  choice?: number;
+  mis?: MisconceptionId;
 }
 
-/** Correct answer as HTML (handles raw-HTML choices such as shape pictures). */
-export function answerHtml(p: Problem): string {
-  const t = answerText(p);
-  return t.startsWith('<') ? t : md1(t);
-}
-
-/** Human-readable correct answer (markup). */
-export function answerText(p: Problem): string {
-  if (p.kind === 'mc') return p.choices[p.answer];
-  const v = p.answer;
-  const unit = p.kind === 'num' && p.unit ? ' ' + p.unit : '';
-  if (Number.isInteger(v)) return fmt(v) + unit;
-  for (let d = 2; d <= 16; d++) {
-    const n = Math.round(v * d);
-    if (Math.abs(n / d - v) < 1e-9) return `$${new Frac(n, d).tex()}$ (${fmt(v, 3)})` + unit;
+/** A key that tells two generated problems apart (quests never repeat one). */
+export function problemKey(p: Problem): string {
+  switch (p.kind) {
+    case 'mc':
+      return p.q + '|' + p.choices.join(',');
+    case 'num':
+    case 'place':
+    case 'expr':
+      return p.q + '|' + p.answer;
+    case 'widget':
+    case 'graph':
+      return p.q + '|' + JSON.stringify(p.task);
+    case 'order':
+      return p.q + '|' + p.items.join('|');
   }
-  return fmt(v, 3) + unit;
 }
+
+/** What is read aloud for a problem: the question, plus how to answer a hands-on one. */
+export function spokenPrompt(p: Problem, stage: StageId): string {
+  return isDo(p) ? [p.q, padHelp(p, stage === 1)].filter(Boolean).join(' ') : p.q;
+}
+
+export { tolFor, answerHtml, answerText } from './answer-text';
 
 export function renderProblem(
   p: Problem,
-  /** `choice` is the index picked in a multiple-choice problem. */
-  o: { onAnswer: (ok: boolean, choice?: number) => void; stage: StageId; label?: string; color: string; onSay?: () => void },
+  /** `given` says what was answered: the choice picked, or a known wrong answer's misconception. */
+  o: { onAnswer: (ok: boolean, given: Given) => void; stage: StageId; label?: string; color: string; onSay?: () => void },
 ): ProblemView {
   let done = false;
   const cleanups: (() => void)[] = [];
+  const lockers: (() => void)[] = [];
   if (import.meta.env.DEV) {
     // Lets automated playtests (src/dev/playtest.ts, e2e/) read and answer the live problem.
     const w = window as any;
@@ -53,10 +70,10 @@ export function renderProblem(
   el.appendChild(h('div', { class: 'prob-q', html: md(p.q) }));
   if (p.visual) el.appendChild(h('div', { class: 'prob-visual', html: p.visual }));
 
-  const finish = (ok: boolean, choice?: number) => {
+  const finish = (ok: boolean, given: Given = {}) => {
     if (done) return;
     done = true;
-    o.onAnswer(ok, choice);
+    o.onAnswer(ok, given);
   };
 
   if (p.kind === 'mc') {
@@ -69,7 +86,7 @@ export function renderProblem(
         b.classList.add(ok ? 'right' : 'wrong');
         if (!ok) btns[p.answer].classList.add('right');
         btns.forEach((x) => x.classList.add('locked'));
-        finish(ok, i);
+        finish(ok, { choice: i });
       };
       b.onmouseenter = () => sfx.hover();
       grid.appendChild(b);
@@ -83,6 +100,7 @@ export function renderProblem(
     };
     addEventListener('keydown', key);
     cleanups.push(() => removeEventListener('keydown', key));
+    lockers.push(() => btns.forEach((x) => ((x.disabled = true), x.classList.add('locked'))));
   } else if (p.kind === 'num') {
     const input = h('input', { class: 'answer-box', inputmode: 'decimal', autocomplete: 'off', placeholder: '?', 'aria-label': 'Your answer' }) as HTMLInputElement;
     const submit = () => {
@@ -125,18 +143,32 @@ export function renderProblem(
     if (o.stage <= 2 || matchMedia('(pointer: coarse)').matches) el.appendChild(pad);
     else el.appendChild(h('div', { class: 'hint-text' }, 'Type a number, fraction like 3/4, or decimal. Press Enter to check.'));
     setTimeout(() => input.focus(), 60);
+    lockers.push(() => {
+      input.disabled = true;
+      pad.querySelectorAll('button').forEach((b) => ((b as HTMLButtonElement).disabled = true));
+      row.querySelectorAll('button').forEach((b) => ((b as HTMLButtonElement).disabled = true));
+    });
+  } else if (p.kind === 'place') {
+    el.appendChild(placeLine(p, o.color, (ok) => finish(ok), cleanups, lockers));
   } else {
-    el.appendChild(placeLine(p, o.color, (ok) => finish(ok), cleanups));
+    const view: DoView = mountDo(p, { stage: o.stage, color: o.color, onDone: (v) => finish(v.ok, { mis: v.mis }) });
+    el.appendChild(view.el);
+    cleanups.push(view.destroy);
+    lockers.push(view.lock);
   }
   return {
     el,
     destroy() {
       cleanups.forEach((f) => f());
     },
+    lock() {
+      done = true;
+      lockers.forEach((f) => f());
+    },
   };
 }
 
-function placeLine(p: PlaceProblem, color: string, onDone: (ok: boolean) => void, cleanups: (() => void)[]): HTMLElement {
+function placeLine(p: PlaceProblem, color: string, onDone: (ok: boolean) => void, cleanups: (() => void)[], lockers: (() => void)[]): HTMLElement {
   const wrap = h('div', { class: 'place-wrap' });
   const cv = h('canvas') as HTMLCanvasElement;
   const btn = h('button', { class: 'btn btn-primary', disabled: true }, '📍 Lock it in') as HTMLButtonElement;
@@ -242,5 +274,9 @@ function placeLine(p: PlaceProblem, color: string, onDone: (ok: boolean) => void
     btn.disabled = true;
     onDone(Math.abs(mark - p.answer) <= p.tol + 1e-9);
   };
+  lockers.push(() => {
+    locked = true;
+    btn.disabled = true;
+  });
   return wrap;
 }

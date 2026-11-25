@@ -12,6 +12,19 @@
  *   warning a one-step explanation, a hint that gives the answer away, or the
  *           right answer in the same position in more than 80% of a level's
  *           multiple-choice problems
+ *
+ * Answer by doing (widget, expression, graph and ordering problems), errors:
+ *   - the canonical answer does not pass the problem's own checker, or the
+ *     starting state already does;
+ *   - the target is out of the widget's reach (its controls' limits) or off
+ *     the graph's grid; an expression answer is undefined on most of its
+ *     sample domain, uses letters the keyboard does not offer, or is not in
+ *     the form it asks for;
+ *   - a problem has no known wrong answer, a known wrong answer passes the
+ *     checker or cannot be made with the widget or grid, or its
+ *     misconception tag is unknown or not linked to the concept;
+ *   - fewer than 40 concepts use the new kinds, or a grade band (K–2, 3–5,
+ *     6–8, 9–12) uses none.
  */
 import katex from 'katex';
 import { CONCEPTS } from '../src/data/curriculum';
@@ -20,7 +33,10 @@ import { MISCONCEPTIONS, misconception } from '../src/data/misconceptions';
 import { Rng } from '../src/core/rng';
 import { fmt } from '../src/core/frac';
 import { useRng } from '../src/challenges/problem';
-import type { Problem, Level, Concept } from '../src/data/types';
+import { gradeExpr, isDo, solution, startInput, checkGraph, checkOrder, solveGraph, showAnswer, type DoProblem, type GraphState } from '../src/challenges/check';
+import { checkWidget, solveWidget, startWidget, widgetLimits, SPECS } from '../src/widgets/answers';
+import { formProblem, samplePoints, toTex, tryParse, varsOf } from '../src/core/algebra';
+import type { Problem, Level, Concept, KnownWrong } from '../src/data/types';
 
 declare const process: { env: Record<string, string | undefined>; exit(code: number): never };
 
@@ -60,6 +76,90 @@ function checkTex(where: string, s: string | undefined, generated = false) {
 /** Tag problems, reported once per concept rather than once per problem. */
 const badTags = new Set<string>();
 
+function checkTag(c: Concept, id: string) {
+  const m = misconception(id);
+  if (!m) badTags.add(`${c.id}: unknown misconception "${id}"`);
+  else if (!m.concepts.includes(c.id)) badTags.add(`${c.id}: misconception "${id}" is used here but not linked to ${c.id} in src/data/misconceptions.ts`);
+}
+
+/** Answer-by-doing problems: canonical answer passes, start and known wrong answers fail, targets are reachable. */
+function checkDo(c: Concept, w: string, p: DoProblem) {
+  const q = p.q.slice(0, 50).replace(/\n/g, ' ');
+  const wrong = (p.wrong ?? []) as KnownWrong<unknown>[];
+  if (!wrong.length) err(`${w}: no known wrong answer (${q})`);
+  for (const x of wrong) checkTag(c, x.mis);
+  checkTex(w + ' answer', p.kind === 'order' ? undefined : showAnswer(p), true);
+  switch (p.kind) {
+    case 'widget': {
+      const t = p.task;
+      if (!SPECS[t.w]) return err(`${w}: unknown widget task "${(t as { w: string }).w}"`);
+      const lim = widgetLimits(t);
+      if (lim) return err(`${w}: target out of the widget's reach: ${lim} (${q})`);
+      if (!checkWidget(t, solveWidget(t))) err(`${w}: the canonical ${t.w} state fails its own check (${q})`);
+      if (checkWidget(t, startWidget(t))) err(`${w}: the ${t.w} widget starts on the right answer (${q})`);
+      for (const x of p.wrong ?? []) {
+        if (x.v.w !== t.w) err(`${w}: known wrong answer is a different widget task`);
+        else if (widgetLimits(x.v)) err(`${w}: known wrong answer cannot be made with the widget: ${widgetLimits(x.v)}`);
+        else if (checkWidget(t, solveWidget(x.v))) err(`${w}: known wrong answer ${JSON.stringify(x.v)} passes the check (${q})`);
+      }
+      break;
+    }
+    case 'expr': {
+      const ref = tryParse(p.answer);
+      if (!('node' in ref)) return err(`${w}: answer "${p.answer}" does not parse: ${ref.error}`);
+      const extra = [...varsOf(ref.node)].filter((v) => !p.vars.includes(v));
+      if (extra.length) err(`${w}: answer uses letters not on the keyboard: ${extra.join(', ')}`);
+      if (samplePoints(ref.node, { vars: p.vars, domain: p.domain, plusC: p.plusC }).length < 8) err(`${w}: answer "${p.answer}" is undefined on most of its sample domain`);
+      if (p.form && formProblem(ref.node, p.form)) err(`${w}: answer "${p.answer}" is not itself in ${p.form} form`);
+      const self = gradeExpr(p, p.answer);
+      if (!('ok' in self) || !self.ok) err(`${w}: answer "${p.answer}" fails its own check`);
+      checkTex(w + ' expr', `$${toTex(ref.node)}$`, true);
+      for (const x of p.wrong ?? []) {
+        const n = tryParse(x.v);
+        if (!('node' in n)) err(`${w}: known wrong "${x.v}" does not parse`);
+        else {
+          const v = gradeExpr(p, x.v);
+          if ('retry' in v) err(`${w}: known wrong "${x.v}" is not gradable: ${v.retry}`);
+          else if (v.ok) err(`${w}: known wrong "${x.v}" passes the check`);
+        }
+      }
+      break;
+    }
+    case 'graph': {
+      const v = p.view;
+      if (!(v.x0 < v.x1 && v.y0 < v.y1 && [v.x0, v.x1, v.y0, v.y1].every(Number.isInteger))) return err(`${w}: bad grid ${JSON.stringify(v)}`);
+      const sol = solution(p) as GraphState | null;
+      if (!sol) return err(`${w}: target ${JSON.stringify(p.task)} cannot be placed on the grid (${q})`);
+      if (!checkGraph(p.task, sol)) err(`${w}: the canonical graph fails its own check`);
+      if (checkGraph(p.task, startInput(p) as GraphState)) err(`${w}: the graph starts on the right answer`);
+      for (const x of p.wrong ?? []) {
+        const ws = solveGraph(x.v, v);
+        if (!ws) err(`${w}: known wrong graph ${JSON.stringify(x.v)} cannot be placed on the grid`);
+        else if (checkGraph(p.task, ws)) err(`${w}: known wrong graph ${JSON.stringify(x.v)} passes the check`);
+      }
+      break;
+    }
+    case 'order': {
+      const n = p.items.length;
+      if (n < 2) return err(`${w}: fewer than 2 items to order`);
+      if (new Set(p.items).size !== n) err(`${w}: duplicate items ${JSON.stringify(p.items)}`);
+      if (p.rank && p.rank.length !== n) err(`${w}: rank does not line up with the items`);
+      if (p.after && (p.after.length !== n || p.after.some((d, i) => d.some((x) => !(x >= 0 && x < n) || x === i)))) err(`${w}: after does not line up with the items`);
+      if (!checkOrder(p, p.items.map((_, i) => i))) err(`${w}: the items as written are not in a right order`);
+      if (!isPermutation(p.start, n)) err(`${w}: start is not a permutation`);
+      else if (checkOrder(p, p.start)) err(`${w}: the list starts in a right order`);
+      for (const x of p.wrong ?? []) {
+        if (!isPermutation(x.v, n)) err(`${w}: known wrong order is not a permutation`);
+        else if (checkOrder(p, x.v)) err(`${w}: known wrong order passes the check`);
+      }
+      p.items.forEach((it) => !it.startsWith('<') && checkTex(w + ' item', it, true));
+      break;
+    }
+  }
+}
+
+const isPermutation = (o: number[], n: number) => o.length === n && new Set(o).size === n && o.every((i) => Number.isInteger(i) && i >= 0 && i < n);
+
 function checkProblem(c: Concept, L: Level, p: Problem) {
   const w = `${c.id} L${L}`;
   if (!p || typeof p.q !== 'string' || !p.q.trim()) return err(`${w}: empty question`);
@@ -87,16 +187,35 @@ function checkProblem(c: Concept, L: Level, p: Problem) {
     if (!(p.min < p.max)) err(`${w}: bad range`);
     if (p.answer < p.min - 1e-9 || p.answer > p.max + 1e-9) err(`${w}: answer ${p.answer} outside [${p.min}, ${p.max}]`);
     if (!(p.step > 0) || !(p.tol > 0)) err(`${w}: bad step/tol`);
-  } else err(`${w}: unknown kind`);
+  } else if (isDo(p)) checkDo(c, w, p);
+  else err(`${w}: unknown kind`);
+}
+
+/** A key that tells problems apart, for the variety check. */
+function problemKey(p: Problem): string {
+  if (p.kind === 'mc') return p.q + (p.visual ?? '') + p.choices.join();
+  if (p.kind === 'widget' || p.kind === 'graph') return p.q + JSON.stringify(p.task);
+  if (p.kind === 'order') return p.q + p.items.join('|');
+  return p.q + (p.visual ?? '') + String(p.answer);
 }
 
 /** Lines or sentences in a worked explanation. */
 const stepCount = (s: string) => s.split(/\n|(?<=[.!?])\s+(?=[A-Z0-9$*(])/).filter((x) => x.trim()).length;
 
-/** The correct answer as it would appear in bold, e.g. "**7**". */
+/** The correct answer as it would appear in bold, e.g. "**7**" (null when a hint cannot show it that way). */
 function boldAnswer(p: Problem): string | null {
   if (p.kind === 'mc') return p.choices[p.answer].startsWith('<') ? null : `**${p.choices[p.answer]}**`;
-  return `**${fmt(p.answer)}**`;
+  if (p.kind === 'num' || p.kind === 'place') return `**${fmt(p.answer)}**`;
+  return null;
+}
+
+/** Does a hint spell out a typed expression's answer? */
+function exprGiveaway(p: Problem): boolean {
+  if (p.kind !== 'expr' || !p.hint) return false;
+  const r = tryParse(p.answer);
+  if (!('node' in r)) return false;
+  const ans = toTex(r.node).replace(/\s/g, '');
+  return ans.length > 3 && p.hint.replace(/\s|\$/g, '').includes(ans);
 }
 
 /** Feedback tallies for one concept at one level. */
@@ -110,6 +229,9 @@ interface Tally {
   tagged: number;
   mcN: number;
   pos: number[];
+  /** Answer-by-doing problems and their known wrong answers. */
+  doN: number;
+  knownWrong: number;
   example: { noHint?: string; noExplain?: string; untagged?: string; oneStep?: string; giveaway?: string };
 }
 
@@ -124,9 +246,13 @@ function tally(t: Tally, p: Problem) {
     t.example.oneStep ??= p.explain;
   }
   const bold = boldAnswer(p);
-  if (p.hint && bold && p.hint.includes(bold)) {
+  if (p.hint && ((bold && p.hint.includes(bold)) || exprGiveaway(p))) {
     t.giveaway++;
     t.example.giveaway ??= p.hint;
+  }
+  if (isDo(p)) {
+    t.doN++;
+    t.knownWrong += p.wrong?.length ?? 0;
   }
   if (p.kind === 'mc') {
     t.mcN++;
@@ -183,9 +309,16 @@ const bands = [
   { name: '9–12', max: 12, t: newTally() },
 ];
 function newTally(): Tally {
-  return { n: 0, hint: 0, explain: 0, oneStep: 0, giveaway: 0, distractors: 0, tagged: 0, mcN: 0, pos: [], example: {} };
+  return { n: 0, hint: 0, explain: 0, oneStep: 0, giveaway: 0, distractors: 0, tagged: 0, mcN: 0, pos: [], doN: 0, knownWrong: 0, example: {} };
 }
 const usedTags = new Set<string>();
+/** Answer by doing: problems per kind and converted concepts, by grade band. */
+const DO_BANDS = [
+  { name: 'K–2', max: 2 },
+  { name: '3–5', max: 5 },
+  { name: '6–8', max: 8 },
+  { name: '9–12', max: 12 },
+].map((b) => ({ ...b, kinds: new Map<string, number>(), concepts: new Set<string>(), n: 0 }));
 for (const c of CONCEPTS) {
   byGrade.set(c.grade, (byGrade.get(c.grade) ?? 0) + 1);
   checkTex(c.id + ' summary', c.summary);
@@ -209,7 +342,14 @@ for (const c of CONCEPTS) {
         tally(t, p);
         tally(band, p);
         if (p.kind === 'mc') p.mis?.forEach((id) => id && usedTags.add(id));
-        seen.add(p.q + (p.visual ?? '') + (p.kind === 'mc' ? p.choices.join() : String(p.answer)));
+        if (isDo(p)) p.wrong?.forEach((x) => usedTags.add(x.mis));
+        const db = DO_BANDS.find((b) => c.grade <= b.max)!;
+        db.n++;
+        if (isDo(p)) {
+          db.kinds.set(p.kind, (db.kinds.get(p.kind) ?? 0) + 1);
+          db.concepts.add(c.id);
+        }
+        seen.add(problemKey(p));
       } catch (e: any) {
         err(`${c.id} L${L}: generator threw ${e?.message}`);
         break;
@@ -226,6 +366,18 @@ const pct = (a: number, b: number) => (b ? `${((100 * a) / b).toFixed(1)}%` : '�
 console.log('\nFeedback coverage (share of generated problems):');
 console.log('  band   problems   hint     explanation   tagged distractors');
 for (const b of bands) console.log(`  ${b.name.padEnd(6)} ${String(b.t.n).padStart(8)}   ${pct(b.t.hint, b.t.n).padStart(6)}   ${pct(b.t.explain, b.t.n).padStart(11)}   ${pct(b.t.tagged, b.t.distractors).padStart(8)} of ${b.t.distractors}`);
+console.log('\nAnswer by doing (share of generated problems; concepts that use a new kind):');
+console.log('  band   widget   expr     graph    order    concepts');
+for (const b of DO_BANDS) {
+  const k = (x: string) => pct(b.kinds.get(x) ?? 0, b.n).padStart(6);
+  console.log(`  ${b.name.padEnd(6)} ${k('widget')}   ${k('expr')}   ${k('graph')}   ${k('order')}   ${String(b.concepts.size).padStart(4)}`);
+  if (!b.concepts.size) err(`grade band ${b.name}: no concept uses a new answer kind`);
+}
+const converted = DO_BANDS.reduce((a, b) => a + b.concepts.size, 0);
+const doN = bands.reduce((a, b) => a + b.t.doN, 0);
+const knownWrong = bands.reduce((a, b) => a + b.t.knownWrong, 0);
+console.log(`  ${converted} concepts use a new kind; their ${doN} hands-on problems carry ${knownWrong} known wrong answers (${(knownWrong / Math.max(1, doN)).toFixed(1)} each)`);
+if (converted < 40) err(`only ${converted} concepts use the new answer kinds (the roadmap asks for 40)`);
 console.log('\nConcepts per grade: ' + [...byGrade.entries()].map(([k, v]) => `${k === 0 ? 'K' : k}:${v}`).join('  '));
 console.log(`\n${errors ? '✗' : '✓'} ${errors} errors, ${warnings} warnings\n`);
 process.exit(errors ? 1 : 0);

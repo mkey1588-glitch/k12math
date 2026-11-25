@@ -1,6 +1,6 @@
 /** Precalculus & Calculus — Infinity Rim. Stage 4 (Theorist). */
 import { def, W, story, hands, visual, symbol, pattern, model, proof } from '../builder';
-import { mc, num, tag, tags, steps } from '../../challenges/problem';
+import { mc, num, tag, tags, steps, widgetQ, exprQ, graphQ, orderQ, orderBy } from '../../challenges/problem';
 import { Frac, round, expr, fmt, num as n2 } from '../../core/frac';
 import { P, plus } from './explain';
 import type { Concept } from '../types';
@@ -377,6 +377,23 @@ const concepts: Concept[] = [
     explore: [W('calculus', { mode: 'secant' }), W('calculus', { mode: 'derivative' }, "📈 f and f'")],
     vocab: ['derivative', 'tangent line', 'secant line', 'instantaneous rate'],
     gen: (r, L) => {
+      // Answer by doing: type the derivative.
+      if (r.chance(0.4)) {
+        const a2 = r.nz(-4, 4);
+        const b2 = r.nz(-6, 6);
+        const c2 = r.int(-9, 9);
+        const cube = L === 3;
+        const fx = cube ? expr([a2, 'x^3'], [b2, 'x'], [c2, '']) : expr([a2, 'x^2'], [b2, 'x'], [c2, '']);
+        const ans = cube ? expr([3 * a2, 'x^2'], [b2, '']) : expr([2 * a2, 'x'], [b2, '']);
+        const forgot = cube ? expr([a2, 'x^2'], [b2, '']) : expr([a2, 'x'], [b2, '']);
+        const kept = cube ? expr([3 * a2, 'x^3'], [b2, 'x']) : expr([2 * a2, 'x^2'], [b2, 'x']);
+        return exprQ(`$f(x) = ${fx}$. Find $f'(x)$.`, ans, {
+          prefix: "$f'(x) =$",
+          wrong: [[forgot, 'power-rule'], [kept, 'power-rule']],
+          hint: 'Use the power rule on each term: bring the exponent down as a factor, then lower it by one. A constant has derivative 0.',
+          explain: steps(`Power rule: $\\frac{d}{dx}x^n = nx^{n-1}$.`, cube ? `$${a2}x^3 \\to ${3 * a2}x^2$, $${b2}x \\to ${b2}$, and the constant goes to 0.` : `$${a2}x^2 \\to ${2 * a2}x$, $${b2}x \\to ${b2}$, and the constant goes to 0.`, `So $f'(x) =$ **$${ans}$**.`),
+        });
+      }
       const a = r.int(-4, 5);
       const c = r.int(1, 4);
       if (L === 1)
@@ -424,6 +441,29 @@ const concepts: Concept[] = [
     realWorld: ['Physics: velocity and acceleration', 'Economics: marginal analysis', 'Machine learning (backpropagation is the chain rule!)'],
     explore: [W('calculus', { mode: 'derivative' })],
     gen: (r, L) => {
+      // Answer by doing: type the derivative (chain or product rule).
+      if (r.chance(0.35)) {
+        if (r.chance(0.5)) {
+          const a2 = r.int(2, 5);
+          const b2 = r.nz(-5, 5);
+          const n2 = r.int(2, 5);
+          const inner = `${a2}x${b2 < 0 ? '-' : '+'}${Math.abs(b2)}`;
+          return exprQ(`Differentiate $(${inner.replace(/([+-])/, ' $1 ')})^{${n2}}$.`, `${n2 * a2}(${inner})^${n2 - 1}`, {
+            prefix: "$\\frac{dy}{dx} =$",
+            wrong: [[`${n2}(${inner})^${n2 - 1}`, 'chain-rule']],
+            hint: 'Chain rule: the derivative of the outside, times the derivative of the inside.',
+            explain: steps(`Outside: $u^{${n2}} \\to ${n2}u^{${n2 - 1}}$ with $u = ${inner}$.`, `Inside: $\\frac{du}{dx} = ${a2}$.`, `Multiply: **$${n2 * a2}(${inner})^{${n2 - 1}}$**.`),
+          });
+        }
+        const k2 = r.int(2, 4);
+        return exprQ(`Differentiate $x^{${k2}}\\sin x$.`, `${k2}x^${k2 - 1}*sin(x)+x^${k2}*cos(x)`, {
+          prefix: "$\\frac{dy}{dx} =$",
+          tex: `${k2}x^{${k2 - 1}}\\sin x + x^{${k2}}\\cos x`,
+          wrong: [[`${k2}x^${k2 - 1}*cos(x)`, 'product-rule'], [`x^${k2}*cos(x)`, 'product-rule']],
+          hint: 'Product rule: $(fg)\' = f\'g + fg\'$.',
+          explain: steps(`$f = x^{${k2}}$, $f' = ${k2}x^{${k2 - 1}}$; $g = \\sin x$, $g' = \\cos x$.`, `$(fg)' = f'g + fg'$.`, `So the derivative is **$${k2}x^{${k2 - 1}}\\sin x + x^{${k2}}\\cos x$**.`),
+        });
+      }
       const a = r.int(2, 9);
       const n = r.int(2, 6);
       const x = r.int(-3, 3);
@@ -573,6 +613,18 @@ const concepts: Concept[] = [
     realWorld: ['Computing distance from speed', 'Work and energy in physics', 'Total revenue from marginal revenue'],
     explore: [W('calculus', { mode: 'ftc' })],
     gen: (r, L) => {
+      // Answer by doing: type an antiderivative (+ C).
+      if (r.chance(0.35)) {
+        const a2 = r.int(1, 4) * 3;
+        const b2 = r.int(1, 4) * 2;
+        const ans = expr([a2 / 3, 'x^3'], [b2 / 2, 'x^2']);
+        return exprQ(`Find an antiderivative of $${a2}x^2 + ${b2}x$.`, ans, {
+          plusC: true,
+          wrong: [[expr([2 * a2, 'x'], [b2, '']), 'antiderivative-power'], [expr([a2, 'x^3'], [b2, 'x^2']), 'antiderivative-power']],
+          hint: 'Undo the power rule: raise each exponent by 1, then divide by the new exponent. Check by differentiating.',
+          explain: steps(`$\\int x^n\\,dx = \\frac{x^{n+1}}{n+1} + C$.`, `$${a2}x^2 \\to \\frac{${a2}x^3}{3} = ${a2 / 3 === 1 ? '' : a2 / 3}x^3$ and $${b2}x \\to \\frac{${b2}x^2}{2} = ${b2 / 2 === 1 ? '' : b2 / 2}x^2$.`, `So an antiderivative is **$${ans} + C$** (any constant works).`),
+        });
+      }
       const a = r.int(0, 2);
       const b = a + r.int(1, 3);
       const n = r.int(1, 3);
@@ -618,6 +670,20 @@ const concepts: Concept[] = [
     realWorld: ['Population and epidemic models', 'Cooling and heating', 'Radioactive decay and drug dosing'],
     explore: [W('calculus', { mode: 'slopefield' })],
     gen: (r, L) => {
+      // Answer by doing: type the solution of y' = ky.
+      if (r.chance(0.35)) {
+        const k2 = r.pick([2, 3, -1, -2, 0.5]);
+        const A2 = r.int(2, 6);
+        const kt = k2 === 0.5 ? '0.5' : String(k2);
+        return exprQ(`Solve $y' = ${kt === '0.5' ? '\\tfrac{1}{2}' : kt}y$ with $y(0) = ${A2}$.`, `${A2}e^(${kt}x)`, {
+          prefix: '$y =$',
+          domain: { x: [-1.5, 1.5] },
+          tex: `${A2}e^{${k2 === 0.5 ? 'x/2' : k2 === -1 ? '-x' : `${k2}x`}}`,
+          wrong: [[`${kt}x+${A2}`, 'proportional-growth'], [`${A2}e^x`, 'proportional-growth'], [`${A2}e^(${-k2}x)`, 'proportional-growth']],
+          hint: 'When the rate of change is proportional to the amount, the solution is exponential. Check your answer by differentiating it.',
+          explain: steps(`$y' = ky$ has solutions $y = Ce^{kx}$; here $k = ${kt}$.`, `$y(0) = C = ${A2}$.`, `So **$y = ${A2}e^{${k2 === 0.5 ? 'x/2' : `${k2}x`}}$**. Check: $y' = ${kt} \\cdot ${A2}e^{${kt}x} = ${kt}y$.`),
+        });
+      }
       const y0 = r.pick([100, 200, 500, 1000]);
       const k = r.pick([0.1, 0.2, 0.05]);
       const t = r.int(1, 10);

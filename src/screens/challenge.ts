@@ -13,8 +13,9 @@ import { modal } from '../ui/overlay';
 import { get } from '../graph/graph';
 import { DOMAINS, STAGES, LENS_INFO } from '../data/meta';
 import { useRng } from '../challenges/problem';
-import { renderProblem, answerText, answerHtml, type ProblemView } from '../challenges/render';
-import { misconceptionFor, misNote, explainBlock } from '../challenges/feedback';
+import { renderProblem, answerText, answerHtml, problemKey, spokenPrompt, type ProblemView, type Given } from '../challenges/render';
+import { misconceptionFor, misNote, explainBlock, answerReveal } from '../challenges/feedback';
+import { timeFactor } from '../challenges/check';
 import { recordRun } from '../game/progression';
 import { recordProblem } from '../game/mastery';
 import { orderedLenses } from './lesson';
@@ -23,12 +24,22 @@ import type { Level, Problem, Concept } from '../data/types';
 const PRAISE = ['Brilliant!', 'Nailed it!', 'Superb!', 'Yes!', 'Spot on!', 'Stellar!', 'Excellent!', 'Genius move!'];
 const ENCOURAGE = ['Not quite, but you are learning!', 'Close. Let us look again.', 'Mistakes help your brain grow.', 'Good try! Here is the idea:'];
 
-export function makeProblem(c: Concept, rng: Rng, level: Level, seen: Set<string>): Problem {
+/** Kinds quick enough for a 60-second Blitz round (widgets, graphs and ordering are not). */
+const FAST = new Set<Problem['kind']>(['mc', 'num', 'place', 'expr']);
+
+/**
+ * A new problem for a concept, never one already seen this run. With `fast`
+ * (Blitz) the generator is asked again when it offers a slow hands-on kind.
+ * Dev builds can force a kind (`window.__axiomKind`, used by e2e tests).
+ */
+export function makeProblem(c: Concept, rng: Rng, level: Level, seen: Set<string>, o: { fast?: boolean } = {}): Problem {
   useRng(rng);
+  const want: string | undefined = import.meta.env.DEV ? (window as any).__axiomKind : undefined;
+  const fits = (q: Problem) => (!want || q.kind === want) && (!o.fast || FAST.has(q.kind));
   let p = c.gen(rng, level);
-  for (let i = 0; i < 10; i++) {
-    const key = p.q + '|' + (p.kind === 'mc' ? p.choices.join(',') : p.answer);
-    if (!seen.has(key)) {
+  for (let i = 0; i < (want ? 80 : 10); i++) {
+    const key = problemKey(p);
+    if (!seen.has(key) && fits(p)) {
       seen.add(key);
       break;
     }
@@ -79,6 +90,8 @@ route('challenge', 'dim', (root, arg: { id: string; mode: 'quest' | 'blitz' }) =
   let over = false;
   /** The hint was opened for the problem on screen (a right answer then counts as weaker evidence). */
   let hinted = false;
+  /** How much longer than a multiple-choice question the problem on screen takes (`timeFactor`). */
+  let curFactor = 1;
   const rng = new Rng();
   const seen = new Set<string>();
   const usedLenses = new Set<string>();
@@ -130,9 +143,10 @@ route('challenge', 'dim', (root, arg: { id: string; mode: 'quest' | 'blitz' }) =
     clear(stageArea);
     view?.destroy();
     hinted = false;
-    const p = makeProblem(c, rng, level, seen);
+    const p = makeProblem(c, rng, level, seen, { fast: blitz });
+    curFactor = timeFactor(p);
     const label = blitz ? `Blitz · ${correct} correct` : `Question ${idx + 1} of ${total}`;
-    view = renderProblem(p, { onAnswer: (ok, choice) => answered(ok, p, choice), stage: stageId, label, color: dom.color, onSay: () => say(p.q, true) });
+    view = renderProblem(p, { onAnswer: (ok, given) => answered(ok, p, given), stage: stageId, label, color: dom.color, onSay: () => say(spokenPrompt(p, stageId), true) });
     stageArea.appendChild(view.el);
     if (p.hint && !blitz) {
       const hint = h('button', { class: 'btn btn-sm hint-btn', style: { alignSelf: 'center' } }, '💡 Hint');
@@ -148,14 +162,15 @@ route('challenge', 'dim', (root, arg: { id: string; mode: 'quest' | 'blitz' }) =
     }
     qStart = performance.now();
     renderTop();
-    if (st.voice) say(p.q);
+    if (st.voice) say(spokenPrompt(p, stageId));
   }
 
-  function answered(ok: boolean, p: Problem, choice?: number) {
+  function answered(ok: boolean, p: Problem, given: Given) {
     hush();
     recordProblem(c.id, p, ok, { level, source: blitz ? 'blitz' : 'quest', hinted });
-    const mis = ok ? null : misconceptionFor(p, choice);
-    const secs = (performance.now() - qStart) / 1000;
+    const mis = ok ? null : misconceptionFor(p, given);
+    // Hands-on answers take longer, so the speed bonus allows them more time.
+    const secs = (performance.now() - qStart) / 1000 / timeFactor(p);
     results[idx] = ok;
     if (ok) {
       correct++;
@@ -202,7 +217,7 @@ route('challenge', 'dim', (root, arg: { id: string; mode: 'quest' | 'blitz' }) =
         'div',
         { class: 'msg' },
         h('b', null, ok ? praise : enc),
-        !ok ? h('div', { html: `The answer is <b>${answerHtml(p)}</b>.` }) : null,
+        !ok ? answerReveal(p) : null,
         mis ? misNote(mis) : null,
         p.explain ? explainBlock(p.explain) : null,
       ),
@@ -238,7 +253,7 @@ route('challenge', 'dim', (root, arg: { id: string; mode: 'quest' | 'blitz' }) =
       if (left <= 0) end();
     } else if (st.timed) {
       const el = (performance.now() - qStart) / 1000;
-      bar.style.width = Math.max(0, 100 - (el / 25) * 100) + '%';
+      bar.style.width = Math.max(0, 100 - (el / (25 * (curFactor || 1))) * 100) + '%';
     }
   }, 250);
 

@@ -135,9 +135,14 @@ describe('knowledge-space inference', () => {
   });
 
   it.each([2, 5, 8, 11])('places an at-grade learner in Grade %i without assuming anything they do not know', (g) => {
-    const r = place(g, atGrade(g)).result();
-    for (const id of r.known) expect(grade(id), id).toBeLessThan(g);
-    expect(r.known.length).toBeGreaterThan(ALL.filter((c) => c.grade < g).length * 0.8);
+    // Several runs: which problems the generators draw (multiple choice, typed, or hands-on
+    // with a much lower guess rate) changes which questions the check asks next.
+    for (const seed of [11, 12, 13, 14, 15]) {
+      const r = place(g, atGrade(g), { seed }).result();
+      for (const id of r.known) expect(grade(id), id).toBeLessThan(g);
+      // The roadmap's bar: at least 80% of what the learner knows is found.
+      expect(r.known.length, `seed ${seed}`).toBeGreaterThanOrEqual(ALL.filter((c) => c.grade < g).length * 0.8);
+    }
   });
 
   describe('on simulated learners', () => {

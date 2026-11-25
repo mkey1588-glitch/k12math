@@ -6,6 +6,8 @@
  *   await __bot.quest('k-sub', 'fail')          // all wrong
  *   await __bot.quest('k-add', [true, false])   // mixed
  *   await __bot.boss(3, false)                   // lose a boss fight
+ * Hands-on answers (widgets, expressions, graphs, ordering) are filled in
+ * through the pad's dev hook and checked with the real Check button.
  */
 import { go } from '../app';
 import { save } from '../core/state';
@@ -14,9 +16,24 @@ import type { Problem } from '../data/types';
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const cur = () => (window as any).__axiomProblem as Problem | null;
 
+/**
+ * Answer the problem on screen, right or wrong. Hands-on kinds (widget,
+ * expression, graph, order) put the right answer, or the first known wrong
+ * answer, on the pad through `window.__axiomInput` and then press the real
+ * Check button.
+ */
 async function answer(correct = true): Promise<string> {
   const p = cur();
   if (!p) return 'none';
+  if (p.kind === 'widget' || p.kind === 'expr' || p.kind === 'graph' || p.kind === 'order') {
+    const input = (window as any).__axiomInput;
+    if (!input) return 'no-pad';
+    await input.ready;
+    input.fill(correct);
+    await sleep(40);
+    document.querySelector<HTMLButtonElement>('.prob-card .do-check')?.click();
+    return p.kind;
+  }
   if (p.kind === 'mc') {
     const btns = [...document.querySelectorAll<HTMLButtonElement>('.prob-card .choice')];
     btns[correct ? p.answer : (p.answer + 1) % btns.length]?.click();
@@ -76,7 +93,7 @@ async function boss(grade: number, correct = true) {
       await sleep(300);
       continue;
     }
-    if (!document.querySelector('.prob-card .choice:not(.locked), .prob-card .answer-box:not([disabled]), .place-wrap .btn-primary')) {
+    if (!document.querySelector('.prob-card .choice:not(.locked), .prob-card .answer-box:not([disabled]), .place-wrap .btn-primary, .prob-card .do:not(.right):not(.wrong)')) {
       await sleep(400);
       continue;
     }

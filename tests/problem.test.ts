@@ -88,9 +88,9 @@ describe('misconceptionFor', () => {
     const p = mc('3 + 4?', 7, [tag(6, 'off-by-one'), 9]);
     const six = p.choices.indexOf('6');
     const nine = p.choices.indexOf('9');
-    expect(misconceptionFor(p, six)?.id).toBe('off-by-one');
-    expect(misconceptionFor(p, nine)).toBeNull();
-    expect(misconceptionFor(p, p.answer)).toBeNull();
-    expect(misconceptionFor(p, undefined)).toBeNull();
+    expect(misconceptionFor(p, { choice: six })?.id).toBe('off-by-one');
+    expect(misconceptionFor(p, { choice: nine })).toBeNull();
+    expect(misconceptionFor(p, { choice: p.answer })).toBeNull();
+    expect(misconceptionFor(p, {})).toBeNull();
   });
 });

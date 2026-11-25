@@ -8,6 +8,7 @@
  * (`src/game/placement.ts`) uses the same guess and slip rates.
  */
 import type { Level, Problem } from '../data/types';
+import { guessDo, isDo } from '../challenges/check';
 
 export const DAY = 86_400_000;
 
@@ -41,10 +42,16 @@ export const logit = (p: number) => {
   return Math.log(q / (1 - q));
 };
 
-/** Chance of answering right without knowing the idea: 1 in n for n choices, low for typed answers. */
+/**
+ * Chance of answering right without knowing the idea: 1 in n for n choices,
+ * low for typed answers and expressions; for a widget, the share of states
+ * that are right (2 of 5 for "shade half of 4 parts" is high, any clock time
+ * is low); for an ordering problem, the share of orders that are right.
+ */
 export function guessFor(p: Problem): number {
   if (p.kind === 'mc') return 1 / Math.max(2, p.choices.length);
   if (p.kind === 'num') return 0.02;
+  if (isDo(p)) return guessDo(p);
   // Number line: the target zone is ±tol on a line of width max − min.
   return clamp((2 * p.tol) / Math.max(1e-9, p.max - p.min), 0.02, 0.3);
 }

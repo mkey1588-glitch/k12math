@@ -1,6 +1,7 @@
 /** Grade 2 — Tens Thicket. Stage 1 (Explorer). */
 import { def, W, story, hands, visual, symbol, pattern, model } from '../builder';
-import { mc, num, place, emo, shapeSvg, clockSvg, fracPie, fracBar, blocks, coins, barChart, rulerSvg, tag, tags, steps, run, countUp } from '../../challenges/problem';
+import { fewestCoins, coinList } from '../../widgets/answers';
+import { mc, num, place, emo, shapeSvg, clockSvg, fracPie, fracBar, blocks, coins, barChart, rulerSvg, tag, tags, steps, run, countUp, widgetQ, orderQ } from '../../challenges/problem';
 import type { Concept } from '../types';
 
 /** Place-by-place sum: "Add the hundreds… tens… ones…", then the total. */
@@ -157,6 +158,18 @@ const concepts: Concept[] = [
     realWorld: ['Pairing up partners in class', 'Rows of seats in a theater', 'Egg cartons: 2 rows of 6'],
     explore: [W('array', { mode: 'array', rows: 3, cols: 4 })],
     gen: (r, L) => {
+      // Answer by doing: build an array for a repeated addition.
+      if (L > 1 && r.chance(L === 2 ? 0.3 : 0.5)) {
+        const rows = r.int(2, 5);
+        let cols = r.int(2, 5);
+        if (cols === rows) cols = rows === 5 ? 4 : rows + 1;
+        const sum = Array(rows).fill(cols).join(' + ');
+        return widgetQ(`Build an array for $${sum}$. Make each row one ${cols}.`, { w: 'array', rows, cols }, {
+          wrong: [[{ rows: cols, cols: rows }, 'array-rows-cols']],
+          hint: 'Each number you add is one row. How many rows is that? How many go in each row?',
+          explain: steps(`There are ${rows} numbers to add, so make ${rows} rows.`, `Each row has ${cols}.`, `That is **${rows} rows of ${cols}**, and $${sum} = ${rows * cols}$.`),
+        });
+      }
       if (L <= 2) {
         const n = r.int(L === 1 ? 2 : 11, L === 1 ? 12 : 49);
         const even = n % 2 === 0;
@@ -201,6 +214,18 @@ const concepts: Concept[] = [
     explore: [W('baseten', { value: 352, max: 999 })],
     vocab: ['hundreds', 'expanded form', 'digit', 'compare'],
     gen: (r, L) => {
+      // Answer by doing: build a three-digit number with base-ten blocks.
+      if (L !== 2 && r.chance(L === 1 ? 0.45 : 0.4)) {
+        const h2 = r.int(1, 9);
+        const t2 = r.int(0, 9);
+        const o2 = r.int(0, 9);
+        const n2 = h2 * 100 + t2 * 10 + o2;
+        return widgetQ(`Build **${n2}** with blocks.`, { w: 'blocks', value: n2, max: 999 }, {
+          wrong: [[{ value: h2 * 100 + o2 * 10 + t2 }, 'place-value-swap'], [{ value: t2 * 100 + h2 * 10 + o2 }, 'place-value-swap'], [{ value: n2 + 100 }, 'count-twice'], [{ value: n2 - 10 }, 'count-skipped'], [{ value: h2 * 10 + t2 * 10 + o2 }, 'place-shift']],
+          hint: 'A flat is a hundred, a rod is a ten and a cube is a one. How many of each does the number need?',
+          explain: steps(`${n2} has ${h2} hundred${h2 > 1 ? 's' : ''}, ${t2} ten${t2 === 1 ? '' : 's'} and ${o2} one${o2 === 1 ? '' : 's'}.`, `Take ${h2} flat${h2 > 1 ? 's' : ''}, ${t2} rod${t2 === 1 ? '' : 's'} and ${o2} cube${o2 === 1 ? '' : 's'}.`, `$${h2 * 100} + ${t2 * 10} + ${o2} = ${n2}$, so the blocks show **${n2}**.`),
+        });
+      }
       const h = r.int(1, 9);
       let t = r.int(0, 9);
       let o = r.int(0, 9);
@@ -415,6 +440,19 @@ const concepts: Concept[] = [
     realWorld: ['Buying a snack', 'Saving in a piggy bank', 'Getting change at a store'],
     explore: [W('money', { mode: 'make', target: 35 })],
     gen: (r, L) => {
+      // Answer by doing: make an amount with coins.
+      if (r.chance(L === 3 ? 0.35 : 0.45)) {
+        const offer = L === 1 ? [1, 5, 10] : [1, 5, 10, 25];
+        const amt = L === 1 ? r.int(11, 49) : r.int(26, 99);
+        const greedy = fewestCoins(amt, offer)!;
+        const small = greedy[greedy.length - 1];
+        const run2 = greedy.map((_, i) => greedy.slice(0, i + 1).reduce((a, b) => a + b, 0));
+        return widgetQ(`Make **${amt}¢** with coins.`, { w: 'coins', cents: amt, coins: offer }, {
+          wrong: [[{ cents: amt - small }, 'count-skipped'], [{ cents: amt + small }, 'count-twice'], [{ cents: amt - 10 }, 'count-skipped']],
+          hint: 'Start with the coin worth the most that still fits. Count on as you add each coin.',
+          explain: steps(`Take the biggest coins first and count on: ${run2.map((c) => c + '¢').join(', ')}.`, `So ${coinList(greedy)} make ${amt}¢.`, `Any coins that add up to **${amt}¢** are right.`),
+        });
+      }
       const pool = L === 1 ? [1, 5, 10] : L === 2 ? [1, 5, 10, 25] : [5, 10, 25, 25, 100];
       const cs = Array.from({ length: r.int(3, L === 3 ? 6 : 5) }, () => r.pick(pool)).sort((a, b) => b - a);
       const tot = cs.reduce((a, b) => a + b, 0);
@@ -464,6 +502,17 @@ const concepts: Concept[] = [
     realWorld: ['Catching the school bus at 7:45', 'Timing cookies in the oven', 'Planning a playdate at 3:15 p.m.'],
     explore: [W('clock', { mode: 'read', h: 2, m: 20 })],
     gen: (r, L) => {
+      // Answer by doing: set the hands to the nearest five minutes.
+      if (r.chance(L === 3 ? 0.35 : 0.45)) {
+        const h2 = r.int(1, 12);
+        const m2 = r.int(1, 11) * 5;
+        const t2 = `${h2}:${String(m2).padStart(2, '0')}`;
+        return widgetQ(`Set the clock to **${t2}**.`, { w: 'clock', h: h2, m: m2, step: 5 }, {
+          wrong: [[{ h: m2 / 5, m: (h2 * 5) % 60 }, 'clock-hands-swap'], [{ m: (m2 + 5) % 60 }, 'clock-count-fives'], [{ m: (m2 + 55) % 60 }, 'clock-count-fives'], [{ h: (h2 % 12) + 1 }, 'clock-hour-past'], [{ h: h2 === 1 ? 12 : h2 - 1 }, 'clock-hour-past']],
+          hint: 'Move the long hand first: count by fives to the minutes. Then check where the short hand is.',
+          explain: steps(`${m2} minutes: count by fives (${Array.from({ length: m2 / 5 }, (_, i) => (i + 1) * 5).join(', ')}), so the long hand points to ${m2 / 5}.`, `The short hand is just past ${h2}, on its way to ${(h2 % 12) + 1}.`, `That shows **${t2}**.`),
+        });
+      }
       const hh = r.int(1, 12);
       const mm = r.int(0, 11) * 5;
       const lab = (h: number, m: number) => `${h}:${String(m).padStart(2, '0')}`;
@@ -614,6 +663,21 @@ const concepts: Concept[] = [
     realWorld: ['Sharing a pizza among three', 'Folding paper into fourths', 'Cutting a cake fairly'],
     explore: [W('fraction', { mode: 'bar', n: 1, d: 3 })],
     gen: (r, L) => {
+      // Answer by doing: shade a fraction of a bar or circle.
+      if (r.chance(0.45)) {
+        const d2 = r.pick([2, 3, 4]);
+        const n2 = L === 1 ? 1 : r.int(1, d2 - 1);
+        const WORDS = ['', 'one', 'two', 'three'];
+        const UNIT = ['', '', 'half', 'third', 'fourth'];
+        const PL = ['', '', 'halves', 'thirds', 'fourths'];
+        const name = `${WORDS[n2]} ${n2 === 1 ? UNIT[d2] : PL[d2]}`;
+        const shape = r.pick(['bar', 'circle'] as const);
+        return widgetQ(`Shade **${name}** of the ${shape}.`, { w: 'shade', shape, parts: d2, n: n2, d: d2 }, {
+          wrong: [[{ n: d2 - n2 }, 'other-part'], [{ n: d2 }, 'whole-count']],
+          hint: `${PL[d2][0].toUpperCase() + PL[d2].slice(1)} cut a whole into ${d2} equal parts. How many of those parts does the question ask for?`,
+          explain: steps(`The ${shape} has ${d2} equal parts, so each part is one ${UNIT[d2]}.`, `${name[0].toUpperCase() + name.slice(1)} means ${n2} of those ${d2} parts.`, `So shade **${n2}** part${n2 > 1 ? 's' : ''}.`),
+        });
+      }
       const d = r.pick([2, 3, 4]);
       const name = ['', '', 'half', 'third', 'fourth'][d];
       const plural = ['', '', 'halves', 'thirds', 'fourths'][d];

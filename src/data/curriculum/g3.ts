@@ -1,6 +1,6 @@
 /** Grade 3 — Array Archipelago. Stage 2 (Builder): concrete → pictorial → abstract. */
 import { def, W, story, hands, visual, symbol, pattern, model, proof } from '../builder';
-import { mc, num, place, emo, fracBar, fracPie, clockSvg, barChart, shapeSvg, tag, tags, steps } from '../../challenges/problem';
+import { mc, num, place, emo, fracBar, fracPie, clockSvg, barChart, shapeSvg, tag, tags, steps, widgetQ, orderQ } from '../../challenges/problem';
 import type { Concept } from '../types';
 
 /** "$\tfrac{n}{d}$" */
@@ -51,6 +51,16 @@ const concepts: Concept[] = [
     explore: [W('array', { mode: 'array', rows: 4, cols: 3 }), W('numberline', { mode: 'skip', min: 0, max: 30, k: 3 }, '🐸 Skip by 3')],
     vocab: ['factor', 'product', 'array', 'equal groups'],
     gen: (r, L) => {
+      // Answer by doing: build an array for a × b.
+      if (r.chance(L === 1 ? 0.4 : 0.3)) {
+        const a2 = r.int(2, L === 1 ? 5 : 9);
+        const b2 = r.int(2, L === 1 ? 5 : 9);
+        return widgetQ(`Build an array that shows $${a2} \\times ${b2}$.`, { w: 'array', rows: a2, cols: b2, turn: true }, {
+          wrong: [[{ cols: b2 + 1 }, 'fact-neighbor'], [{ rows: a2 + 1 }, 'fact-neighbor'], [{ rows: 1, cols: a2 + b2 }, 'mult-as-add']],
+          hint: `$${a2} \\times ${b2}$ means ${a2} equal rows. How many go in each row?`,
+          explain: steps(`$${a2} \\times ${b2}$ means ${a2} groups of ${b2}.`, `Make ${a2} rows with ${b2} in each row (or ${b2} rows of ${a2}: turning an array does not change it).`, `The array has **${a2} rows of ${b2}**: $${a2} \\times ${b2} = ${a2 * b2}$.`),
+        });
+      }
       const a = r.int(2, L === 1 ? 5 : 9);
       const b = r.int(2, L === 1 ? 5 : 9);
       const p = a * b;
@@ -435,6 +445,18 @@ const concepts: Concept[] = [
     explore: [W('fraction', { mode: 'bar', n: 3, d: 4 }), W('fraction', { mode: 'circle', n: 3, d: 4 }, '🍕 Circle')],
     vocab: ['numerator', 'denominator', 'unit fraction', 'equal parts'],
     gen: (r, L) => {
+      // Answer by doing: shade a fraction.
+      if (r.chance(0.4)) {
+        // No halves: shading the other half would look the same as the right answer.
+        const d2 = r.int(3, L === 1 ? 6 : 8);
+        const n2 = L === 1 ? 1 : r.int(1, d2 - 1);
+        const shape = r.pick(['bar', 'circle'] as const);
+        return widgetQ(`Shade ${tf(n2, d2)} of the ${shape}.`, { w: 'shade', shape, parts: d2, n: n2, d: d2 }, {
+          wrong: [[{ n: d2 - n2 }, 'other-part'], [{ n: 1 }, 'numerator-counts']],
+          hint: 'The bottom number tells how many equal parts the whole has. The top number tells how many to shade.',
+          explain: steps(`The ${shape} has ${d2} equal parts, so each is ${tf(1, d2)}.`, `${tf(n2, d2)} is ${n2} of those parts.`, `So shade **${n2}** part${n2 > 1 ? 's' : ''}.`),
+        });
+      }
       const d = r.int(2, L === 1 ? 6 : 8);
       const n = r.int(1, d - 1);
       const f = tf(n, d);
@@ -516,6 +538,27 @@ const concepts: Concept[] = [
     realWorld: ['Half a dollar = two quarters', 'Comparing slices of different pizzas', 'Recipes: 2/4 cup is 1/2 cup'],
     explore: [W('fraction', { mode: 'equiv', n: 1, d: 2 }), W('fraction', { mode: 'compare', n: 2, d: 3, n2: 2, d2: 5 }, '⚖️ Compare')],
     gen: (r, L) => {
+      // Answer by doing: shade an equal fraction with smaller pieces, or order fractions.
+      if (r.chance(0.4)) {
+        if (L === 1 || r.chance(0.5)) {
+          const d2 = r.pick([2, 3, 4]);
+          const k2 = r.pick(d2 === 4 ? [2, 3] : [2, 3, 4]);
+          const n2 = r.int(1, d2 - 1);
+          const parts = d2 * k2;
+          return widgetQ(`This bar has ${parts} equal parts. Shade a fraction equal to ${tf(n2, d2)}.`, { w: 'shade', shape: 'bar', parts, n: n2, d: d2 }, {
+            wrong: [[{ n: n2, d: parts }, 'equiv-one-part'], [{ n: n2 + parts - d2, d: parts }, 'equiv-add']],
+            hint: `How many of the small parts fit in one ${tf(1, d2)}?`,
+            explain: steps(`Each ${tf(1, d2)} of the bar is ${k2} small parts, because $${d2} \\times ${k2} = ${parts}$.`, `So ${tf(n2, d2)} is $${n2} \\times ${k2} = ${n2 * k2}$ small parts.`, `Shade **${n2 * k2}** parts: ${tf(n2, d2)} = ${tf(n2 * k2, parts)}.`),
+          });
+        }
+        const ds = r.sample([2, 3, 4, 6, 8], 3).sort((x, y) => y - x);
+        return orderQ('Order from **least** to **greatest**.', ds.map((x) => tf(1, x)), {
+          ends: ['least', 'greatest'],
+          wrong: [[[2, 1, 0], 'bigger-denominator']],
+          hint: 'All of them are one piece. Which whole is cut into the most pieces?',
+          explain: steps('Each fraction is one piece of the same whole.', `The more pieces a whole is cut into, the smaller each piece: ${tf(1, ds[0])} is the smallest.`, `Least to greatest: **${ds.map((x) => `1/${x}`).join(', ')}**.`),
+        });
+      }
       if (L === 1) {
         const d = r.pick([2, 3, 4]);
         const k = r.pick([2, 3, 4]);
@@ -573,6 +616,24 @@ const concepts: Concept[] = [
     realWorld: ['How long until recess?', 'Baking time for cookies', 'Length of a road trip'],
     explore: [W('clock', { mode: 'elapsed', h: 2, m: 45 })],
     gen: (r, L) => {
+      // Answer by doing: set the clock to the end time.
+      if (r.chance(0.4)) {
+        const h2 = r.int(1, 10);
+        const m2 = r.int(0, 11) * 5;
+        const dur2 = L === 1 ? r.int(1, 5) * 10 : L === 2 ? r.int(3, 11) * 5 : r.int(7, 22) * 5;
+        const s2 = h2 * 60 + m2;
+        const e2 = s2 + dur2;
+        const eh = ((Math.floor(e2 / 60) - 1) % 12) + 1;
+        const em = e2 % 60;
+        const j2 = timeJumps(s2, e2);
+        const back = e2 - 60;
+        const fwd = e2 + 60;
+        return widgetQ(`A show starts at **${clockTime(s2)}** and lasts **${dur2} minutes**. Set the clock to when it ends.`, { w: 'clock', h: eh, m: em, step: 5, from: [h2, m2] }, {
+          wrong: [[{ h: ((Math.floor(fwd / 60) - 1) % 12) + 1, m: fwd % 60 }, 'elapsed-time'], [{ h: ((Math.floor(back / 60) - 1) % 12) + 1, m: back % 60 }, 'elapsed-time'], [{ h: ((Math.floor((e2 + 10) / 60) - 1) % 12) + 1, m: (e2 + 10) % 60 }, 'elapsed-time']],
+          hint: 'Start at the start time. Move to the next hour first, then add the minutes that are left.',
+          explain: steps(...j2.lines, j2.parts.length > 1 ? `$${j2.parts.join(' + ')} = ${dur2}$ minutes.` : null, `So the show ends at **${clockTime(e2)}**.`),
+        });
+      }
       const h = r.int(1, 10);
       const m = r.int(0, 11) * 5;
       const dur = L === 1 ? r.int(1, 6) * 10 : L === 2 ? r.int(15, 90) : r.int(35, 150);
@@ -707,6 +768,16 @@ const concepts: Concept[] = [
     explore: [W('area', { mode: 'rect', w: 6, h: 4 }), W('array', { mode: 'area', rows: 4, cols: 6 }, '▦ Unit Squares')],
     vocab: ['area', 'square unit', 'length', 'width'],
     gen: (r, L) => {
+      // Answer by doing: draw a rectangle with a given area (many answers are right).
+      if (r.chance(L === 1 ? 0.4 : 0.35)) {
+        const A2 = r.pick(L === 1 ? [6, 8, 10, 12] : [12, 16, 18, 20, 24, 30, 36]);
+        const pairs = Array.from({ length: 10 }, (_, i) => i + 1).filter((w2) => A2 % w2 === 0 && A2 / w2 <= 10 && w2 <= A2 / w2).map((w2) => `${w2} by ${A2 / w2}`);
+        return widgetQ(`Make a rectangle with an area of **${A2}** square units.`, { w: 'rect', area: A2, max: 10 }, {
+          wrong: [[{ area: undefined, perim: A2 }, 'area-perimeter'], [{ area: undefined, perim: 2 * A2 }, 'mult-as-add']],
+          hint: 'Area counts the unit squares inside. Which two side lengths multiply to that number?',
+          explain: steps('Area of a rectangle = length × width.', `Side lengths that multiply to ${A2}: ${pairs.join(', ')}.`, `Any of them is right, for example **${pairs[pairs.length - 1]}**.`),
+        });
+      }
       const w = r.int(2, L === 1 ? 6 : 9);
       const hh = r.int(2, L === 1 ? 5 : 9);
       const A = w * hh;
@@ -752,6 +823,18 @@ const concepts: Concept[] = [
     realWorld: ['Fencing a garden', 'Putting a frame around a picture', 'Running laps around a field'],
     explore: [W('area', { mode: 'perimeter', w: 6, h: 4 })],
     gen: (r, L) => {
+      // Answer by doing: draw a rectangle with a given perimeter (many answers are right).
+      if (r.chance(0.4)) {
+        // 8–20: small enough that the area-for-perimeter and two-sides slips fit on the 10 × 10 builder.
+        const P2 = 2 * r.int(4, 10);
+        const half = P2 / 2;
+        const pairs = Array.from({ length: 10 }, (_, i) => i + 1).filter((w2) => half - w2 >= w2 && half - w2 <= 10).map((w2) => `${w2} by ${half - w2}`);
+        return widgetQ(`Make a rectangle with a perimeter of **${P2}** units.`, { w: 'rect', perim: P2, max: 10 }, {
+          wrong: [[{ perim: undefined, area: P2 }, 'area-perimeter'], [{ perim: 2 * P2 }, 'perimeter-half']],
+          hint: 'Perimeter is the distance all the way around: all four sides.',
+          explain: steps('Perimeter = length + width + length + width.', `So one length and one width must add to $${P2} \\div 2 = ${half}$.`, `Any of these is right: ${pairs.join(', ')}. For example **${pairs[0]}**.`),
+        });
+      }
       const w = r.int(2, 12);
       const hh = r.int(2, 12);
       if (L === 1)

@@ -4,6 +4,23 @@ Every concept's `explore` list references widgets by `type` and `params.mode`.
 Each widget lives in `src/widgets/w/<type>.ts` and falls back to its first mode
 when given an unknown one. 3D widgets use Three.js through `three-kit.ts`.
 
+**Answer modes.** Nine widgets can also be the answer to a problem (roadmap §4,
+DESIGN.md §2.7). The problem's `WidgetTask` picks the widget and mode; the
+widget runs with `ctx.answer` and returns an `AnswerHandle`, and
+`src/widgets/answers.ts` grades its state:
+
+| task (`w`) | widget · answer mode | state | how to answer |
+|---|---|---|---|
+| shade | fraction · shade | which parts are shaded | tap parts (arrows + Space) |
+| grid | decimal · shade | shaded hundredths | tap a square to fill up to it, ±0.1 / ±0.01 buttons, arrows and Page Up/Down |
+| clock | clock · set | minutes after 12:00 | drag the long hand, ± buttons, arrows (one step) and Page Up/Down (an hour) |
+| blocks | baseten (3D) · build | blocks per place | + and − buttons per place; tap a block to take it away |
+| angle | angle · make | degrees | drag the arm, ±1° / ±10° buttons, arrows and Page Up/Down |
+| frame | count · frame | which boxes hold a dot | tap boxes (arrows + Space); given dots stay |
+| coins | money · coins | coins in the tray | tap a coin to add it, tap it in the tray to take it back |
+| array | array · build | rows × columns | drag the corner, tap a dot, ± row/column buttons, arrows on the corner |
+| rect | area · build | width × height | drag the corner, tap a square, ± buttons, arrows on the corner |
+
 | type | modes (params) |
 |---|---|
 | count | count{n,max} · tenframe{n,max,make10} · teens{n} · compare{a,b} · join{a,b} · takeaway{a,b} · bonds{n} |

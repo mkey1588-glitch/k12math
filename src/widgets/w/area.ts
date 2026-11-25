@@ -1,8 +1,39 @@
 /** Area & perimeter lab: resize rectangles, walk the perimeter, and cut-and-rearrange proofs for triangles, parallelograms, trapezoids and circles. */
-import { Surface, Plot, frame, ui, C, DFONT, approach, nfmt, type Widget } from '../kit';
+import { Surface, Plot, frame, ui, C, DFONT, approach, nfmt, answer, gridSizer, SPECS, type Widget, type AnswerCtx, type AnswerHandle } from '../kit';
 import { sfx } from '../../core/audio';
+import { type States, type TaskOf } from '../answers';
+
+/** Answer mode `build`: draw a rectangle of unit squares (drag the corner, tap a square, the buttons or the arrow keys). Side lengths are labelled; area and perimeter are not shown. */
+function buildMode(host: HTMLElement, a: AnswerCtx, color: string): AnswerHandle<States['rect']> {
+  const t = a.task as TaskOf<'rect'>;
+  const spec = SPECS.rect;
+  const root = answer.root(host, a.big, 'aw-rect');
+  const st0 = spec.start(t);
+  const live = answer.live(root);
+  let locked = () => false;
+  const report = (rows: number, cols: number) => {
+    sfx.tick();
+    live.set(spec.say(t, { w: cols, h: rows }));
+    a.change({ w: cols, h: rows });
+  };
+  const unit = (n: number) => `${n} unit${n === 1 ? '' : 's'}`;
+  const g = gridSizer(root, { max: t.max, rows: st0.h, cols: st0.w, cell: 'square', color, big: a.big, labels: (r, c) => [unit(c), unit(r)], change: report, locked: () => locked() });
+  const h = answer.handle<States['rect']>({ get: () => ({ w: g.get()[1], h: g.get()[0] }), set: (s) => g.set(s.h, s.w), destroy: () => root.remove(), onLock: () => root.classList.add('locked') });
+  locked = h.locked;
+  const step = (dr: number, dc: number) => () => !locked() && g.set(g.get()[0] + dr, g.get()[1] + dc);
+  answer.buttons(root, [
+    { label: '− width', aria: 'Make it 1 unit narrower', on: step(0, -1) },
+    { label: '+ width', aria: 'Make it 1 unit wider', on: step(0, 1) },
+    { label: '− height', aria: 'Make it 1 unit shorter', on: step(-1, 0) },
+    { label: '+ height', aria: 'Make it 1 unit taller', on: step(1, 0) },
+  ]);
+  answer.help(root, spec.help(t, a.big));
+  live.set(spec.say(t, st0));
+  return h.handle;
+}
 
 const widget: Widget = (host, p, ctx) => {
+  if (ctx.answer) return buildMode(host, ctx.answer, ctx.color);
   const { canvasWrap, overlay, controls } = frame(host);
   const s = new Surface(canvasWrap);
   const mode: string = p.mode ?? 'rect';

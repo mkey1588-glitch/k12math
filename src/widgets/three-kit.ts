@@ -151,3 +151,30 @@ export function glassMat(color: string, opacity = 0.35): THREE.MeshPhysicalMater
 export function solidMat(color: string): THREE.MeshStandardMaterial {
   return new THREE.MeshStandardMaterial({ color: new THREE.Color(color), roughness: 0.42, metalness: 0.08 });
 }
+
+/**
+ * Answer mode for 3D widgets (see `AnswerCtx` in kit.ts): the camera stays
+ * put (no orbiting, so a finger dragging over the model scrolls the page
+ * instead of spinning it), nothing auto-rotates, and the canvas carries a
+ * text description of the model that the widget keeps up to date. Every
+ * change must also be possible with real buttons, which keyboards reach.
+ */
+export function answerStage(st: Stage3D, label: string) {
+  st.controls.enabled = false;
+  st.controls.autoRotate = false;
+  st.el.style.touchAction = 'pan-y';
+  st.el.setAttribute('role', 'img');
+  st.el.setAttribute('aria-label', label);
+  return {
+    label: (text: string) => st.el.setAttribute('aria-label', text),
+  };
+}
+
+/** The first of `objects` under a pointer position (client coordinates), with its hit point. */
+export function pickAt(st: Stage3D, objects: THREE.Object3D[], clientX: number, clientY: number): THREE.Intersection | null {
+  const r = st.el.getBoundingClientRect();
+  const m = new THREE.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
+  const ray = new THREE.Raycaster();
+  ray.setFromCamera(m, st.camera);
+  return ray.intersectObjects(objects, true)[0] ?? null;
+}

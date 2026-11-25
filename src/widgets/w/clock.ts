@@ -1,8 +1,135 @@
 /** Analog clock with draggable hands; elapsed-time mode shows the jumps on a time line. */
-import { Surface, frame, ui, C, DFONT, type Widget } from '../kit';
+import { Surface, frame, ui, C, DFONT, answer, SPECS, type Widget, type AnswerCtx, type AnswerHandle } from '../kit';
 import { sfx } from '../../core/audio';
+import { clockText, type States, type TaskOf } from '../answers';
 
-const widget: Widget = (host, p) => {
+/** Draw the clock face and both hands for `total` minutes after 12:00 (the hour hand moves with the minutes). */
+function drawFace(s: Surface, cx: number, cy: number, R: number, total: number, o: { big?: boolean; sweepFrom?: number } = {}) {
+  const m = ((total % 720) + 720) % 720;
+  s.circle(cx, cy, R + 8, { fill: 'rgba(255,255,255,.04)', stroke: C.violet, lw: 5, glow: C.violet });
+  if (o.sweepFrom !== undefined && total > o.sweepFrom) {
+    // Shade the minutes swept since the start.
+    const a0 = ((o.sweepFrom % 60) / 60) * Math.PI * 2 - Math.PI / 2;
+    const sweep = Math.min(Math.PI * 2 - 0.001, ((total - o.sweepFrom) / 60) * Math.PI * 2);
+    s.g.beginPath();
+    s.g.moveTo(cx, cy);
+    s.g.arc(cx, cy, R, a0, a0 + sweep);
+    s.g.closePath();
+    s.g.fillStyle = 'rgba(52,211,153,.22)';
+    s.g.fill();
+  }
+  for (let i = 0; i < 60; i++) {
+    const a = (i / 60) * Math.PI * 2;
+    const r1 = i % 5 ? R * 0.93 : R * 0.86;
+    s.line(cx + Math.sin(a) * r1, cy - Math.cos(a) * r1, cx + Math.sin(a) * R, cy - Math.cos(a) * R, i % 5 ? C.faint : C.text, i % 5 ? 1.5 : 3);
+  }
+  for (let i = 1; i <= 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    s.text(String(i), cx + Math.sin(a) * R * 0.72, cy - Math.cos(a) * R * 0.72, { size: R * 0.16, font: DFONT });
+    s.text(String((i * 5) % 60).padStart(2, '0'), cx + Math.sin(a) * (R + 22), cy - Math.cos(a) * (R + 22), { size: 10, color: C.dim });
+  }
+  const ma = ((m % 60) / 60) * Math.PI * 2;
+  const ha = (m / 60 / 12) * Math.PI * 2;
+  s.line(cx, cy, cx + Math.sin(ha) * R * 0.5, cy - Math.cos(ha) * R * 0.5, C.gold, o.big ? 11 : 9);
+  s.line(cx, cy, cx + Math.sin(ma) * R * 0.82, cy - Math.cos(ma) * R * 0.82, C.cyan, o.big ? 7 : 5);
+  s.circle(cx + Math.sin(ma) * R * 0.82, cy - Math.cos(ma) * R * 0.82, o.big ? 15 : 11, { fill: C.cyan, glow: C.cyan });
+  s.circle(cx, cy, 8, { fill: C.white });
+}
+
+/**
+ * Answer mode `set`: drag the long hand (the short hand follows, as on a real
+ * clock) or use the buttons; with the clock focused, arrow keys move one
+ * step and Page Up/Down an hour. No digital readout. An elapsed-time task
+ * starts at its start time and only moves forward from it.
+ */
+function setMode(host: HTMLElement, a: AnswerCtx): AnswerHandle<States['clock']> {
+  const t = a.task as TaskOf<'clock'>;
+  const spec = SPECS.clock;
+  const root = answer.root(host, a.big, 'aw-clock');
+  const wrap = root.appendChild(document.createElement('div'));
+  wrap.className = 'aw-canvas';
+  const s = new Surface(wrap);
+  const start = spec.start(t).t;
+  const elapsed = !!t.from;
+  let total = start;
+  let lastAng: number | null = null;
+  const state = () => ({ t: Math.round(total) });
+  const live = answer.live(root);
+  /** An elapsed-time clock moves forward from the start, at most to the last step before 12 hours later. */
+  const last = start + 720 - t.step;
+  const norm = (v: number) => (elapsed ? Math.max(start, Math.min(last, v)) : ((v % 720) + 720) % 720);
+  const setT = (v: number, force = false) => {
+    const nv = norm(v);
+    if (nv === total && !force) return;
+    total = nv;
+    live.set(spec.say(t, state()));
+    keys.sync();
+    a.change(state());
+  };
+  const { handle, locked } = answer.handle<States['clock']>({
+    get: state,
+    set: (st) => setT(st.t),
+    destroy: () => {
+      s.destroy();
+      root.remove();
+    },
+    onLock: () => root.classList.add('locked'),
+  });
+  const keys = answer.slider(s.canvas, {
+    label: 'Clock: arrow keys move the hands',
+    small: t.step,
+    big: 60,
+    min: elapsed ? start : 0,
+    max: elapsed ? last : 719,
+    wrap: !elapsed,
+    value: () => total,
+    text: () => spec.say(t, state()),
+    set: (v) => (setT(v), sfx.tick()),
+    locked,
+  });
+  const geo = () => ({ cx: s.w / 2, cy: s.h / 2, R: Math.max(40, Math.min(s.h / 2 - 30, s.w / 2 - 34)) });
+  s.pointer({
+    down: (x, y) => {
+      if (locked()) return;
+      const { cx, cy } = geo();
+      lastAng = Math.atan2(y - cy, x - cx);
+    },
+    move: (x, y) => {
+      if (!s.dragging || lastAng === null || locked()) return;
+      const { cx, cy } = geo();
+      const ang = Math.atan2(y - cy, x - cx);
+      let d = ang - lastAng;
+      if (d > Math.PI) d -= Math.PI * 2;
+      if (d < -Math.PI) d += Math.PI * 2;
+      lastAng = ang;
+      const before = Math.round(total);
+      total = elapsed ? Math.max(start, Math.min(last, total + (d / (Math.PI * 2)) * 60)) : total + (d / (Math.PI * 2)) * 60;
+      if (Math.round(total) !== before && Math.round(total) % 5 === 0) sfx.tick();
+    },
+    up: () => {
+      if (lastAng === null) return;
+      lastAng = null;
+      // Snap to the task's step (counted from the start) when the hand is let go.
+      setT(start + Math.round((total - start) / t.step) * t.step, true);
+    },
+  });
+  const btns: { label: string; aria: string; on: () => void }[] = [];
+  const jump = (d: number) => () => !locked() && (setT(total + d), sfx.tick());
+  btns.push({ label: '−1 h', aria: 'Back one hour', on: jump(-60) });
+  if (t.step < 60) btns.push({ label: `−${t.step} min`, aria: `Back ${t.step} minutes`, on: jump(-t.step) }, { label: `+${t.step} min`, aria: `Forward ${t.step} minutes`, on: jump(t.step) });
+  btns.push({ label: '+1 h', aria: 'Forward one hour', on: jump(60) });
+  answer.buttons(root, btns);
+  answer.help(root, spec.help(t, a.big));
+  s.draw = () => {
+    const { cx, cy, R } = geo();
+    drawFace(s, cx, cy, R, total, { big: a.big, sweepFrom: elapsed ? start : undefined });
+  };
+  live.set(spec.say(t, state()));
+  return handle;
+}
+
+const widget: Widget = (host, p, ctx) => {
+  if (ctx.answer) return setMode(host, ctx.answer);
   const { canvasWrap, overlay, controls } = frame(host);
   const s = new Surface(canvasWrap);
   const mode: string = p.mode ?? 'read';
@@ -45,35 +172,7 @@ const widget: Widget = (host, p) => {
     const cy = s.h * 0.46;
     const R = Math.min(s.h * 0.4, mode === 'elapsed' ? s.w * 0.26 : s.w * 0.4);
     const m = ((total % 720) + 720) % 720;
-    // face
-    s.circle(cx, cy, R + 8, { fill: 'rgba(255,255,255,.04)', stroke: C.violet, lw: 5, glow: C.violet });
-    if (mode === 'elapsed' && total > start) {
-      // shade swept minutes
-      const a0 = ((start % 60) / 60) * Math.PI * 2 - Math.PI / 2;
-      const sweep = Math.min(Math.PI * 2 - 0.001, ((total - start) / 60) * Math.PI * 2);
-      s.g.beginPath();
-      s.g.moveTo(cx, cy);
-      s.g.arc(cx, cy, R, a0, a0 + sweep);
-      s.g.closePath();
-      s.g.fillStyle = 'rgba(52,211,153,.22)';
-      s.g.fill();
-    }
-    for (let i = 0; i < 60; i++) {
-      const a = (i / 60) * Math.PI * 2;
-      const r1 = i % 5 ? R * 0.93 : R * 0.86;
-      s.line(cx + Math.sin(a) * r1, cy - Math.cos(a) * r1, cx + Math.sin(a) * R, cy - Math.cos(a) * R, i % 5 ? C.faint : C.text, i % 5 ? 1.5 : 3);
-    }
-    for (let i = 1; i <= 12; i++) {
-      const a = (i / 12) * Math.PI * 2;
-      s.text(String(i), cx + Math.sin(a) * R * 0.72, cy - Math.cos(a) * R * 0.72, { size: R * 0.16, font: DFONT });
-      s.text(String((i * 5) % 60).padStart(2, '0'), cx + Math.sin(a) * (R + 22), cy - Math.cos(a) * (R + 22), { size: 10, color: C.dim });
-    }
-    const ma = ((m % 60) / 60) * Math.PI * 2;
-    const ha = ((m / 60) / 12) * Math.PI * 2;
-    s.line(cx, cy, cx + Math.sin(ha) * R * 0.5, cy - Math.cos(ha) * R * 0.5, C.gold, 9);
-    s.line(cx, cy, cx + Math.sin(ma) * R * 0.82, cy - Math.cos(ma) * R * 0.82, C.cyan, 5);
-    s.circle(cx + Math.sin(ma) * R * 0.82, cy - Math.cos(ma) * R * 0.82, 10, { fill: C.cyan, glow: C.cyan });
-    s.circle(cx, cy, 8, { fill: C.white });
+    drawFace(s, cx, cy, R, total, { sweepFrom: mode === 'elapsed' ? start : undefined });
     if (mode === 'read') {
       readout.set(`**${fmtT(total)}** ${pm ? 'p.m.' : 'a.m.'}`);
       const mm = Math.floor(m % 60);

@@ -15,8 +15,8 @@ import { Rng } from '../core/rng';
 import { hud } from '../ui/hud';
 import { get } from '../graph/graph';
 import { DOMAINS, STAGES } from '../data/meta';
-import { renderProblem, answerHtml, answerText, type ProblemView } from '../challenges/render';
-import { misconceptionFor, misNote, explainBlock } from '../challenges/feedback';
+import { renderProblem, answerText, spokenPrompt, type ProblemView, type Given } from '../challenges/render';
+import { misconceptionFor, misNote, explainBlock, answerReveal } from '../challenges/feedback';
 import { makeProblem } from './challenge';
 import { orbitPlan, recordProblem, reviewAnswer, reviewBudget, fadingStars } from '../game/mastery';
 import { conceptChip } from './atlas';
@@ -61,11 +61,11 @@ route('review', 'dim', (root) => {
     hinted = false;
     const p = makeProblem(c, rng, LEVEL, seen);
     view = renderProblem(p, {
-      onAnswer: (ok, choice) => answered(c.id, ok, p, choice),
+      onAnswer: (ok, given) => answered(c.id, ok, p, given),
       stage: st.id,
       label: `${dom.icon} ${c.title} · ${i + 1} of ${plan.length}`,
       color: dom.color,
-      onSay: () => say(p.q, true),
+      onSay: () => say(spokenPrompt(p, st.id), true),
     });
     view.el.dataset.concept = c.id;
     area.appendChild(view.el);
@@ -80,10 +80,10 @@ route('review', 'dim', (root) => {
       view.el.appendChild(hint);
     }
     renderTrack();
-    if (st.voice) say(p.q);
+    if (st.voice) say(spokenPrompt(p, st.id));
   }
 
-  function answered(id: string, ok: boolean, p: Problem, choice?: number) {
+  function answered(id: string, ok: boolean, p: Problem, given: Given) {
     hush();
     recordProblem(id, p, ok, { level: LEVEL, source: 'review', hinted });
     reviewAnswer(id, ok);
@@ -91,7 +91,7 @@ route('review', 'dim', (root) => {
     if (!ok) missed.add(id);
     i++;
     renderTrack();
-    const mis = ok ? null : misconceptionFor(p, choice);
+    const mis = ok ? null : misconceptionFor(p, given);
     const c = get(id)!;
     if (ok) {
       sfx.correct(results.filter(Boolean).length);
@@ -108,7 +108,7 @@ route('review', 'dim', (root) => {
           'div',
           { class: 'msg' },
           h('b', null, ok ? `“${c.title}” shines again!` : 'Not quite. This star will come back tomorrow.'),
-          !ok ? h('div', { html: `The answer is <b>${answerHtml(p)}</b>.` }) : null,
+          !ok ? answerReveal(p) : null,
           mis ? misNote(mis) : null,
           p.explain ? explainBlock(p.explain) : null,
         ),

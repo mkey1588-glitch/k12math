@@ -1,6 +1,6 @@
 /** Grade 8 — Slope Summit. Stage 3 (Strategist), transitioning to formal reasoning. */
 import { def, W, story, hands, visual, symbol, pattern, model, proof } from '../builder';
-import { mc, num, tag, tags, steps } from '../../challenges/problem';
+import { mc, num, tag, tags, steps, widgetQ, exprQ, graphQ, orderQ } from '../../challenges/problem';
 import { Frac, round, expr, fmt, num as n2 } from '../../core/frac';
 import { P, plus, solveSteps } from './explain';
 import type { Concept } from '../types';
@@ -129,6 +129,34 @@ const concepts: Concept[] = [
     realWorld: ['Computer storage (KB, MB, GB)', 'Bacteria growth', 'Scientific measurements'],
     explore: [W('sequence', { mode: 'doubling' })],
     gen: (r, L) => {
+      // Answer by doing: simplify and type the power.
+      if (r.chance(0.4)) {
+        const a2 = r.int(2, 6);
+        const b2 = r.int(2, 5);
+        const kind = r.int(0, 2);
+        if (kind === 0)
+          return exprQ(`Simplify $x^{${a2}} \\cdot x^{${b2}}$.`, `x^${a2 + b2}`, {
+            form: 'expanded',
+            wrong: [[`x^${a2 * b2}`, 'exponent-rule-mixup'], [`2x^${a2 + b2}`, 'exp-coefficient']],
+            hint: 'Write out what each power means. How many x’s are multiplied in all?',
+            explain: steps(`$x^{${a2}}$ is ${a2} factors of x and $x^{${b2}}$ is ${b2} more.`, `Multiplying powers of the same base adds the exponents: $${a2} + ${b2} = ${a2 + b2}$.`, `So the product is **$x^{${a2 + b2}}$**.`),
+          });
+        if (kind === 1)
+          return exprQ(`Simplify $(x^{${a2}})^{${b2}}$.`, `x^${a2 * b2}`, {
+            form: 'expanded',
+            wrong: [[`x^${a2 + b2}`, 'exponent-rule-mixup'], [`${b2}x^${a2}`, 'exp-coefficient']],
+            hint: `$(x^{${a2}})^{${b2}}$ means ${b2} copies of $x^{${a2}}$ multiplied together.`,
+            explain: steps(`$(x^{${a2}})^{${b2}}$ is ${b2} factors of $x^{${a2}}$.`, `A power of a power multiplies the exponents: $${a2} \\times ${b2} = ${a2 * b2}$.`, `So it simplifies to **$x^{${a2 * b2}}$**.`),
+          });
+        const big = a2 + b2;
+        return exprQ(`Simplify $\\dfrac{x^{${big}}}{x^{${b2}}}$.`, `x^${a2}`, {
+          form: 'expanded',
+          domain: { x: [0.5, 3] },
+          wrong: [[`x^${big * b2}`, 'exponent-rule-mixup'], [`x^${big + b2}`, 'exponent-rule-mixup']],
+          hint: 'Each x on the bottom cancels one x on the top. How many are left?',
+          explain: steps(`$x^{${big}}$ is ${big} factors of x; dividing by $x^{${b2}}$ removes ${b2} of them.`, `Dividing powers of the same base subtracts the exponents: $${big} - ${b2} = ${a2}$.`, `So it simplifies to **$x^{${a2}}$**.`),
+        });
+      }
       const m = r.int(2, 9);
       const n = r.int(2, 9);
       const b = r.pick([2, 3, 5, 10]);
@@ -228,6 +256,21 @@ const concepts: Concept[] = [
     explore: [W('graph', { fn: 'slope', m: 0.5, b: 1 })],
     vocab: ['slope', 'rise', 'run', 'rate of change'],
     gen: (r, L) => {
+      // Answer by doing: draw a line with a given slope.
+      if (r.chance(0.4)) {
+        const [m2, tx] = r.pick<[number, string]>([
+          [2 / 3, '\\tfrac{2}{3}'], [3 / 2, '\\tfrac{3}{2}'], [1 / 2, '\\tfrac{1}{2}'], [2, '2'], [3, '3'], [-1, '-1'],
+          [-2 / 3, '-\\tfrac{2}{3}'], [-1 / 2, '-\\tfrac{1}{2}'], [-2, '-2'], [1 / 3, '\\tfrac{1}{3}'], [-3 / 2, '-\\tfrac{3}{2}'],
+        ]);
+        const fr = new Frac(Math.round(m2 * 6), 6);
+        const rise = fr.n;
+        const runn = fr.d;
+        return graphQ(`Draw a line with slope $${tx}$.`, { g: 'line', m: m2 }, {
+          wrong: [[{ g: 'line', m: 1 / m2 }, 'slope-rise-run-swap'], [{ g: 'line', m: -m2 }, 'slope-sign']],
+          hint: 'Slope is rise over run. From one point, how far up or down do you go for each step to the right?',
+          explain: steps('Slope = rise ÷ run = change in y ÷ change in x.', `For $${tx}$: from any point, go ${runn} to the right and ${Math.abs(rise)} ${rise < 0 ? 'down' : 'up'}.`, `Any line that does that has slope **$${tx}$**, for example the line through (0, 0) and (${runn}, ${rise}).`),
+        });
+      }
       const x1 = r.int(-6, 4);
       const y1 = r.int(-6, 6);
       const run = r.nz(-5, 6);
@@ -366,6 +409,19 @@ const concepts: Concept[] = [
     realWorld: ['Taxi and rental car fares', 'Phone plans', 'Converting °C to °F'],
     explore: [W('graph', { fn: 'linear', m: 2, b: 3 })],
     gen: (r, L) => {
+      // Answer by doing: graph a linear function.
+      if (r.chance(0.4)) {
+        const m2 = r.pick([-3, -2, -1, 1, 2, 3, 0.5, -0.5]);
+        let b2 = r.int(-4, 4);
+        if (b2 === m2 || b2 === 0) b2 = b2 >= 0 ? b2 + 1 : b2 - 1;
+        const mt = Math.abs(m2) === 0.5 ? `${m2 < 0 ? '-' : ''}\\tfrac{1}{2}` : String(m2);
+        const eq = `y = ${m2 === 1 ? '' : m2 === -1 ? '-' : mt}x ${b2 < 0 ? '-' : '+'} ${Math.abs(b2)}`;
+        return graphQ(`Graph $${eq}$.`, { g: 'line', m: m2, b: b2 }, {
+          wrong: [[{ g: 'line', m: b2, b: m2 }, 'slope-intercept-swap'], [{ g: 'line', m: -m2, b: b2 }, 'slope-sign'], [{ g: 'line', m: m2, b: -b2 }, 'sign-slip']],
+          hint: 'Start at the y-intercept on the y-axis. Then use the slope to find a second point.',
+          explain: steps(`The y-intercept is ${b2}: plot (0, ${b2}).`, `The slope is $${mt}$: from there go ${Math.abs(m2) === 0.5 ? 2 : 1} right and ${Math.abs(m2) === 0.5 ? 1 : Math.abs(m2)} ${m2 < 0 ? 'down' : 'up'}.`, `Draw the line through those points: **$${eq}$**.`),
+        });
+      }
       const m = r.nz(-5, 6);
       const b = r.int(-8, 8);
       const sl = (s: number, i: number) => `slope $${s}$, intercept $${i}$`;
@@ -448,6 +504,25 @@ const concepts: Concept[] = [
     realWorld: ['Catch-up and meeting problems', 'Comparing two pricing plans', 'Mixing solutions in chemistry'],
     explore: [W('graph', { fn: 'system', m1: 4, b1: 100, m2: 6, b2: 0 })],
     gen: (r, L) => {
+      // Answer by doing: plot the solution of a system.
+      if (r.chance(0.4)) {
+        const x0 = r.int(-3, 3);
+        let y0 = r.int(-3, 3);
+        if (y0 === x0) y0 = x0 === 3 ? 2 : x0 + 1; // so writing (y, x) is a different point
+        const m1 = r.pick([1, 2, 3, -1]);
+        let m2 = r.pick([-1, -2, 1, 2, -3]);
+        if (m2 === m1) m2 = -m1 - 1;
+        const b1 = y0 - m1 * x0;
+        const b2 = y0 - m2 * x0;
+        const mx = (m: number) => (m === 1 ? '' : m === -1 ? '-' : String(m));
+        const rest = (b: number) => (b === 0 ? '' : b < 0 ? ` - ${-b}` : ` + ${b}`);
+        const ln = (m: number, b: number) => `y = ${mx(m)}x${rest(b)}`;
+        return graphQ(`Plot the solution of the system $${ln(m1, b1)}$ and $${ln(m2, b2)}$.`, { g: 'points', pts: [[x0, y0]] }, {
+          wrong: [[{ g: 'points', pts: [[y0, x0]] }, 'xy-order'], [{ g: 'points', pts: [[0, b1]] }, 'system-one-equation'], [{ g: 'points', pts: [[0, b2]] }, 'system-one-equation']],
+          hint: 'The solution is the one point on both lines. Set the two expressions for y equal, or picture both lines.',
+          explain: steps(`Set the two right sides equal: $${mx(m1)}x${rest(b1)} = ${mx(m2)}x${rest(b2)}$, so $x = ${x0}$.`, `Then $y = ${m1} \\cdot ${x0 < 0 ? `(${x0})` : x0}${rest(b1)} = ${y0}$; the second equation gives ${y0} too.`, `The solution is the point **(${x0}, ${y0})**.`),
+        });
+      }
       const x = r.int(-5, 6);
       const y = r.int(-5, 8);
       const m1 = r.nz(-4, 4);

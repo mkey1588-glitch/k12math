@@ -1,11 +1,104 @@
 /** Angle lab: protractor, turns, vertical & linear pairs, parallel lines with a transversal, triangle angle sum. */
-import { Surface, frame, ui, C, DFONT, approach, nfmt, type Widget } from '../kit';
+import { Surface, frame, ui, C, DFONT, approach, nfmt, answer, SPECS, type Widget, type AnswerCtx, type AnswerHandle } from '../kit';
 import { sfx } from '../../core/audio';
+import type { States, TaskOf } from '../answers';
 
 type Pt = [number, number];
 const D = Math.PI / 180;
 
+/**
+ * Answer mode `make`: a protractor with a fixed arm along 0° and a moving
+ * arm to drag open; buttons and arrow keys (1°, Page Up/Down 10°) move it
+ * too. The angle's size is not shown: reading the protractor is the skill.
+ */
+function makeMode(host: HTMLElement, a: AnswerCtx, color: string): AnswerHandle<States['angle']> {
+  const t = a.task as TaskOf<'angle'>;
+  const spec = SPECS.angle;
+  const root = answer.root(host, a.big, 'aw-angle');
+  const wrap = root.appendChild(document.createElement('div'));
+  wrap.className = 'aw-canvas';
+  const s = new Surface(wrap);
+  let deg = spec.start(t).deg;
+  let shown = deg;
+  const live = answer.live(root);
+  const state = () => ({ deg });
+  const setDeg = (v: number) => {
+    const nd = Math.max(0, Math.min(180, Math.round(v)));
+    if (nd === deg) return;
+    deg = nd;
+    if (nd % 10 === 0) sfx.tick();
+    live.set(spec.say(t, state()));
+    keys.sync();
+    a.change(state());
+  };
+  const { handle, locked } = answer.handle<States['angle']>({
+    get: state,
+    set: (st) => setDeg(st.deg),
+    destroy: () => {
+      s.destroy();
+      root.remove();
+    },
+    onLock: () => root.classList.add('locked'),
+  });
+  const keys = answer.slider(s.canvas, { label: 'Angle: arrow keys open and close it', small: 1, big: 10, min: 0, max: 180, value: () => deg, text: () => spec.say(t, state()), set: setDeg, locked });
+  const geo = () => {
+    const R = Math.max(60, Math.min(s.w / 2 - 22, s.h - 46));
+    return { cx: s.w / 2, cy: s.h - 22, R };
+  };
+  const aim = (x: number, y: number) => {
+    const { cx, cy } = geo();
+    let ang = Math.atan2(cy - y, x - cx) / D;
+    if (ang < -90) ang = 180;
+    else if (ang < 0) ang = 0;
+    setDeg(ang);
+  };
+  s.pointer({
+    down: (x, y) => !locked() && aim(x, y),
+    move: (x, y) => s.dragging && !locked() && aim(x, y),
+  });
+  answer.buttons(root, [
+    { label: '−10°', aria: 'Close 10 degrees', on: () => !locked() && setDeg(deg - 10) },
+    { label: '−1°', aria: 'Close 1 degree', on: () => !locked() && setDeg(deg - 1) },
+    { label: '+1°', aria: 'Open 1 degree', on: () => !locked() && setDeg(deg + 1) },
+    { label: '+10°', aria: 'Open 10 degrees', on: () => !locked() && setDeg(deg + 10) },
+  ]);
+  answer.help(root, spec.help(t, a.big));
+  s.draw = (_t, dt) => {
+    shown = approach(shown, deg, dt, 14);
+    const { cx, cy, R } = geo();
+    s.g.beginPath();
+    s.g.arc(cx, cy, R, Math.PI, 0);
+    s.g.closePath();
+    s.g.fillStyle = 'rgba(255,255,255,.05)';
+    s.g.fill();
+    s.g.strokeStyle = C.faint;
+    s.g.lineWidth = 1.5;
+    s.g.stroke();
+    const every = R >= 150 ? 10 : 30;
+    for (let k = 0; k <= 180; k += 5) {
+      const r1 = k % 10 ? R * 0.94 : R * 0.88;
+      s.line(cx + Math.cos(k * D) * r1, cy - Math.sin(k * D) * r1, cx + Math.cos(k * D) * R, cy - Math.sin(k * D) * R, C.faint, k % 10 ? 1 : 2);
+      if (k % every === 0) s.text(String(k), cx + Math.cos(k * D) * (R * 0.8), cy - Math.sin(k * D) * (R * 0.8), { size: R >= 150 ? 11 : 12, color: C.dim });
+    }
+    s.g.beginPath();
+    s.g.moveTo(cx, cy);
+    s.g.arc(cx, cy, R * 0.3, 0, -shown * D, true);
+    s.g.closePath();
+    s.g.fillStyle = color + '40';
+    s.g.fill();
+    s.line(cx, cy, cx + R, cy, C.text, 4);
+    const ex = cx + Math.cos(shown * D) * R;
+    const ey = cy - Math.sin(shown * D) * R;
+    s.line(cx, cy, ex, ey, C.gold, 4);
+    s.circle(ex, ey, a.big ? 15 : 12, { fill: C.gold, glow: C.gold });
+    s.circle(cx, cy, 6, { fill: C.white });
+  };
+  live.set(spec.say(t, state()));
+  return handle;
+}
+
 const widget: Widget = (host, p, ctx) => {
+  if (ctx.answer) return makeMode(host, ctx.answer, ctx.color);
   const { canvasWrap, overlay, controls } = frame(host);
   const s = new Surface(canvasWrap);
   const mode: string = p.mode ?? 'measure';

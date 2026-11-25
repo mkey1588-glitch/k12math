@@ -29,17 +29,18 @@ export function tex(src: string, display = false): string {
 const DOLLAR = '\u0001';
 
 function inline(s: string): string {
-  // "\$" is a literal dollar sign. Split on TeX first so markdown inside math is untouched.
-  const parts = s.replace(/\\\$/g, DOLLAR).split(/(\$\$[^$]+\$\$|\$[^$]+\$)/g);
-  return parts
-    .map((p) => {
-      if (p.startsWith('$$') && p.endsWith('$$') && p.length > 4) return tex(p.slice(2, -2).replaceAll(DOLLAR, '\\$'), true);
-      if (p.startsWith('$') && p.endsWith('$') && p.length > 2) return tex(p.slice(1, -1).replaceAll(DOLLAR, '\\$'));
-      return escapeHtml(p.replaceAll(DOLLAR, '$'))
-        .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-        .replace(/(^|[^*])\*(?!\s)(.+?)\*(?!\*)/g, '$1<em>$2</em>');
-    })
-    .join('');
+  // "\$" is a literal dollar sign. TeX is rendered first and held in placeholders, so
+  // markdown inside math is untouched while **bold** may still wrap math: **$x = 3$**.
+  const math: string[] = [];
+  const text = s.replace(/\\\$/g, DOLLAR).replace(/\$\$[^$]+\$\$|\$[^$]+\$/g, (m) => {
+    const display = m.startsWith('$$') && m.length > 4;
+    math.push(tex((display ? m.slice(2, -2) : m.slice(1, -1)).replaceAll(DOLLAR, '\\$'), display));
+    return `\u0002${math.length - 1}\u0003`;
+  });
+  return escapeHtml(text.replaceAll(DOLLAR, '$'))
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/(^|[^*])\*(?!\s)(.+?)\*(?!\*)/g, '$1<em>$2</em>')
+    .replace(/\u0002(\d+)\u0003/g, (_, i: string) => math[+i]);
 }
 
 /** Render a single line (no paragraphs). */

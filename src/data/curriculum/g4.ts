@@ -1,8 +1,10 @@
 /** Grade 4 — Fraction Falls. Stage 2 (Builder). */
 import { def, W, story, hands, visual, symbol, pattern, model, proof } from '../builder';
-import { mc, num, place, fracBar, shapeSvg, tag, tags, steps, countUp } from '../../challenges/problem';
+import { mc, num, place, fracBar, shapeSvg, tag, tags, steps, countUp, widgetQ, orderQ, orderBy } from '../../challenges/problem';
 import { Frac, fmt } from '../../core/frac';
 import type { Concept } from '../types';
+
+const gcdI = (a: number, b: number): number => (b ? gcdI(b, a % b) : a);
 
 const PLACES = ['ones', 'tens', 'hundreds', 'thousands', 'ten thousands', 'hundred thousands'];
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
@@ -65,6 +67,19 @@ const concepts: Concept[] = [
     explore: [W('array', { mode: 'array', rows: 3, cols: 4, factors: true })],
     vocab: ['factor', 'multiple', 'prime', 'composite', 'factor pair'],
     gen: (r, L) => {
+      // Answer by doing: build an array (a factor pair) for a number.
+      if (r.chance(0.35)) {
+        const nn = r.pick([12, 16, 18, 20, 24, 28, 30, 32, 36, 40, 42, 45, 48]);
+        const fs = Array.from({ length: 9 }, (_, i) => i + 2).filter((f) => nn % f === 0 && nn / f <= 10 && nn / f >= 2 && f !== nn / f);
+        const rows = r.pick(fs);
+        const cols = nn / rows;
+        const byRows = L === 1 || r.chance(0.5);
+        return widgetQ(byRows ? `Build an array of **${nn}** squares with **${rows} rows**.` : `Build an array of **${nn}** squares with **${cols} in each row**.`, { w: 'array', rows, cols }, {
+          wrong: [[{ rows: cols, cols: rows }, 'array-rows-cols']],
+          hint: byRows ? `${nn} squares in ${rows} equal rows: how many in each row?` : `${nn} squares, ${cols} in each row: how many rows?`,
+          explain: steps(byRows ? `Share ${nn} into ${rows} equal rows: $${nn} \\div ${rows} = ${cols}$.` : `Make rows of ${cols}: $${nn} \\div ${cols} = ${rows}$ rows.`, `So the array is ${rows} rows of ${cols}: $${rows} \\times ${cols} = ${nn}$.`, `**${rows} rows of ${cols}**: ${rows} and ${cols} are a factor pair of ${nn}.`),
+        });
+      }
       const primes = [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47];
       const comps = [4, 6, 8, 9, 10, 12, 14, 15, 16, 18, 21, 22, 25, 27, 33, 35, 39, 49, 51];
       if (L === 1) {
@@ -202,6 +217,21 @@ const concepts: Concept[] = [
     realWorld: ['Populations of cities', 'Distances to space', 'Prices of houses and cars'],
     explore: [W('baseten', { value: 2345, max: 9999 }), W('numberline', { mode: 'round', a: 37 }, '⚽ Rounding')],
     gen: (r, L) => {
+      // Answer by doing: order large numbers.
+      if (r.chance(0.35)) {
+        const base = r.int(10, 99) * 1000 + r.int(0, 999);
+        const s2 = String(base);
+        const swapped = +(s2.slice(0, 2) + s2[3] + s2[2] + s2.slice(4));
+        // A 6-digit number starting with 1 and a 4-digit one starting with 5–9: ordering by the first digit gets them wrong.
+        const vals = [...new Set([base, swapped === base ? base + 90 : swapped, r.int(5000, 9999), r.int(100, 199) * 1000 + r.int(0, 999)])].sort((x, y) => x - y);
+        const byFirst = vals.map((_, i) => i).sort((a, b) => String(vals[a]).localeCompare(String(vals[b])));
+        return orderQ('Order from **least** to **greatest**.', vals.map((v) => fmt(v)), {
+          ends: ['least', 'greatest'],
+          wrong: [[byFirst, 'more-digits']],
+          hint: 'Count the digits first: more digits means a bigger number. Then compare place by place from the left.',
+          explain: steps('A number with more digits is bigger.', 'When two numbers have the same number of digits, compare from the left until a digit differs.', `Least to greatest: **${vals.map((v) => fmt(v)).join(', ')}**.`),
+        });
+      }
       let n = r.int(10000, 999999);
       if (L === 1) {
         // Ask about a digit that appears only once, so "the 3" points to one place.
@@ -359,6 +389,30 @@ const concepts: Concept[] = [
     realWorld: ['Splitting a bill among friends', 'Packing eggs into cartons', 'Planning vans or tables for an event'],
     explore: [W('array', { mode: 'share', total: 22, groups: 4 })],
     gen: (r, L) => {
+      // Answer by doing: put the steps of a round of long division in order (a Parsons problem).
+      if (r.chance(0.35)) {
+        const d2 = r.int(3, 9);
+        const a2 = r.int(d2, 9);
+        const b2 = r.int(0, 9);
+        const q1 = Math.floor(a2 / d2);
+        const r1 = a2 - q1 * d2;
+        const next = r1 * 10 + b2;
+        const c2 = r.int(0, 9);
+        const n2 = a2 * 100 + b2 * 10 + c2;
+        const items = [
+          `**Divide:** ${a2} ÷ ${d2} is ${q1}, so write ${q1} on top.`,
+          `**Multiply:** $${q1} \\times ${d2} = ${q1 * d2}$.`,
+          `**Subtract:** $${a2} - ${q1 * d2} = ${r1}$.`,
+          `**Bring down** the ${b2} to make ${next}.`,
+        ];
+        if (L === 3) items.push(`**Divide again:** ${next} ÷ ${d2} is ${Math.floor(next / d2)}.`);
+        return orderQ(`Put the first steps of $${n2} \\div ${d2}$ in order.`, items, {
+          ends: ['first', 'last'],
+          wrong: [[[0, 2, 1, 3, 4].slice(0, items.length), 'division-steps'], [[3, 0, 1, 2, 4].slice(0, items.length), 'division-steps']],
+          hint: 'Each round of long division has four steps. What do you need before you can subtract?',
+          explain: steps('Each round goes: divide, multiply, subtract, bring down.', `Divide ${a2} by ${d2}, multiply ${q1} × ${d2} to see how much is used, subtract to find what is left, then bring down the next digit.`, `So the order is **divide, multiply, subtract, bring down**${L === 3 ? ', then divide again' : ''}.`),
+        });
+      }
       const d = r.int(3, 9);
       const q = r.int(L === 1 ? 5 : 12, L === 1 ? 12 : 250);
       const rem = r.int(0, d - 1);
@@ -404,6 +458,25 @@ const concepts: Concept[] = [
     realWorld: ['Comparing test scores out of different totals', 'Doubling recipes', 'Reading inch rulers (4/8 = 1/2)'],
     explore: [W('fraction', { mode: 'equiv', n: 3, d: 4 }), W('fraction', { mode: 'compare', n: 3, d: 4, n2: 5, d2: 8 }, '⚖️ Compare')],
     gen: (r, L) => {
+      // Answer by doing: order fractions with different denominators.
+      if (L > 1 && r.chance(0.4)) {
+        const POOL: [number, number][] = [[1, 2], [1, 3], [2, 3], [1, 4], [3, 4], [3, 8], [5, 8], [5, 6], [2, 5], [3, 5], [7, 10], [1, 6], [5, 12], [7, 12]];
+        let pick: [number, number][] = [];
+        // Distinct values, and comparing only tops or only bottoms must give a different order.
+        const misleads = (ps: [number, number][]) => orderBy(ps, ([a]) => a).some((v, i) => v !== i) || orderBy(ps, ([, b]) => b).some((v, i) => v !== i);
+        for (let i = 0; i < 40; i++) {
+          pick = r.sample(POOL, L === 2 ? 3 : 4).sort((x, y) => x[0] / x[1] - y[0] / y[1]);
+          if (new Set(pick.map(([a, b]) => a / b)).size === pick.length && misleads(pick)) break;
+        }
+        const L2 = pick.map(([, b]) => b).reduce((a, b) => (a * b) / gcdI(a, b));
+        const items = pick.map(([a, b]) => `$\\tfrac{${a}}{${b}}$`);
+        return orderQ('Order from **least** to **greatest**.', items, {
+          ends: ['least', 'greatest'],
+          wrong: [[orderBy(pick, ([a]) => a), 'numerator-compare'], [orderBy(pick, ([, b]) => b), 'bigger-denominator']],
+          hint: 'Rename the fractions with a common denominator, or compare each one with 1/2.',
+          explain: steps(`Use the common denominator ${L2}: ${pick.map(([a, b]) => `$\\tfrac{${a}}{${b}} = \\tfrac{${(a * L2) / b}}{${L2}}$`).join(', ')}.`, 'With the same size pieces, compare the tops.', `Least to greatest: **${pick.map(([a, b]) => `${a}/${b}`).join(', ')}**.`),
+        });
+      }
       const d = r.int(2, 6);
       const n = r.int(1, d - 1);
       const k = r.int(2, 5);
@@ -559,6 +632,37 @@ const concepts: Concept[] = [
     explore: [W('decimal', { mode: 'grid', value: 0.37 }), W('numberline', { mode: 'decimal', min: 0, max: 1 }, '📏 Decimal Line')],
     vocab: ['decimal point', 'tenths', 'hundredths'],
     gen: (r, L) => {
+      // Answer by doing: shade hundredths, or order decimals.
+      if (r.chance(0.4)) {
+        if (L < 3 && r.chance(0.6)) {
+          let t2 = r.int(1, 9);
+          let o2 = r.int(1, 9);
+          if (t2 === o2) o2 = o2 === 9 ? 1 : o2 + 1;
+          const n2 = 10 * t2 + o2;
+          const dec = (n2 / 100).toFixed(2);
+          return widgetQ(`Shade **${dec}** of the grid.`, { w: 'grid', n: n2 }, {
+            wrong: [[{ n: 10 * o2 + t2 }, 'decimal-place-value'], [{ n: t2 }, 'decimal-place-value']],
+            hint: 'The whole grid is 1. One column is a tenth; one small square is a hundredth.',
+            explain: steps(`${dec} is ${t2} tenths and ${o2} hundredths.`, `Shade ${t2} full column${t2 > 1 ? 's' : ''} (${t2} tenths) and ${o2} more square${o2 > 1 ? 's' : ''}.`, `That is **${n2}** of the 100 squares: $\\frac{${n2}}{100} = ${dec}$.`),
+          });
+        }
+        const pool = [0.4, 0.35, 0.09, 0.5, 0.25, 0.7, 0.62, 0.3, 0.05, 0.8, 0.45, 0.12];
+        const digits = (v: number) => +String(v).split('.')[1];
+        const places = (v: number) => String(v).split('.')[1].length;
+        let vals: number[] = [];
+        // Keep a set where reading the digits as whole numbers gives a different order.
+        for (let i = 0; i < 40; i++) {
+          vals = r.sample(pool, 4).sort((x, y) => x - y);
+          if (orderBy(vals, digits).some((v, k) => v !== k)) break;
+        }
+        const txt = vals.map((v) => String(v));
+        return orderQ('Order from **least** to **greatest**.', txt, {
+          ends: ['least', 'greatest'],
+          wrong: [[orderBy(vals, digits), 'decimal-longer-bigger'], [orderBy(vals, (v) => -places(v) * 10 + v), 'decimal-shorter-bigger']],
+          hint: 'Write every decimal with two places (0.4 = 0.40). Then compare the hundredths.',
+          explain: steps(`With two places: ${vals.map((v) => v.toFixed(2)).join(', ')}.`, 'Now compare them like whole numbers of hundredths.', `Least to greatest: **${txt.join(', ')}**.`),
+        });
+      }
       if (L === 1) {
         const n = r.int(1, 99);
         const ans = (n / 100).toFixed(2);
@@ -670,6 +774,20 @@ const concepts: Concept[] = [
     realWorld: ['Designing a garden or patio', 'Buying baseboards (perimeter) vs carpet (area)', 'Planning a playground'],
     explore: [W('area', { mode: 'perimeter', w: 6, h: 6, fixP: true })],
     gen: (r, L) => {
+      // Answer by doing: find the rectangle with this area and perimeter.
+      if (r.chance(0.35)) {
+        // Length + width at most 10, so the two-sides and area-for-perimeter slips fit on the builder.
+        const w2 = r.int(2, 4);
+        let h2 = r.int(2, 10 - w2);
+        if (h2 === w2) h2 = w2 + 1;
+        const A2 = w2 * h2;
+        const P2 = 2 * (w2 + h2);
+        return widgetQ(`Make a rectangle with an area of **${A2}** square units and a perimeter of **${P2}** units.`, { w: 'rect', area: A2, perim: P2, max: 10 }, {
+          wrong: [[{ area: undefined, perim: 2 * P2 }, 'perimeter-half'], [{ area: P2, perim: undefined }, 'area-perimeter']],
+          hint: 'List side lengths that multiply to the area. Which pair also adds to half the perimeter?',
+          explain: steps(`Length × width = ${A2} and length + width = $${P2} \\div 2 = ${P2 / 2}$.`, `$${w2} \\times ${h2} = ${A2}$ and $${w2} + ${h2} = ${P2 / 2}$.`, `So the rectangle is **${Math.min(w2, h2)} by ${Math.max(w2, h2)}**.`),
+        });
+      }
       const l = r.int(3, 15);
       const w = r.int(2, 12);
       if (L === 1)
@@ -768,6 +886,28 @@ const concepts: Concept[] = [
     explore: [W('angle', { mode: 'measure', deg: 50 }), W('angle', { mode: 'turn' }, '🔄 Turns')],
     vocab: ['ray', 'vertex', 'degree', 'acute', 'right', 'obtuse'],
     gen: (r, L) => {
+      // Answer by doing: open an angle on the protractor.
+      if (r.chance(L === 1 ? 0.3 : 0.45)) {
+        if (L === 1) {
+          const [name, deg2, tol2, other] = r.pick<[string, number, number, [number, number]]>([
+            ['an acute angle', 45, 44, [135, 44]],
+            ['an obtuse angle', 135, 44, [45, 44]],
+            ['a right angle', 90, 1, [135, 44]],
+          ]);
+          return widgetQ(`Make **${name}**.`, { w: 'angle', deg: deg2, tol: tol2, name }, {
+            wrong: [[{ deg: other[0], tol: other[1], name: undefined }, 'angle-types']],
+            hint: 'A right angle is a square corner: 90°. Acute is smaller than that; obtuse is bigger, but less than a straight line.',
+            explain: steps('A right angle is exactly 90°, a square corner.', 'An acute angle is less than 90°. An obtuse angle is more than 90° and less than 180°.', `So ${name} measures **${deg2 === 90 ? 'exactly 90°' : deg2 < 90 ? 'less than 90°' : 'between 90° and 180°'}**.`),
+          });
+        }
+        let deg2 = r.int(L === 2 ? 2 : 1, L === 2 ? 17 : 35) * (L === 2 ? 10 : 5);
+        if (deg2 === 90) deg2 += L === 2 ? 10 : 5; // 180° − 90° is 90°: the other scale would agree
+        return widgetQ(`Make a **${deg2}°** angle.`, { w: 'angle', deg: deg2, tol: 2 }, {
+          wrong: [[{ deg: 180 - deg2 }, 'protractor-scale']],
+          hint: `Start on the arm at 0°. Is ${deg2}° smaller or bigger than a right angle? Use the scale that starts at 0 on that arm.`,
+          explain: steps('Put the fixed arm on 0° and count up from there.', deg2 < 90 ? `${deg2}° is less than 90°, so the angle is acute.` : deg2 === 90 ? '90° is a right angle: a square corner.' : `${deg2}° is more than 90°, so the angle is obtuse.`, `Open the moving arm to the **${deg2}°** mark.`),
+        });
+      }
       if (L === 1) {
         const deg = r.pick([25, 40, 60, 90, 110, 135, 150, 180]);
         const t = deg < 90 ? 'acute' : deg === 90 ? 'right' : deg < 180 ? 'obtuse' : 'straight';

@@ -1,9 +1,76 @@
 /** Fraction lab: bars & pies, equivalence, comparing, adding, mixed numbers, whole × fraction, dividing. */
-import { Surface, frame, ui, C, DFONT, approach, nfmt, type Widget } from '../kit';
+import { Surface, frame, ui, C, DFONT, approach, nfmt, answer, svgEl, SPECS, type Widget, type AnswerCtx, type AnswerHandle } from '../kit';
 import { sfx } from '../../core/audio';
 import { Frac, lcm } from '../../core/frac';
+import type { States, TaskOf } from '../answers';
+
+/**
+ * Answer mode `shade`: a bar or circle cut into equal parts; tap (or arrow
+ * keys and Space) to shade parts. No readout of the fraction shaded.
+ */
+function shadeMode(host: HTMLElement, a: AnswerCtx, color: string): AnswerHandle<States['shade']> {
+  const t = a.task as TaskOf<'shade'>;
+  const spec = SPECS.shade;
+  const root = answer.root(host, a.big, 'aw-shade');
+  root.style.setProperty('--aw-c', color);
+  const on: boolean[] = Array(t.parts).fill(false);
+  const bar = t.shape === 'bar';
+  const W = bar ? 560 : 300;
+  const H = bar ? (a.big ? 130 : 104) : 300;
+  const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, class: `aw-svg ${bar ? 'aw-bar' : 'aw-pie'}`, role: 'group', 'aria-label': `A ${bar ? 'bar' : 'circle'} cut into ${t.parts} equal parts` }, root);
+  const parts = Array.from({ length: t.parts }, (_, i) => {
+    let el: SVGElement;
+    if (bar) {
+      const cw = (W - 8) / t.parts;
+      el = svgEl('rect', { x: 4 + i * cw + 2, y: 4, width: cw - 4, height: H - 8, rx: 10 }, svg);
+    } else {
+      const c = W / 2;
+      const r = c - 6;
+      const a0 = (i / t.parts) * Math.PI * 2 - Math.PI / 2;
+      const a1 = ((i + 1) / t.parts) * Math.PI * 2 - Math.PI / 2;
+      const P = (ang: number) => `${c + r * Math.cos(ang)},${c + r * Math.sin(ang)}`;
+      el = svgEl('path', { d: `M${c},${c} L${P(a0)} A${r},${r} 0 ${a1 - a0 > Math.PI ? 1 : 0} 1 ${P(a1)} Z` }, svg);
+    }
+    el.setAttribute('class', 'aw-part');
+    el.setAttribute('role', 'checkbox');
+    el.setAttribute('aria-label', `Part ${i + 1} of ${t.parts}`);
+    return el;
+  });
+  const live = answer.live(root);
+  answer.help(root, spec.help(t, a.big));
+  const state = () => ({ on: on.slice() });
+  const paint = () => {
+    parts.forEach((el, i) => {
+      el.classList.toggle('on', on[i]);
+      el.setAttribute('aria-checked', String(on[i]));
+    });
+    live.set(spec.say(t, state()));
+  };
+  const { handle, locked } = answer.handle<States['shade']>({
+    get: state,
+    set: (st) => {
+      st.on.forEach((v, i) => (on[i] = v));
+      paint();
+      a.change(state());
+    },
+    destroy: () => root.remove(),
+    onLock: () => root.classList.add('locked'),
+  });
+  answer.roving(parts, {
+    locked,
+    activate: (i) => {
+      on[i] = !on[i];
+      sfx.pop();
+      paint();
+      a.change(state());
+    },
+  });
+  paint();
+  return handle;
+}
 
 const widget: Widget = (host, p, ctx) => {
+  if (ctx.answer) return shadeMode(host, ctx.answer, ctx.color);
   const { canvasWrap, overlay, controls } = frame(host);
   const s = new Surface(canvasWrap);
   const mode: string = p.mode ?? 'bar';

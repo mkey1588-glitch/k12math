@@ -1,8 +1,85 @@
 /** Decimal grid (tenths & hundredths), percents, and a place-value chart with ×10 / ÷10 shifts. */
-import { Surface, frame, ui, C, DFONT, approach, nfmt, type Widget } from '../kit';
+import { Surface, frame, ui, C, DFONT, approach, nfmt, answer, svgEl, SPECS, type Widget, type AnswerCtx, type AnswerHandle } from '../kit';
 import { sfx } from '../../core/audio';
+import type { States, TaskOf } from '../answers';
+
+/**
+ * Answer mode `shade`: a 10 × 10 grid filled column by column (a column is a
+ * tenth). Tap a square to shade up to it; buttons step by a tenth or a
+ * hundredth; with the grid focused, arrow keys step 1 and Page Up/Down 10.
+ */
+function gridMode(host: HTMLElement, a: AnswerCtx): AnswerHandle<States['grid']> {
+  const t = a.task as TaskOf<'grid'>;
+  const spec = SPECS.grid;
+  const root = answer.root(host, a.big, 'aw-grid');
+  let n = 0;
+  const S = 30;
+  const svg = svgEl('svg', { viewBox: `0 0 ${10 * S + 6} ${10 * S + 6}`, class: 'aw-svg aw-hgrid' }, root);
+  const cells = Array.from({ length: 100 }, (_, i) => svgEl('rect', { x: 3 + Math.floor(i / 10) * S + 1, y: 3 + (i % 10) * S + 1, width: S - 2, height: S - 2, rx: 3, class: 'aw-cell' }, svg));
+  svgEl('rect', { x: 3, y: 3, width: 10 * S, height: 10 * S, class: 'aw-frame' }, svg);
+  const live = answer.live(root);
+  const state = () => ({ n });
+  const paint = () => {
+    cells.forEach((c, i) => {
+      c.classList.toggle('on', i < n);
+      c.classList.toggle('full', i < Math.floor(n / 10) * 10);
+    });
+    live.set(spec.say(t, state()));
+    keys.sync();
+  };
+  const setN = (v: number, report = true) => {
+    v = Math.max(0, Math.min(100, Math.round(v)));
+    if (v === n) return;
+    n = v;
+    sfx.tick();
+    paint();
+    if (report) a.change(state());
+  };
+  const { handle, locked } = answer.handle<States['grid']>({ get: state, set: (st) => setN(st.n), destroy: () => root.remove(), onLock: () => root.classList.add('locked') });
+  const keys = answer.slider(svg, { label: 'Shaded squares', small: 1, big: 10, min: 0, max: 100, value: () => n, text: () => `${n} of 100 squares shaded`, set: (v) => setN(v), locked });
+  const cellAt = (e: PointerEvent) => {
+    const b = svg.getBoundingClientRect();
+    const k = (10 * S + 6) / b.width;
+    const col = Math.floor(((e.clientX - b.left) * k - 3) / S);
+    const row = Math.floor(((e.clientY - b.top) * k - 3) / S);
+    return col >= 0 && col < 10 && row >= 0 && row < 10 ? col * 10 + row : -1;
+  };
+  let drag = false;
+  svg.addEventListener('pointerdown', (e) => {
+    if (locked()) return;
+    const i = cellAt(e);
+    if (i < 0) return;
+    drag = true;
+    try {
+      svg.setPointerCapture(e.pointerId);
+    } catch {
+      /* synthetic pointer */
+    }
+    // Tapping the last shaded square clears it.
+    setN(i + 1 === n ? i : i + 1);
+  });
+  svg.addEventListener('pointermove', (e) => {
+    if (!drag || locked()) return;
+    const i = cellAt(e);
+    if (i >= 0) setN(i + 1);
+  });
+  svg.addEventListener('pointerup', () => (drag = false));
+  svg.addEventListener('pointercancel', () => (drag = false));
+  const u = t.pct ? ['10%', '1%'] : ['0.1', '0.01'];
+  const w = t.pct ? ['ten percent', 'one percent'] : ['a tenth', 'a hundredth'];
+  answer.buttons(root, [
+    { label: `−${u[0]}`, aria: `Take away ${w[0]}`, on: () => !locked() && setN(n - 10) },
+    { label: `−${u[1]}`, aria: `Take away ${w[1]}`, on: () => !locked() && setN(n - 1) },
+    { label: `+${u[1]}`, aria: `Add ${w[1]}`, on: () => !locked() && setN(n + 1) },
+    { label: `+${u[0]}`, aria: `Add ${w[0]}`, on: () => !locked() && setN(n + 10) },
+  ]);
+  answer.help(root, spec.help(t, a.big));
+  paint();
+  return handle;
+}
 
 const widget: Widget = (host, p, ctx) => {
+  if (ctx.answer) return gridMode(host, ctx.answer);
   const { canvasWrap, overlay, controls } = frame(host);
   const s = new Surface(canvasWrap);
   const mode: string = p.mode ?? 'grid';
