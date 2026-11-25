@@ -1,6 +1,6 @@
 /** Grade 6 — Ratio Ridge. Stage 3 (Strategist): model → pattern → symbol. */
 import { def, W, story, hands, visual, symbol, pattern, model, proof } from '../builder';
-import { mc, num, place, tag, tags, steps } from '../../challenges/problem';
+import { mc, num, place, tag, tags, steps, widgetQ, exprQ, graphQ, orderQ, orderBy } from '../../challenges/problem';
 import { Frac, fmt, round, gcd, lcm, expr, num as n2 } from '../../core/frac';
 import { P, coef, divisors, smallestPrime } from './explain';
 import type { Concept } from '../types';
@@ -135,6 +135,15 @@ const concepts: Concept[] = [
     realWorld: ['Battery levels and progress bars', 'Test scores', 'Sale signs: 25% off'],
     explore: [W('decimal', { mode: 'percent', value: 0.4 }), W('ratio', { mode: 'percent', p: 40 }, '📊 Percent Bar')],
     gen: (r, L) => {
+      // Answer by doing: shade a percent of a 100-square grid.
+      if (r.chance(0.4)) {
+        const p2 = L === 1 ? r.int(1, 9) * 10 : r.pick([5, 15, 25, 35, 45, 55, 65, 75, 85, 95, 12, 38, 64]);
+        return widgetQ(`Shade **${p2}%** of the grid.`, { w: 'grid', n: p2, pct: true }, {
+          wrong: [[{ n: 100 - p2 }, 'other-part'], [{ n: p2 / 10 }, 'percent-point-shift'], [{ n: p2 * 10 }, 'percent-point-shift']],
+          hint: 'The grid has 100 squares, and percent means "out of 100".',
+          explain: steps(`${p2}% means ${p2} out of 100.`, `The grid has 100 squares, so shade ${p2} of them${p2 >= 10 ? `: ${Math.floor(p2 / 10)} full column${p2 >= 20 ? 's' : ''}${p2 % 10 ? ` and ${p2 % 10} more` : ''}` : ''}.`, `${p2}% = $${(p2 / 100).toFixed(2)}$ = **${p2}** squares.`),
+        });
+      }
       const p = r.pick([5, 10, 20, 25, 30, 40, 50, 60, 75, 80]);
       const w = r.pick([20, 40, 60, 80, 120, 200, 300, 400]);
       const part = (p * w) / 100;
@@ -280,6 +289,21 @@ const concepts: Concept[] = [
     realWorld: ['Winter temperatures', 'Bank account overdrafts', 'Floors below ground in elevators'],
     explore: [W('numberline', { mode: 'integer', min: -10, max: 10, a: -3, b: 5 }), W('counters', { mode: 'thermo' }, '🌡️ Thermometer')],
     gen: (r, L) => {
+      // Answer by doing: order integers.
+      if (r.chance(0.4)) {
+        let vals: number[] = [];
+        for (let i = 0; i < 40; i++) {
+          vals = r.sample([-9, -8, -7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 7], L === 1 ? 4 : 5).sort((x, y) => x - y);
+          if (vals.filter((v) => v < 0).length >= 2) break;
+        }
+        const txt = vals.map((v) => (v < 0 ? `−${-v}` : String(v)));
+        return orderQ('Order from **least** to **greatest**.', txt, {
+          ends: ['least', 'greatest'],
+          wrong: [[orderBy(vals, (v) => Math.abs(v)), 'negative-magnitude'], [orderBy(vals, (v) => (v < 0 ? -1000 - v : v)), 'negative-magnitude']],
+          hint: 'Picture a number line: numbers to the left are less. Which negative is farthest left?',
+          explain: steps('On a number line, numbers get greater to the right.', `A negative number farther from 0 is farther left, so it is less: ${txt[0]} is the least.`, `Least to greatest: **${txt.join(', ')}**.`),
+        });
+      }
       const a = r.int(-15, 15) || -4;
       if (L === 1) {
         const lo = Math.floor(a / 5) * 5;
@@ -377,6 +401,19 @@ const concepts: Concept[] = [
     realWorld: ['GPS latitude and longitude', 'Video game maps', 'Floor plans with an origin'],
     explore: [W('coord', { mode: 'quadrants' })],
     gen: (r, L) => {
+      // Answer by doing: plot a point in any quadrant.
+      if (r.chance(0.45)) {
+        const x2 = r.nz(-6, 6);
+        let y2 = r.nz(-6, 6);
+        if (Math.abs(y2) === Math.abs(x2)) y2 = y2 > 0 ? (y2 % 6) + 1 : -((-y2 % 6) + 1);
+        if (Math.abs(y2) === Math.abs(x2)) y2 = -y2 > 0 ? -1 : 1;
+        const quad = x2 > 0 ? (y2 > 0 ? 'I' : 'IV') : y2 > 0 ? 'II' : 'III';
+        return graphQ(`Plot the point **(${x2}, ${y2})**.`, { g: 'points', pts: [[x2, y2]] }, {
+          wrong: [[{ g: 'points', pts: [[-x2, y2]] }, 'coord-sign'], [{ g: 'points', pts: [[x2, -y2]] }, 'coord-sign'], [{ g: 'points', pts: [[y2, x2]] }, 'coord-swap']],
+          hint: 'The first number moves left or right from the origin; the second moves down or up. Negative means left or down.',
+          explain: steps('Start at the origin, (0, 0).', `x = ${x2}: move ${Math.abs(x2)} to the ${x2 < 0 ? 'left' : 'right'}. Then y = ${y2}: move ${Math.abs(y2)} ${y2 < 0 ? 'down' : 'up'}.`, `The point **(${x2}, ${y2})** is in Quadrant ${quad}.`),
+        });
+      }
       const x = r.nz(-9, 9);
       const y = r.nz(-9, 9);
       const quad = (sx: number, sy: number) => (sx > 0 && sy > 0 ? 'I' : sx < 0 && sy > 0 ? 'II' : sx < 0 ? 'III' : 'IV');
@@ -465,6 +502,25 @@ const concepts: Concept[] = [
     explore: [W('machine', { mode: 'rule', m: 2, b: 3 })],
     vocab: ['variable', 'expression', 'term', 'coefficient', 'constant'],
     gen: (r, L) => {
+      // Answer by doing: write the expression.
+      if (r.chance(0.4)) {
+        const a2 = r.int(2, 9);
+        let b2 = r.int(2, 9);
+        if (b2 === a2) b2 = a2 === 9 ? 8 : a2 + 1;
+        const forms: [string, string, [string, 'words-grouping' | 'words-swap-numbers' | 'words-operation' | 'less-than-order' | 'power-as-product'][], string][] = [
+          [`${b2} more than ${a2} times a number $n$`, `${a2}n+${b2}`, [[`${a2}(n+${b2})`, 'words-grouping'], [`${b2}n+${a2}`, 'words-swap-numbers']], `"${a2} times $n$" is $${a2}n$; "${b2} more than" adds ${b2} after that.`],
+          [`${b2} less than ${a2} times a number $n$`, `${a2}n-${b2}`, [[`${b2}-${a2}n`, 'less-than-order'], [`${a2}(n-${b2})`, 'words-grouping']], `"${a2} times $n$" is $${a2}n$; "${b2} less than" takes ${b2} away from it, so $${a2}n$ comes first.`],
+          [`${a2} times the sum of a number $n$ and ${b2}`, `${a2}(n+${b2})`, [[`${a2}n+${b2}`, 'words-grouping'], [`${a2}+n+${b2}`, 'words-operation']], `"The sum of $n$ and ${b2}" is $n + ${b2}$, and it is multiplied as a whole, so it needs brackets.`],
+          [`twice a number $n$, plus ${b2}`, `2n+${b2}`, [[`n^2+${b2}`, 'power-as-product'], [`2(n+${b2})`, 'words-grouping']], `"Twice $n$" is $2n$ (not $n^2$), and then ${b2} is added.`],
+        ];
+        const [words, ans, wrongs, why] = r.pick(forms);
+        return exprQ(`Write an expression for: **${words}**.`, ans, {
+          vars: ['n'],
+          wrong: wrongs,
+          hint: 'Find the operation that happens first in the words. Does any part need brackets?',
+          explain: steps(why, `So the expression is **$${ans}$** (any equivalent form is right).`),
+        });
+      }
       const a = r.int(2, 9);
       const b = r.int(1, 12);
       const x = r.int(1, 10);
@@ -511,6 +567,31 @@ const concepts: Concept[] = [
     realWorld: ['Simplifying price formulas', 'Calculating total trim or fencing', 'Writing efficient spreadsheet formulas'],
     explore: [W('array', { mode: 'distributive', a: 3, b: 4, c: 2, algebra: true })],
     gen: (r, L) => {
+      // Answer by doing: write an equivalent expression in a required form.
+      if (r.chance(0.4)) {
+        if (r.chance(0.5)) {
+          const a2 = r.int(2, 9);
+          const b2 = r.int(1, 9);
+          const ans = `${a2}x+${a2 * b2}`;
+          return exprQ(`Write $${a2}(x + ${b2})$ without brackets.`, ans, {
+            form: 'expanded',
+            wrong: [[`${a2}x+${b2}`, 'distribute-first-term'], [`${a2 + a2 * b2}x`, 'combine-unlike-terms']],
+            hint: `Multiply ${a2} by each term inside the brackets.`,
+            explain: steps(`Distribute: $${a2} \\cdot x + ${a2} \\cdot ${b2}$.`, `$= ${a2}x + ${a2 * b2}$.`, `So the answer is **$${a2}x + ${a2 * b2}$**.`),
+          });
+        }
+        const g2 = r.int(2, 6);
+        let m2 = r.int(2, 7);
+        let c2 = r.int(1, 9);
+        while (gcd(m2, c2) !== 1) c2 = c2 === 9 ? 1 : c2 + 1;
+        if (m2 === 1) m2 = 2;
+        return exprQ(`Factor out the greatest common factor: $${g2 * m2}x + ${g2 * c2}$.`, `${g2}(${m2}x+${c2})`, {
+          form: 'factored',
+          wrong: [[`${g2}(${m2}x+${g2 * c2})`, 'factor-not-divided'], [`${g2}(${g2 * m2}x+${c2})`, 'factor-not-divided']],
+          hint: `What is the greatest number that divides both ${g2 * m2} and ${g2 * c2}?`,
+          explain: steps(`The GCF of ${g2 * m2} and ${g2 * c2} is ${g2}.`, `Divide each term by ${g2}: $${g2 * m2}x \\div ${g2} = ${m2}x$ and $${g2 * c2} \\div ${g2} = ${c2}$.`, `So $${g2 * m2}x + ${g2 * c2} =$ **$${g2}(${m2}x + ${c2})$**.`),
+        });
+      }
       const a = r.int(2, 9);
       const b = r.int(1, 9);
       if (L === 1)

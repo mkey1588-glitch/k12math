@@ -4,8 +4,11 @@
  */
 import { Rng } from '../core/rng';
 import { fmt } from '../core/frac';
-import type { MCProblem, NumProblem, PlaceProblem } from '../data/types';
+import type { MCProblem, NumProblem, PlaceProblem, WidgetProblem, WidgetTask, ExprProblem, GraphProblem, GraphTask, GraphView, OrderProblem, KnownWrong } from '../data/types';
 import type { MisconceptionId } from '../data/misconceptions';
+import { checkWidget, solveWidget, widgetLimits } from '../widgets/answers';
+import { checkGraph, solveGraph, checkOrder, sameOrder } from './check';
+import { equivalent, tryParse } from '../core/algebra';
 
 let R = new Rng();
 /** The challenge runner sets the RNG before each generator call. */
@@ -153,6 +156,91 @@ export function place(
     hint: o.hint,
     visual: o.visual,
   };
+}
+
+/* ---------- answer by doing: widget, expression, graph and ordering problems ---------- */
+
+/** A known wrong answer for a "do" problem: the wrong target (or order, or expression) and its misconception. */
+export type Slip<T> = [T, MisconceptionId];
+
+/**
+ * Answer with a widget (see src/widgets/answers.ts for the task types).
+ * Each known wrong answer overrides part of the task's target, e.g.
+ * `[{ n: 1 }, 'count-skipped']`. Wrong targets that the widget cannot show,
+ * or that would also be right, are dropped (like duplicate choices in `mc()`).
+ */
+export function widgetQ<T extends WidgetTask>(q: string, task: T, o: Opts & { wrong?: Slip<Partial<Extract<WidgetTask, { w: T['w'] }>>>[] } = {}): WidgetProblem {
+  const seen = new Set<string>();
+  const wrong: KnownWrong<WidgetTask>[] = [];
+  for (const [part, mis] of o.wrong ?? []) {
+    const v = { ...task, ...part } as WidgetTask;
+    const key = JSON.stringify(v);
+    if (seen.has(key) || widgetLimits(v) || checkWidget(task, solveWidget(v))) continue;
+    seen.add(key);
+    wrong.push({ v, mis });
+  }
+  return { kind: 'widget', q, task, wrong: wrong.length ? wrong : undefined, hint: o.hint, explain: o.explain, visual: o.visual };
+}
+
+/**
+ * Type an expression, graded by equivalence (`answer` in typed syntax,
+ * e.g. "2x+3"). Known wrong expressions equal to the answer are dropped.
+ */
+export function exprQ(
+  q: string,
+  answer: string,
+  o: Opts & Partial<Pick<ExprProblem, 'vars' | 'prefix' | 'form' | 'plusC' | 'domain' | 'keys' | 'tex'>> & { wrong?: Slip<string>[] } = {},
+): ExprProblem {
+  const vars = o.vars ?? ['x'];
+  const opts = { vars, domain: o.domain, plusC: o.plusC };
+  const ref = tryParse(answer);
+  const wrong: KnownWrong<string>[] = [];
+  for (const [v, mis] of o.wrong ?? []) {
+    const n = tryParse(v);
+    if (!('node' in n) || !('node' in ref) || equivalent(n.node, ref.node, opts) || wrong.some((w) => w.v === v)) continue;
+    wrong.push({ v, mis });
+  }
+  return { kind: 'expr', q, answer, vars, prefix: o.prefix, form: o.form, plusC: o.plusC, domain: o.domain, keys: o.keys, tex: o.tex, wrong: wrong.length ? wrong : undefined, hint: o.hint, explain: o.explain, visual: o.visual };
+}
+
+/** The default graph grid: −6 to 6 both ways. */
+export const VIEW6: GraphView = { x0: -6, x1: 6, y0: -6, y1: 6 };
+
+/** Graph input on a grid. Wrong tasks that the view cannot show, or that would also be right, are dropped. */
+export function graphQ(q: string, task: GraphTask, o: Opts & { view?: GraphView; wrong?: Slip<GraphTask>[] } = {}): GraphProblem {
+  const view = o.view ?? VIEW6;
+  const wrong: KnownWrong<GraphTask>[] = [];
+  for (const [v, mis] of o.wrong ?? []) {
+    const s = solveGraph(v, view);
+    if (!s || checkGraph(task, s) || wrong.some((w) => JSON.stringify(w.v) === JSON.stringify(v))) continue;
+    wrong.push({ v, mis });
+  }
+  return { kind: 'graph', q, task, view, wrong: wrong.length ? wrong : undefined, hint: o.hint, explain: o.explain, visual: o.visual };
+}
+
+/**
+ * Put items in order (`items` listed in the right order, top to bottom).
+ * They are shown shuffled, never already right, and if possible not in a
+ * known wrong order either. `rank` lets independent items swap places.
+ */
+export function orderQ(q: string, items: string[], o: Opts & { rank?: number[]; after?: number[][]; ends?: [string, string]; wrong?: Slip<number[]>[] } = {}): OrderProblem {
+  const base: OrderProblem = { kind: 'order', q, items, rank: o.rank, after: o.after, start: [], ends: o.ends, hint: o.hint, explain: o.explain, visual: o.visual };
+  const wrong: KnownWrong<number[]>[] = [];
+  for (const [v, mis] of o.wrong ?? []) if (!checkOrder(base, v) && !wrong.some((w) => sameOrder(base, w.v, v))) wrong.push({ v, mis });
+  const idx = items.map((_, i) => i);
+  let start = idx.slice().reverse();
+  for (let i = 0; i < 30; i++) {
+    const s = R.shuffle(idx.slice());
+    if (checkOrder(base, s)) continue;
+    start = s;
+    if (!wrong.some((w) => sameOrder(base, w.v, s))) break;
+  }
+  return { ...base, start, wrong: wrong.length ? wrong : undefined };
+}
+
+/** Indices of `items` sorted by `key` (for writing a known wrong order, e.g. decimals by length). */
+export function orderBy<T>(items: T[], key: (x: T) => number): number[] {
+  return items.map((_, i) => i).sort((a, b) => key(items[a]) - key(items[b]) || a - b);
 }
 
 /** Plausible numeric distractors near `ans`. */

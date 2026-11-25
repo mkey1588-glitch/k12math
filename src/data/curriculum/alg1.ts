@@ -1,8 +1,9 @@
 /** Algebra I — Variable Vale. Stage 4 (Theorist): symbol → visual → proof → model. */
 import { def, W, story, hands, visual, symbol, pattern, model, proof } from '../builder';
-import { mc, num, tag, tags, steps } from '../../challenges/problem';
+import { mc, num, tag, tags, steps, widgetQ, exprQ, graphQ, orderQ, orderBy } from '../../challenges/problem';
 import { Frac, round, expr, gcd, fmt, num as n2 } from '../../core/frac';
 import { P, xm, xmi, plus, undo, solveSteps } from './explain';
+import { lineTex } from '../../challenges/check';
 import type { Concept } from '../types';
 
 const concepts: Concept[] = [
@@ -27,6 +28,19 @@ const concepts: Concept[] = [
     explore: [W('tiles', { mode: 'factor', b: 4, c: 3 })],
     vocab: ['term', 'factor', 'coefficient', 'constant', 'difference of squares'],
     gen: (r, L) => {
+      // Answer by doing: factor a difference of squares.
+      if (r.chance(0.35)) {
+        const k2 = r.int(2, 9);
+        const g2 = L === 3 ? r.int(2, 3) : 1;
+        const ans = g2 === 1 ? `(x-${k2})(x+${k2})` : `${g2}(x-${k2})(x+${k2})`;
+        const q = g2 === 1 ? `x^2 - ${k2 * k2}` : `${g2}x^2 - ${g2 * k2 * k2}`;
+        return exprQ(`Factor completely: $${q}$.`, ans, {
+          form: 'factored',
+          wrong: [[`${g2 === 1 ? '' : g2}(x-${k2})^2`, 'diff-squares-as-square'], [`${g2 === 1 ? '' : g2}(x+${k2})^2`, 'diff-squares-as-square']],
+          hint: g2 === 1 ? `${k2 * k2} is a perfect square. What pattern fits $a^2 - b^2$?` : `Take out the common factor first. Then look for a pattern.`,
+          explain: steps(g2 === 1 ? `$x^2 - ${k2 * k2} = x^2 - ${k2}^2$, a difference of squares.` : `$${q} = ${g2}(x^2 - ${k2 * k2})$.`, `$a^2 - b^2 = (a - b)(a + b)$ with $a = x$ and $b = ${k2}$.`, `So $${q} =$ **$${ans}$**.`),
+        });
+      }
       const a = r.int(2, 9);
       const b = r.nz(-9, 9);
       const c = r.nz(-9, 9);
@@ -70,6 +84,19 @@ const concepts: Concept[] = [
     realWorld: ['Temperature conversion', 'Rearranging physics formulas', 'Budget planning'],
     explore: [W('balance', { mode: 'bothsides', a: 7, b: -4, c: 3, d: 12 })],
     gen: (r, L) => {
+      // Answer by doing: put the solving steps in order.
+      if (r.chance(0.35)) {
+        const a2 = r.int(2, 6);
+        const b2 = r.int(1, 9);
+        const x2 = r.int(b2 + 1, b2 + 8);
+        const c2 = a2 * (x2 - b2);
+        return orderQ(`Put the steps for solving $${a2}(x - ${b2}) = ${c2}$ in order.`, [`Divide both sides by ${a2}: $x - ${b2} = ${x2 - b2}$`, `Add ${b2} to both sides: $x = ${x2}$`, `Check: $${a2}(${x2} - ${b2}) = ${a2} \\cdot ${x2 - b2} = ${c2}$ ✓`], {
+          ends: ['first', 'last'],
+          wrong: [[[1, 0, 2], 'undo-order']],
+          hint: 'The bracket was multiplied by the number in front last, so undo that first.',
+          explain: steps(`x had ${b2} subtracted, then the result was multiplied by ${a2}.`, `Undo in reverse order: divide by ${a2} first, then add ${b2}, then check.`, `The solution is **$x = ${x2}$**.`),
+        });
+      }
       const x = r.int(-10, 12);
       const a = r.nz(-8, 8);
       const b = r.int(-20, 20);
@@ -122,6 +149,24 @@ const concepts: Concept[] = [
     realWorld: ['Budget constraints', 'Nutrition limits', 'Manufacturing capacity'],
     explore: [W('graph', { fn: 'inequality', m: -4, b: 20 }), W('numberline', { mode: 'inequality', min: -10, max: 10, a: 2 }, '📏 1D')],
     gen: (r, L) => {
+      // Answer by doing: graph a linear inequality.
+      if (r.chance(0.4)) {
+        const m2 = r.pick([-2, -1, 1, 2, 3, 0.5, -0.5]);
+        const b2 = r.int(-3, 3);
+        const op = r.pick(['<', '<=', '>', '>='] as const);
+        const sym = { '<': '<', '<=': '\\le', '>': '>', '>=': '\\ge' }[op];
+        const strict = !op.endsWith('=');
+        const above = op.startsWith('>');
+        const flipStrict = ({ '<': '<=', '<=': '<', '>': '>=', '>=': '>' } as const)[op];
+        const flipSide = ({ '<': '>', '<=': '>=', '>': '<', '>=': '<=' } as const)[op];
+        const ty = b2 === 0 ? 1 : 0;
+        const truth = above ? ty > b2 : ty < b2;
+        return graphQ(`Graph $${lineTex(m2, b2, op)}$.`, { g: 'region', m: m2, b: b2, op }, {
+          wrong: [[{ g: 'region', m: m2, b: b2, op: flipStrict }, 'inequality-endpoint'], [{ g: 'region', m: m2, b: b2, op: flipSide }, 'test-point']],
+          hint: 'Draw the boundary line first: dashed for < or >, solid for ≤ or ≥. Then test a point that is not on the line.',
+          explain: steps(`The boundary is $${lineTex(m2, b2)}$, drawn ${strict ? 'dashed: points on it are not solutions' : 'solid: points on it are solutions'}.`, `Test $(0, ${ty})$: $${ty} ${sym} ${b2}$ is ${truth ? 'true' : 'false'}, so shade the side ${truth ? 'with' : 'without'} that point.`, `That is the side **${above ? 'above' : 'below'}** the line.`),
+        });
+      }
       const a = r.int(2, 6);
       const x = r.int(-6, 8);
       const b = r.int(-10, 10);
@@ -176,6 +221,32 @@ const concepts: Concept[] = [
     explore: [W('graph', { fn: 'sqrt' }), W('machine', { mode: 'square' }, '⚙️ Machine')],
     vocab: ['function notation', 'domain', 'range', 'input', 'output'],
     gen: (r, L) => {
+      // Answer by doing: write a new function rule.
+      if (r.chance(0.35)) {
+        const m2 = r.int(2, 5);
+        const c2 = r.nz(-6, 6);
+        const fx = expr([m2, 'x'], [c2, '']);
+        if (r.chance(0.5)) {
+          const d2 = r.int(1, 5);
+          const ans = expr([m2, 'x'], [m2 * d2 + c2, '']);
+          return exprQ(`$f(x) = ${fx}$. Write $f(x + ${d2})$ in simplest form.`, ans, {
+            prefix: `$f(x + ${d2}) =$`,
+            form: 'expanded',
+            wrong: [[expr([m2, 'x'], [c2 + d2, '']), 'compose-outside']],
+            hint: `Replace every x in the rule with $(x + ${d2})$.`,
+            explain: steps(`$f(x + ${d2}) = ${m2}(x + ${d2})${plus(c2)}$.`, `$= ${m2}x + ${m2 * d2}${plus(c2)}$.`, `So $f(x + ${d2}) =$ **$${ans}$**.`),
+          });
+        }
+        const k2 = r.int(2, 4);
+        const ans = expr([m2 * k2, 'x'], [c2, '']);
+        return exprQ(`$f(x) = ${fx}$. Write $f(${k2}x)$ in simplest form.`, ans, {
+          prefix: `$f(${k2}x) =$`,
+          form: 'expanded',
+          wrong: [[expr([m2 * k2, 'x'], [c2 * k2, '']), 'compose-outside']],
+          hint: `Replace every x in the rule with $${k2}x$.`,
+          explain: steps(`$f(${k2}x) = ${m2}(${k2}x)${plus(c2)}$.`, `$= ${m2 * k2}x${plus(c2)}$: only the input is multiplied, not the whole output.`, `So $f(${k2}x) =$ **$${ans}$**.`),
+        });
+      }
       const a = r.int(1, 5);
       const b = r.int(-9, 9);
       const x = r.int(-5, 6);
@@ -217,6 +288,19 @@ const concepts: Concept[] = [
     realWorld: ['Depreciation of a car', 'Hourly wages plus bonus', 'Conversions between units'],
     explore: [W('graph', { fn: 'linear', m: 0.6, b: 4 })],
     gen: (r, L) => {
+      // Answer by doing: write the model as an expression.
+      if (r.chance(0.4)) {
+        const [what, unit] = r.pick<[string, string]>([['A gym membership', 'month'], ['A phone plan', 'month'], ['A taxi ride', 'mile'], ['A bike rental', 'hour'], ['A streaming bundle', 'week']]);
+        const fee = r.int(2, 9) * 5;
+        let rate = r.int(2, 12);
+        if (rate === fee) rate++;
+        return exprQ(`${what} costs \\$${fee} to start plus \\$${rate} per ${unit}. Write the total cost $y$ after $x$ ${unit}s.`, `${rate}x+${fee}`, {
+          prefix: '$y =$',
+          wrong: [[`${fee}x+${rate}`, 'slope-intercept-swap'], [`${fee + rate}x`, 'fixed-vs-rate']],
+          hint: 'Which amount is paid once, and which one is paid again for every unit?',
+          explain: steps(`The rate (slope) is the amount added each ${unit}: ${rate}.`, `The starting amount (y-intercept) is paid once: ${fee}.`, `So $y = ${rate}x + ${fee}$: **$${rate}x + ${fee}$**.`),
+        });
+      }
       const m = r.nz(-5, 5);
       const x1 = r.int(-4, 4);
       const y1 = r.int(-6, 6);
@@ -319,6 +403,23 @@ const concepts: Concept[] = [
     explore: [W('tiles', { mode: 'multiply', a: 3, b: 2 }), W('array', { mode: 'partial', a: 23, b: 14 }, '🔳 Number Link')],
     vocab: ['polynomial', 'binomial', 'trinomial', 'degree', 'like terms'],
     gen: (r, L) => {
+      // Answer by doing: multiply and type the expanded polynomial.
+      if (r.chance(0.4)) {
+        const a2 = r.nz(-7, 7);
+        const sq = r.chance(L === 1 ? 0.3 : 0.4);
+        const b2 = sq ? a2 : r.nz(-7, 7);
+        const sgn = (k: number) => (k < 0 ? ` - ${-k}` : ` + ${k}`);
+        const ans = expr([1, 'x^2'], [a2 + b2, 'x'], [a2 * b2, '']);
+        const q = sq ? `$(x${sgn(a2)})^2$` : `$(x${sgn(a2)})(x${sgn(b2)})$`;
+        return exprQ(`Multiply and simplify: ${q}`, ans, {
+          form: 'expanded',
+          wrong: sq
+            ? [[expr([1, 'x^2'], [a2 * a2, '']), 'square-of-sum'], [expr([1, 'x^2'], [a2, 'x'], [a2 * a2, '']), 'square-middle-term']]
+            : [[expr([1, 'x^2'], [a2 * b2, '']), 'foil-missing-middle'], [expr([1, 'x^2'], [a2 * b2, 'x'], [a2 + b2, '']), 'foil-swap']],
+          hint: 'Multiply each term of the first factor by each term of the second: four products in all.',
+          explain: steps(`$x \\cdot x = x^2$, $x \\cdot ${P(b2)} + ${P(a2)} \\cdot x = ${a2 + b2}x$, and $${P(a2)} \\cdot ${P(b2)} = ${a2 * b2}$.`, 'Add the four products and combine the two x-terms.', `So ${q} $=$ **$${ans}$**.`),
+        });
+      }
       const a = r.nz(-7, 7);
       const b = r.nz(-7, 7);
       if (L === 1) {
@@ -367,6 +468,21 @@ const concepts: Concept[] = [
     realWorld: ['Finding dimensions from an area', 'Projectile landing times', 'Simplifying engineering formulas'],
     explore: [W('tiles', { mode: 'factor', b: 7, c: 12 })],
     gen: (r, L) => {
+      // Answer by doing: factor the trinomial and type it.
+      if (r.chance(0.4)) {
+        const p2 = r.nz(-6, 6);
+        let q2 = r.nz(-6, 6);
+        if (p2 + q2 === 0) q2 = q2 > 0 ? q2 + 1 : q2 - 1;
+        const sg = (k: number) => (k < 0 ? `-${-k}` : `+${k}`);
+        const tri = expr([1, 'x^2'], [p2 + q2, 'x'], [p2 * q2, '']);
+        const other: [number, number] = p2 * q2 > 0 ? [Math.sign(p2) * 1, Math.sign(p2) * Math.abs(p2 * q2)] : [1, p2 * q2];
+        return exprQ(`Factor $${tri}$.`, `(x${sg(p2)})(x${sg(q2)})`, {
+          form: 'factored',
+          wrong: [[`(x${sg(other[0])})(x${sg(other[1])})`, 'factor-sum-product'], [`(x${sg(-p2)})(x${sg(-q2)})`, 'factor-signs']],
+          hint: `Find two numbers that multiply to ${p2 * q2} and add to ${p2 + q2}.`,
+          explain: steps(`We need two numbers with product ${p2 * q2} and sum ${p2 + q2}.`, `${p2} and ${q2} work: $${P(p2)} \\cdot ${P(q2)} = ${p2 * q2}$ and $${P(p2)} + ${P(q2)} = ${p2 + q2}$.`, `So $${tri} =$ **$(x${sg(p2)})(x${sg(q2)})$**.`),
+        });
+      }
       const p = r.nz(-8, 8);
       let q = r.nz(-8, 8);
       if (L === 1) q = Math.abs(q);
@@ -419,6 +535,21 @@ const concepts: Concept[] = [
     explore: [W('graph', { fn: 'vertex', a: -1, h: 2, k: 4 }), W('vector', { mode: 'projectile' }, '🏀 Projectile')],
     vocab: ['parabola', 'vertex', 'axis of symmetry', 'zeros', 'maximum', 'minimum'],
     gen: (r, L) => {
+      // Answer by doing: graph a parabola in vertex form.
+      if (r.chance(0.4)) {
+        const a2 = r.pick([1, -1, 2, -2, 0.5]);
+        const h2 = r.int(-3, 3);
+        let k2 = r.int(-3, 3);
+        if (k2 === h2) k2 = h2 === 3 ? 2 : h2 + 1;
+        const at = a2 === 1 ? '' : a2 === -1 ? '-' : a2 === 0.5 ? '\\tfrac{1}{2}' : String(a2);
+        const inner = h2 === 0 ? 'x' : `(x ${h2 > 0 ? '-' : '+'} ${Math.abs(h2)})`;
+        const eq = `y = ${at}${inner}^2${k2 === 0 ? '' : k2 > 0 ? ` + ${k2}` : ` - ${-k2}`}`;
+        return graphQ(`Graph $${eq}$: place the vertex, then one more point.`, { g: 'parabola', a: a2, h: h2, k: k2 }, {
+          wrong: [[{ g: 'parabola', a: a2, h: -h2, k: k2 }, 'shift-sign'], [{ g: 'parabola', a: a2, h: k2, k: h2 }, 'xy-order']],
+          hint: 'In $y = a(x - h)^2 + k$ the vertex is $(h, k)$. Watch the sign inside the brackets.',
+          explain: steps(`Vertex form $y = a(x - h)^2 + k$ has its vertex at $(h, k)$: here $(${h2}, ${k2})$.`, `One step to the right of the vertex, y changes by $a = ${a2}$${a2 === 0.5 ? ' (two steps change it by 2)' : ''}.`, `So the parabola has vertex **(${h2}, ${k2})** and opens ${a2 > 0 ? 'up' : 'down'}.`),
+        });
+      }
       const a = r.pick([-3, -2, -1, 1, 2, 3]);
       const h = r.nz(-5, 5);
       const k = r.nz(-8, 8);
@@ -527,6 +658,23 @@ const concepts: Concept[] = [
     realWorld: ['Compound interest', 'Population growth', 'Radioactive decay and medicine dosage'],
     explore: [W('graph', { fn: 'compare' }), W('sequence', { mode: 'doubling' }, '🧫 Doubling')],
     gen: (r, L) => {
+      // Answer by doing: write the exponential model.
+      if (r.chance(0.35)) {
+        const start = r.pick([200, 500, 800, 1200, 2000]);
+        const pct = r.pick([2, 3, 5, 8, 10, 15, 20, 25]);
+        const grow = r.chance(0.5);
+        const f = grow ? 1 + pct / 100 : 1 - pct / 100;
+        const fs = String(+f.toFixed(2));
+        return exprQ(`A ${grow ? 'town of' : 'herd of'} ${start} ${grow ? 'grows' : 'shrinks'} by ${pct}% each year. Write the size $A$ after $t$ years.`, `${start}(${fs})^t`, {
+          prefix: '$A =$',
+          vars: ['t'],
+          domain: { t: [0, 8] },
+          tex: `${start}(${fs})^{t}`,
+          wrong: grow ? [[`${start}(${pct / 100})^t`, 'rate-vs-factor'], [`${start}(${1 + pct})^t`, 'rate-vs-factor']] : [[`${start}(${+(1 + pct / 100).toFixed(2)})^t`, 'growth-decay-factor'], [`${start}(${pct / 100})^t`, 'rate-vs-factor']],
+          hint: `Each year the size is multiplied by the same number. What is ${pct}% ${grow ? 'more than' : 'less than'} the whole, as a decimal?`,
+          explain: steps(`${grow ? 'Growing' : 'Shrinking'} by ${pct}% means multiplying by $1 ${grow ? '+' : '-'} ${pct / 100} = ${fs}$ each year.`, `After t years: $A = ${start} \\cdot ${fs}^{t}$.`, `So **$A = ${start}(${fs})^{t}$**.`),
+        });
+      }
       const a = r.pick([2, 3, 5, 10, 100]);
       const b = r.pick([2, 3]);
       const x = r.int(2, 5);
@@ -727,6 +875,36 @@ const concepts: Concept[] = [
     realWorld: ['Seating arrangements', 'Savings with fixed deposits', 'Bouncing ball heights (geometric)'],
     explore: [W('sequence', { mode: 'arithmetic', a: 20, d: 3 }), W('sequence', { mode: 'geometric', a: 1, r: 2 }, '✖️ Geometric')],
     gen: (r, L) => {
+      // Answer by doing: type the explicit rule.
+      if (r.chance(0.4)) {
+        if (L < 3 || r.chance(0.5)) {
+          const a1 = r.int(-5, 9);
+          let d2 = r.nz(-4, 6);
+          if (d2 === a1) d2++;
+          const terms = [0, 1, 2, 3].map((i) => a1 + i * d2);
+          const ans = expr([d2, 'n'], [a1 - d2, '']);
+          return exprQ(`Write a rule for the $n$th term: ${terms.join(', ')}, …`, ans, {
+            prefix: '$a_n =$',
+            vars: ['n'],
+            domain: { n: [1, 8] },
+            wrong: [[expr([d2, 'n'], [a1, '']), 'sequence-off-by-one'], [expr([a1, 'n'], [d2 - a1, '']), 'sequence-roles']],
+            hint: 'What is added each time? Then check your rule with n = 1.',
+            explain: steps(`The common difference is ${d2}, so $a_n = a_1 + (n - 1)d = ${a1} + (n - 1)${P(d2)}$.`, `$= ${d2}n${plus(a1 - d2)}$.`, `Check: n = 1 gives ${a1}. The rule is **$a_n = ${ans}$**.`),
+          });
+        }
+        const a1 = r.int(2, 5);
+        const q2 = r.int(2, 3);
+        const terms = [0, 1, 2, 3].map((i) => a1 * q2 ** i);
+        return exprQ(`Write a rule for the $n$th term: ${terms.join(', ')}, …`, `${a1}*${q2}^(n-1)`, {
+          prefix: '$a_n =$',
+          vars: ['n'],
+          domain: { n: [1, 6] },
+          tex: `${a1} \\cdot ${q2}^{n - 1}`,
+          wrong: [[`${a1}*${q2}^n`, 'sequence-off-by-one'], [`${a1}+${q2}(n-1)`, 'arith-vs-geom']],
+          hint: 'Is the same number added each time, or are the terms multiplied by the same number?',
+          explain: steps(`Each term is ${q2} times the one before: a geometric sequence with ratio ${q2}.`, `$a_n = a_1 \\cdot r^{n - 1} = ${a1} \\cdot ${q2}^{n - 1}$.`, `Check: n = 1 gives ${a1}. The rule is **$a_n = ${a1} \\cdot ${q2}^{n - 1}$**.`),
+        });
+      }
       const a = r.int(-10, 20);
       const d = r.nz(-7, 9);
       const n = r.int(10, 40);

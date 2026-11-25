@@ -10,8 +10,9 @@ import { hud } from '../ui/hud';
 import { modal } from '../ui/overlay';
 import { byGrade, mastered, isAvailable } from '../graph/graph';
 import { REALMS, STAGES, DOMAINS } from '../data/meta';
-import { renderProblem, answerHtml, answerText, type ProblemView } from '../challenges/render';
-import { misconceptionFor, misNote, explainBlock } from '../challenges/feedback';
+import { renderProblem, answerText, spokenPrompt, type ProblemView, type Given } from '../challenges/render';
+import { misconceptionFor, misNote, explainBlock, answerReveal } from '../challenges/feedback';
+import { timeFactor } from '../challenges/check';
 import { makeProblem } from './challenge';
 import { recordBoss } from '../game/progression';
 import { recordProblem } from '../game/mastery';
@@ -74,26 +75,33 @@ route('boss', 'dim', (root, grade: number) => {
     if (over) return;
     clear(area);
     view?.destroy();
-    const c = concepts[rng.int(0, concepts.length - 1)];
-    const lvl = (mastered(c.id) ? 2 : 1) as Level;
-    const p = makeProblem(c, rng, lvl, seen);
+    // Dev builds can force a problem kind (e2e tests): then look for a concept that offers it.
+    const want: string | undefined = import.meta.env.DEV ? (window as any).__axiomKind : undefined;
+    let c = concepts[rng.int(0, concepts.length - 1)];
+    let lvl = (mastered(c.id) ? 2 : 1) as Level;
+    let p = makeProblem(c, rng, lvl, seen);
+    for (let i = 0; want && p.kind !== want && i < 30; i++) {
+      c = concepts[rng.int(0, concepts.length - 1)];
+      lvl = (mastered(c.id) ? 2 : 1) as Level;
+      p = makeProblem(c, rng, lvl, seen);
+    }
     cur = p;
     curId = c.id;
     curLevel = lvl;
     waiting = false;
     view = renderProblem(p, {
-      onAnswer: (ok, choice) => answered(ok, p, choice),
+      onAnswer: (ok, given) => answered(ok, p, given),
       stage: stageId,
       label: `${DOMAINS[c.domain].icon} ${c.title}`,
       color: realm.boss.color,
-      onSay: () => say(p.q, true),
+      onSay: () => say(spokenPrompt(p, stageId), true),
     });
     area.appendChild(view.el);
     qStart = performance.now();
-    if (st.voice) say(p.q);
+    if (st.voice) say(spokenPrompt(p, stageId));
   }
 
-  function answered(ok: boolean, p: Problem, choice?: number, timedOut = false) {
+  function answered(ok: boolean, p: Problem, given: Given = {}, timedOut = false) {
     if (over || waiting) return;
     waiting = true;
     hush();
@@ -122,14 +130,14 @@ route('boss', 'dim', (root, grade: number) => {
       shake(wrap);
       setTaunt(realm.boss.taunts[Math.floor(Math.random() * realm.boss.taunts.length)]);
       // A miss pauses the fight until the learner has read why.
-      const mis = misconceptionFor(p, choice);
+      const mis = misconceptionFor(p, given);
       cont = hp > 0 ? (h('button', { class: 'btn btn-primary' }, 'Continue ⚔️') as HTMLButtonElement) : null;
       area.appendChild(
         h(
           'div',
           { class: 'feedback panel no' },
           h('div', { class: 'big' }, timedOut ? '⏱' : '💥'),
-          h('div', { class: 'msg' }, h('b', { html: `${timedOut ? 'Time ran out! ' : ''}The answer was ${answerHtml(p)}` }), mis ? misNote(mis) : null, p.explain ? explainBlock(p.explain) : null),
+          h('div', { class: 'msg' }, timedOut ? h('b', null, 'Time ran out!') : null, answerReveal(p, 'was'), mis ? misNote(mis) : null, p.explain ? explainBlock(p.explain) : null),
           cont,
         ),
       );
@@ -189,12 +197,14 @@ route('boss', 'dim', (root, grade: number) => {
   if (TIME) {
     timer = window.setInterval(() => {
       if (over || !view || !cur || waiting) return;
+      // Hands-on answers (widgets, graphs, ordering) get more time.
+      const limit = TIME * timeFactor(cur);
       const el = (performance.now() - qStart) / 1000;
-      tbar.style.width = Math.max(0, 100 - (el / TIME) * 100) + '%';
-      if (el > TIME) {
-        view.el.querySelectorAll<HTMLButtonElement | HTMLInputElement>('button, input').forEach((b) => (b.disabled = true));
+      tbar.style.width = Math.max(0, 100 - (el / limit) * 100) + '%';
+      if (el > limit) {
+        view.lock();
         view.destroy();
-        answered(false, cur, undefined, true);
+        answered(false, cur, {}, true);
       }
     }, 200);
   }

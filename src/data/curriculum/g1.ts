@@ -1,6 +1,6 @@
 /** Grade 1 — Pebble Path. Stage 1 (Explorer). */
 import { def, W, story, hands, visual, symbol, pattern, model } from '../builder';
-import { mc, num, place, emo, emoGroups, tenFrame, shapeSvg, clockSvg, fracPie, blocks, tally, rulerSvg, others, tag, tags, countSlips, steps, run } from '../../challenges/problem';
+import { mc, num, place, emo, emoGroups, tenFrame, shapeSvg, clockSvg, fracPie, blocks, tally, rulerSvg, others, tag, tags, countSlips, steps, run, widgetQ, orderQ } from '../../challenges/problem';
 import type { Concept } from '../types';
 
 const E = ['🍎', '🐟', '⭐', '🧁', '🐞', '🌸', '🍪', '🎈'];
@@ -238,6 +238,19 @@ const concepts: Concept[] = [
     realWorld: ['Counting days of school', 'Reading page numbers in a chapter book', 'Counting laps around the track'],
     explore: [W('numberline', { mode: 'hop', min: 90, max: 120, a: 95 }), W('numberline', { mode: 'skip', min: 0, max: 120, k: 10 }, '🐸 Skip by 10')],
     gen: (r, L) => {
+      // Answer by doing: order numbers across a hundred.
+      if (r.chance(0.35)) {
+        const base = L === 1 ? r.int(2, 8) * 10 : r.int(9, 11) * 10;
+        const vals = r.sample([base - 9, base - 2, base + 1, base + 4, base + 8, base + 13, base + 21].filter((v) => v > 0 && v <= 120), 4).sort((x, y) => x - y);
+        // Ordering by the first digit puts 102 before 98.
+        const byFirst = vals.map((_, i) => i).sort((a, b) => String(vals[a]).localeCompare(String(vals[b])));
+        return orderQ('Put the numbers in order, **smallest** first.', vals.map(String), {
+          ends: ['smallest', 'biggest'],
+          wrong: [[byFirst, 'more-digits'], [[3, 2, 1, 0], 'before-after']],
+          hint: 'Look at the tens first. A number past 100 is more than any number below 100.',
+          explain: steps(`Count up from the smallest: ${vals[0]} comes first.`, vals[3] >= 100 && vals[0] < 100 ? 'Numbers past 100 come after every number below 100.' : 'Compare the tens, then the ones.', `In order: **${vals.join(', ')}**.`),
+        });
+      }
       const n = r.int(L === 1 ? 20 : 60, L === 3 ? 118 : 99);
       const tens = Math.floor(n / 10) * 10;
       const ones = n % 10;
@@ -282,6 +295,17 @@ const concepts: Concept[] = [
     explore: [W('baseten', { value: 47, max: 99 })],
     vocab: ['tens', 'ones', 'digit', 'place value', 'greater than >', 'less than <'],
     gen: (r, L) => {
+      // Answer by doing: build the number with base-ten blocks.
+      if (L < 3 && r.chance(0.45)) {
+        const t2 = r.int(1, 9);
+        const o2 = r.int(0, 9);
+        const n2 = t2 * 10 + o2;
+        return widgetQ(`Build **${n2}** with blocks.`, { w: 'blocks', value: n2, max: 99 }, {
+          wrong: [[{ value: o2 * 10 + t2 }, 'place-value-swap'], [{ value: n2 + 10 }, 'count-twice'], [{ value: n2 - 10 }, 'count-skipped'], [{ value: n2 + 1 }, 'count-twice'], [{ value: n2 - 1 }, 'count-skipped']],
+          hint: 'Use a ten block for each ten and a one block for each one.',
+          explain: steps(`${n2} has ${t2} tens and ${o2} ones.`, `Take ${t2} ten block${t2 > 1 ? 's' : ''} and ${o2} one block${o2 === 1 ? '' : 's'}.`, `${t2} tens and ${o2} ones make **${n2}**.`),
+        });
+      }
       const t = r.int(1, 9);
       let o = r.int(0, 9);
       if (L === 2 && o === t) o = (t + r.int(1, 8)) % 10; // "the digit 4" in 44 would be ambiguous
@@ -376,6 +400,27 @@ const concepts: Concept[] = [
     realWorld: ['Measuring a table with your hand spans', 'Counting footsteps across the room', 'How many blocks tall is your tower?'],
     explore: [W('ruler', { mode: 'measure', unit: 'units' }), W('ruler', { mode: 'compare' }, '📏 Compare')],
     gen: (r, L) => {
+      // Answer by doing: order ribbons by length. They do not start at the same place.
+      if (r.chance(L === 3 ? 0.3 : 0.4)) {
+        const k = L === 1 ? 3 : 4;
+        const COLS: [string, string][] = [['pink', '#f472b6'], ['blue', '#60a5fa'], ['gold', '#fcd34d'], ['green', '#34d399']];
+        for (let tries = 0; tries < 30; tries++) {
+          const lens = r.sample([2, 3, 4, 5, 6, 7, 8], k).sort((a, b) => a - b);
+          const starts = lens.map(() => r.int(0, 3));
+          const ends = lens.map((x, i) => x + starts[i]);
+          const byEnd = lens.map((_, i) => i).sort((a, b) => ends[a] - ends[b] || a - b);
+          if (byEnd.every((x, i) => x === i) || new Set(ends).size < k) continue;
+          const cols = r.sample(COLS, k);
+          const bar = (i: number) =>
+            `<svg class="pv-svg" viewBox="0 0 240 26" width="240" height="26" role="img" aria-label="${cols[i][0]} ribbon"><rect x="${4 + starts[i] * 22}" y="4" width="${lens[i] * 22}" height="18" rx="9" fill="${cols[i][1]}"/></svg>`;
+          return orderQ('Put the ribbons in order from **shortest** to **longest**.', lens.map((_, i) => bar(i)), {
+            ends: ['shortest', 'longest'],
+            wrong: [[byEnd, 'length-ends']],
+            hint: 'The ribbons do not start in the same place. Look at how long each one is, not where it ends.',
+            explain: steps('The ribbons start in different places, so their ends do not tell their lengths.', 'Compare each ribbon from its start to its end.', `Shortest to longest: **${cols.map((c) => c[0]).join(', ')}**.`),
+          });
+        }
+      }
       const len = r.int(2, L === 1 ? 6 : 9);
       if (L === 3) {
         const start = r.int(1, 3);
@@ -414,6 +459,22 @@ const concepts: Concept[] = [
     realWorld: ['Knowing when your TV show starts', 'Bedtime at 8 o’clock', 'Waiting for half past for the bus'],
     explore: [W('clock', { mode: 'read', h: 3, m: 30 })],
     gen: (r, L) => {
+      // Answer by doing: set the hands.
+      if (r.chance(0.45)) {
+        const h2 = r.int(1, 12);
+        const m2 = L === 1 ? 0 : r.pick([0, 30]);
+        const nx = (h2 % 12) + 1;
+        const pv = h2 === 1 ? 12 : h2 - 1;
+        const say2 = m2 === 0 ? `${h2} o’clock` : `half past ${h2}`;
+        return widgetQ(`Set the clock to **${h2}:${m2 ? '30' : '00'}** (${say2}).`, { w: 'clock', h: h2, m: m2, step: 30 }, {
+          wrong: [[{ m: m2 ? 0 : 30 }, 'clock-half-past'], [{ h: nx }, 'clock-hour-past'], [{ h: pv }, 'clock-hour-past'], [{ h: m2 ? 6 : 12, m: (h2 * 5) % 60 }, 'clock-hands-swap']],
+          hint: m2 === 0 ? 'For o’clock the long hand points straight up. Which way does the short hand point?' : 'For half past, the long hand points straight down. Where is the short hand then?',
+          explain:
+            m2 === 0
+              ? steps('For o’clock, the long hand points straight up to 12.', `Turn it until the short hand points to ${h2}.`, `That shows **${h2}:00**.`)
+              : steps('Half past means the long hand points down to 6.', `The short hand is then halfway between ${h2} and ${nx}.`, `That shows **${h2}:30**.`),
+        });
+      }
       const hh = r.int(1, 12);
       const mm = L === 1 ? 0 : r.pick([0, 30]);
       const label = (h: number, m: number) => `${h}:${String(m).padStart(2, '0')}`;
@@ -591,6 +652,20 @@ const concepts: Concept[] = [
     realWorld: ['Sharing a sandwich in half', 'Quarter past the hour on a clock', 'Cutting a cake for four people'],
     explore: [W('fraction', { mode: 'circle', n: 1, d: 2 })],
     gen: (r, L) => {
+      // Answer by doing: shade part of a shape.
+      if (r.chance(0.45)) {
+        const NAMES: Record<string, string> = { '1/2': 'one half', '1/4': 'one fourth', '2/4': 'two fourths', '3/4': 'three fourths' };
+        const [n2, d2]: [number, number] = L === 1 ? r.pick<[number, number]>([[1, 2], [1, 4]]) : r.pick<[number, number]>([[1, 2], [1, 4], [2, 4], [3, 4]]);
+        const shape = r.pick(['circle', 'bar'] as const);
+        const parts = L === 3 && n2 === 1 && d2 === 2 ? 4 : d2;
+        const k = (n2 * parts) / d2;
+        const name = NAMES[`${n2}/${d2}`];
+        return widgetQ(`Shade **${name}** of the ${shape}.`, { w: 'shade', shape, parts, n: n2, d: d2 }, {
+          wrong: [[{ n: d2 - n2 }, 'other-part'], [{ n: 1, d: n2 === 1 && d2 === 2 ? 4 : 2 }, 'fraction-names'], [{ n: d2, d: d2 }, 'whole-count']],
+          hint: `Count the equal parts first. ${d2 === 2 ? 'Halves' : 'Fourths'} cut a whole into ${d2} equal parts.`,
+          explain: steps(`The ${shape} has ${parts} equal parts.`, parts === d2 ? `${name[0].toUpperCase() + name.slice(1)} means ${n2} of ${d2} equal parts.` : `One half of 4 equal parts is 2 of them.`, `So shade **${k}** part${k > 1 ? 's' : ''}.`),
+        });
+      }
       if (L === 1) {
         const d = r.pick([2, 4]);
         const name = d === 2 ? 'half' : 'fourth';

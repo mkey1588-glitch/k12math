@@ -1,6 +1,6 @@
 /** Algebra II — Logarithm Labyrinth. Stage 4 (Theorist). */
 import { def, W, story, hands, visual, symbol, pattern, model, proof } from '../builder';
-import { mc, num, tag, tags, steps } from '../../challenges/problem';
+import { mc, num, tag, tags, steps, widgetQ, exprQ, graphQ, orderQ, orderBy } from '../../challenges/problem';
 import { Frac, round, expr, fmt, num as n2 } from '../../core/frac';
 import { P, xm, xmi, plus } from './explain';
 import type { Concept } from '../types';
@@ -178,6 +178,18 @@ const concepts: Concept[] = [
     realWorld: ['Probability of k successes in n trials', 'Generating Pythagorean triples', 'Approximations like 1.01^10'],
     explore: [W('sequence', { mode: 'pascal' })],
     gen: (r, L) => {
+      // Answer by doing: expand a cube of a binomial.
+      if (r.chance(0.35)) {
+        const a2 = r.nz(-3, 3);
+        const sgn = a2 < 0 ? '-' : '+';
+        const ans = expr([1, 'x^3'], [3 * a2, 'x^2'], [3 * a2 * a2, 'x'], [a2 ** 3, '']);
+        return exprQ(`Expand $(x ${sgn} ${Math.abs(a2)})^3$.`, ans, {
+          form: 'expanded',
+          wrong: [[expr([1, 'x^3'], [a2 ** 3, '']), 'square-of-sum']],
+          hint: 'Use the binomial theorem: the coefficients come from row 3 of Pascal’s triangle, 1 3 3 1.',
+          explain: steps(`$(x + b)^3 = x^3 + 3bx^2 + 3b^2x + b^3$ with $b = ${a2}$.`, `$3b = ${3 * a2}$, $3b^2 = ${3 * a2 * a2}$, $b^3 = ${a2 ** 3}$.`, `So the expansion is **$${ans}$**.`),
+        });
+      }
       const n = r.int(3, 7);
       const k = r.int(1, n - 1);
       const C = (nn: number, kk: number): number => (kk === 0 || kk === nn ? 1 : C(nn - 1, kk - 1) + C(nn - 1, kk));
@@ -221,6 +233,23 @@ const concepts: Concept[] = [
     realWorld: ['Average cost per item', 'Lens equations in optics', 'Concentration after dilution'],
     explore: [W('graph', { fn: 'rational' })],
     gen: (r, L) => {
+      // Answer by doing: simplify a rational expression and type it.
+      if (r.chance(0.35)) {
+        const k2 = r.int(2, 7);
+        if (r.chance(0.5))
+          return exprQ(`Simplify $\\dfrac{x^2 + ${k2}x}{x}$ (for $x \\ne 0$).`, `x+${k2}`, {
+            form: 'expanded',
+            wrong: [[`x^2+${k2}`, 'cancel-terms']],
+            hint: 'Factor the top first. Only a factor of the whole top can cancel with the bottom.',
+            explain: steps(`Factor the numerator: $x^2 + ${k2}x = x(x + ${k2})$.`, `Cancel the common factor x: $\\dfrac{x(x + ${k2})}{x} = x + ${k2}$.`, `So it simplifies to **$x + ${k2}$**.`),
+          });
+        return exprQ(`Simplify $\\dfrac{x^2 - ${k2 * k2}}{x - ${k2}}$ (for $x \\ne ${k2}$).`, `x+${k2}`, {
+          form: 'expanded',
+          wrong: [[`x-${k2}`, 'cancel-terms']],
+          hint: 'Factor the top. Which factor matches the bottom?',
+          explain: steps(`Factor the numerator: $x^2 - ${k2 * k2} = (x - ${k2})(x + ${k2})$.`, `Cancel the common factor $(x - ${k2})$.`, `So it simplifies to **$x + ${k2}$**.`),
+        });
+      }
       const a = r.nz(-6, 6);
       let b = r.nz(-6, 6);
       if (b === a) b = a === 6 ? 5 : a + 1;
@@ -327,6 +356,18 @@ const concepts: Concept[] = [
     realWorld: ['Audio and image editing', 'Unit conversions and their inverses', 'Encryption and decryption'],
     explore: [W('graph', { fn: 'transform' }), W('graph', { fn: 'inverse' }, '🪞 Inverse')],
     gen: (r, L) => {
+      // Answer by doing: graph a transformed parabola.
+      if (r.chance(0.35)) {
+        const h2 = r.nz(-3, 3);
+        let k2 = r.nz(-3, 3);
+        if (k2 === h2) k2 = -k2;
+        const inside = `x ${h2 > 0 ? '-' : '+'} ${Math.abs(h2)}`;
+        return graphQ(`$f(x) = x^2$. Graph $g(x) = f(${inside}) ${k2 > 0 ? '+' : '-'} ${Math.abs(k2)}$.`, { g: 'parabola', a: 1, h: h2, k: k2 }, {
+          wrong: [[{ g: 'parabola', a: 1, h: -h2, k: k2 }, 'shift-sign'], [{ g: 'parabola', a: 1, h: k2, k: h2 }, 'inside-outside']],
+          hint: 'A change inside the brackets moves the graph sideways (the opposite way to its sign); a change outside moves it up or down.',
+          explain: steps(`$f(${inside})$ moves the graph of $x^2$ ${Math.abs(h2)} unit${Math.abs(h2) > 1 ? 's' : ''} ${h2 > 0 ? 'right' : 'left'}.`, `${k2 > 0 ? 'Adding' : 'Subtracting'} ${Math.abs(k2)} outside moves it ${Math.abs(k2)} ${k2 > 0 ? 'up' : 'down'}.`, `So the vertex moves from (0, 0) to **(${h2}, ${k2})**, and the shape is unchanged.`),
+        });
+      }
       const h = r.nz(-6, 6);
       const k = r.nz(-6, 6);
       if (L === 1) {
@@ -375,6 +416,25 @@ const concepts: Concept[] = [
     realWorld: ['Earthquake magnitudes', 'Sound in decibels', 'pH of acids and bases'],
     explore: [W('graph', { fn: 'log' }), W('powers10', { mode: 'logscale' }, '🔭 Log Scale')],
     gen: (r, L) => {
+      // Answer by doing: write a single logarithm.
+      if (r.chance(0.4)) {
+        const forms: [string, string, string, [string, 'log-rules'][], string][] = [
+          ['\\log x + \\log y', 'log(x*y)', '\\log(xy)', [['log(x+y)', 'log-rules']], 'The product rule: $\\log a + \\log b = \\log(ab)$.'],
+          ['\\log x - \\log y', 'log(x/y)', '\\log\\left(\\frac{x}{y}\\right)', [['log(x-y)', 'log-rules'], ['log(x)/log(y)', 'log-rules']], 'The quotient rule: $\\log a - \\log b = \\log\\frac{a}{b}$.'],
+          ['2\\log x + \\log y', 'log(x^2*y)', '\\log(x^2 y)', [['log(2*x*y)', 'log-rules'], ['log(x^2+y)', 'log-rules']], 'The power rule first ($2\\log x = \\log x^2$), then the product rule.'],
+          ['3\\log x - 2\\log y', 'log(x^3/y^2)', '\\log\\left(\\frac{x^3}{y^2}\\right)', [['log(3*x/(2*y))', 'log-rules'], ['log(x^3-y^2)', 'log-rules']], 'The power rule turns the coefficients into exponents; then the quotient rule.'],
+        ];
+        const [q, ans, tx, wrongs, why] = forms[Math.min(forms.length - 1, r.int(0, L))];
+        return exprQ(`Write $${q}$ as a single logarithm.`, ans, {
+          vars: ['x', 'y'],
+          domain: { x: [0.5, 6], y: [0.5, 6] },
+          form: 'one-log',
+          tex: tx,
+          wrong: wrongs,
+          hint: 'Use the log rules: a sum of logs is the log of a product, a difference is the log of a quotient, and a coefficient becomes an exponent.',
+          explain: steps(why, `$${q} = ${tx}$.`, `So the answer is **$${tx}$** (for positive x and y).`),
+        });
+      }
       const b = r.pick([2, 3, 5, 10]);
       const e = r.int(1, b === 10 ? 6 : 5);
       if (L === 1)

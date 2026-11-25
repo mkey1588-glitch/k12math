@@ -188,7 +188,20 @@ const CATALOG = {
     say: 'Start with the biggest place. If those digits match, move to the next place.',
   },
 
+  'more-digits': {
+    name: 'Compared the first digits only',
+    desc: 'Orders numbers by their first digit, so 102 comes before 98, without noticing that a number with more digits is bigger.',
+    concepts: ['g1-count120', 'g2-placevalue', 'g4-placevalue'],
+    say: 'Count the digits first. A number with more digits is bigger: 102 is more than 98. If they have the same number of digits, compare from the left.',
+  },
+
   /* ------------------------ measurement, time, money ----------------------- */
+  'length-ends': {
+    name: 'Compared the ends, not the lengths',
+    desc: 'Orders objects by where their ends are, although they do not start at the same place.',
+    concepts: ['g1-length'],
+    say: 'Look where each ribbon starts too. Line them up at one end in your head. Then the one that reaches farthest is the longest.',
+  },
   'ruler-count-marks': {
     name: 'Counted the marks, not the spaces',
     desc: 'Counts tick marks (starting at 1) instead of the spaces between them, so the length is off by one.',
@@ -323,6 +336,12 @@ const CATALOG = {
     concepts: ['g5-shapes'],
     say: 'Sides give one name: all different is scalene, two equal is isosceles, all equal is equilateral. Angles give another: one 90° angle makes a right triangle.',
   },
+  'protractor-scale': {
+    name: 'Read the other protractor scale',
+    desc: 'Reads the inner scale instead of the outer one (or the reverse), so the angle comes out as 180° minus the right size.',
+    concepts: ['g4-angles'],
+    say: 'Start from the arm on 0°. Follow the scale that starts at 0 on that arm, and count up from there.',
+  },
   'angle-types': {
     name: 'Mixed up angle types',
     desc: 'Confuses acute, right, obtuse and straight angles.',
@@ -406,7 +425,7 @@ const CATALOG = {
   'other-part': {
     name: 'Named the other part',
     desc: 'Gives the shaded fraction when asked for the unshaded part, or the reverse.',
-    concepts: ['k-sub', 'k-decompose', 'g1-halves', 'g3-unitfrac'],
+    concepts: ['k-sub', 'k-decompose', 'g1-halves', 'g2-fractions', 'g3-unitfrac', 'g6-percent'],
     say: 'Read the question again. Count only the parts it asks about.',
   },
   'numerator-counts': {
@@ -557,6 +576,12 @@ const CATALOG = {
     concepts: ['g3-multprops'],
     say: 'When you break a factor into parts, multiply every part: 6 × 7 = 6 × 5 + 6 × 2.',
   },
+  'division-steps': {
+    name: 'Long-division steps out of order',
+    desc: 'Subtracts before multiplying, or brings down a digit before finishing a round of long division.',
+    concepts: ['g4-longdiv'],
+    say: 'Each round of long division goes: divide, multiply, subtract, then bring down the next digit.',
+  },
   'order-ops-left-right': {
     name: 'Worked left to right',
     desc: 'Does the operations in reading order instead of multiplying and dividing first.',
@@ -623,6 +648,12 @@ const CATALOG = {
     concepts: ['g4-patterns'],
     say: 'Adding an even number keeps odd as odd and even as even. Adding an odd number switches them.',
   },
+  'array-rows-cols': {
+    name: 'Rows and columns swapped',
+    desc: 'Builds an array turned around: as many rows as there should be in each row.',
+    concepts: ['g2-evenodd', 'g4-factors'],
+    say: 'Rows go across. Each number you add is one row: 3 + 3 + 3 + 3 is 4 rows with 3 in each row.',
+  },
   'even-odd': {
     name: 'Mixed up even and odd',
     desc: 'Calls a number even or odd without pairing objects or checking the ones digit.',
@@ -645,16 +676,22 @@ const CATALOG = {
   },
 
   /* ----------------------- geometry & measurement 3–5 --------------------- */
+  'perimeter-half': {
+    name: 'Added only two sides',
+    desc: 'Adds the length and the width once for the perimeter, so it comes out half as big.',
+    concepts: ['g3-perimeter', 'g4-areaperim'],
+    say: 'Perimeter goes all the way around: two lengths and two widths. Add all four sides.',
+  },
   'area-perimeter': {
     name: 'Mixed up area and perimeter',
     desc: 'Finds the distance around when the question asks for the space inside, or the reverse.',
-    concepts: ['g3-area'],
+    concepts: ['g3-area', 'g3-perimeter', 'g4-areaperim'],
     say: 'Area counts the squares inside. Perimeter is the distance around the edge.',
   },
   'coord-swap': {
     name: 'Swapped the coordinates',
     desc: 'Writes (up, across) instead of (across, up).',
-    concepts: ['g5-coord'],
+    concepts: ['g5-coord', 'g5-patterns', 'g6-coord4'],
     say: 'Go across first, then up. The first number tells how far right; the second tells how far up.',
   },
   'coord-direction': {
@@ -902,7 +939,7 @@ const CATALOG = {
   'undo-order': {
     name: 'Undid the operations in the wrong order',
     desc: 'Divides before removing the added term, as in (y − b)/m written as y/m − b.',
-    concepts: ['a1-linear-eq', 'a2-transform'],
+    concepts: ['a1-linear-eq', 'a2-transform', 'g7-equations'],
     say: 'Undo in reverse order. The last thing done to the variable comes off first: remove the added term, then divide.',
   },
   'divide-one-term': {
@@ -1252,7 +1289,7 @@ const CATALOG = {
   'square-of-sum': {
     name: 'Squared a sum term by term',
     desc: 'Writes (a + b)² as a² + b².',
-    concepts: ['a1-polynomials'],
+    concepts: ['a1-polynomials', 'a2-identities'],
     say: '$(a + b)^2 \\ne a^2 + b^2$. Write it as $(a + b)(a + b)$ and multiply: the middle term $2ab$ appears.',
   },
   'square-middle-term': {
@@ -1808,7 +1845,7 @@ const CATALOG = {
   'power-rule': {
     name: 'Slipped on the power rule',
     desc: 'Forgets to multiply by the exponent, to lower it, or adds the exponent to the coefficient.',
-    concepts: ['ca-diffrules'],
+    concepts: ['ca-diffrules', 'ca-derivative'],
     say: 'Power rule: bring the exponent down as a factor, then lower the exponent by 1: $\\frac{d}{dx}(ax^n) = anx^{n-1}$.',
   },
   'chain-rule': {
@@ -1840,6 +1877,25 @@ const CATALOG = {
     desc: 'Solves y′ = ky with a linear or power function, or the wrong sign of k.',
     concepts: ['ca-diffeq'],
     say: 'When the rate is proportional to the amount, $y\' = ky$, the solution is exponential: $y = Ce^{kt}$, growing for $k > 0$. Differentiate to check: $(Ce^{kt})\' = kCe^{kt}$.',
+  },
+  /* ---------------- answer by doing (roadmap §4): grades 6–12 ---------------- */
+  'percent-point-shift': {
+    name: 'Moved the point the wrong way for a percent',
+    desc: 'Treats 40% as 4 hundredths or 5% as 50 hundredths: the decimal point moves the wrong number of places.',
+    concepts: ['g6-percent'],
+    say: 'Percent means "per hundred": 40% is 40 out of 100, which is 0.40. On a 100-square grid, shade 40 squares.',
+  },
+  'compose-outside': {
+    name: 'Changed the output instead of the input',
+    desc: 'Writes f(x + 3) as f(x) + 3 or f(2x) as 2f(x): changes the output instead of replacing x.',
+    concepts: ['a1-functions'],
+    say: 'In $f(x + 3)$, every $x$ in the rule is replaced by $(x + 3)$. Adding 3 after using the rule gives $f(x) + 3$, a different function.',
+  },
+  'proof-circular': {
+    name: 'Used the conclusion before proving it',
+    desc: 'Puts the statement to be proved (or a fact that follows from it) before the steps that justify it.',
+    concepts: ['ge-congruence', 'ge-triangle-thm', 'ge-parallelograms'],
+    say: 'A proof can only use what is given or already shown. The statement you are proving comes last, after every step it depends on.',
   },
 } satisfies Record<string, Entry>;
 

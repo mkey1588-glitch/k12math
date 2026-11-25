@@ -1,6 +1,6 @@
 /** Geometry — Theorem Spires. Stage 4 (Theorist), van Hiele levels 3–4: deduction and proof. */
 import { def, W, story, hands, visual, symbol, pattern, model, proof } from '../builder';
-import { mc, num, tag, tags, steps } from '../../challenges/problem';
+import { mc, num, tag, tags, steps, widgetQ, exprQ, graphQ, orderQ, orderBy } from '../../challenges/problem';
 import { Frac, round, fmt, num as n2 } from '../../core/frac';
 import { P, plus } from './explain';
 import type { Concept } from '../types';
@@ -9,6 +9,13 @@ import type { Concept } from '../types';
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 const D2R = Math.PI / 180;
+
+/** A small proof diagram: segments and labelled points (viewBox 220 × 140). */
+function fig(segs: [number, number, number, number][], labels: [string, number, number][], extra = ''): string {
+  const L = segs.map(([a, b, c, d]) => `<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="#a78bfa" stroke-width="2.5" stroke-linecap="round"/>`).join('');
+  const T = labels.map(([t, x, y]) => `<text x="${x}" y="${y}" fill="#eef1ff" font-size="14" font-weight="700" font-family="Nunito Variable,sans-serif" text-anchor="middle">${t}</text>`).join('');
+  return `<svg class="pv-svg" viewBox="0 0 220 140" width="220" height="140" role="img" aria-label="Diagram for the proof">${L}${extra}${T}</svg>`;
+}
 
 const concepts: Concept[] = [
   def({
@@ -82,6 +89,37 @@ const concepts: Concept[] = [
     realWorld: ['Truss bridges and roofs', 'Manufacturing identical parts', 'Surveying land'],
     explore: [W('transform', { mode: 'congruent' })],
     gen: (r, L) => {
+      // Answer by doing: put the statements of a two-column proof in order.
+      if (r.chance(0.35)) {
+        if (r.chance(0.5)) {
+          return orderQ('Given: $M$ is the midpoint of $\\overline{AD}$ and of $\\overline{BC}$. Prove $\\triangle AMB \\cong \\triangle DMC$. Put the statements in order.', [
+            '$M$ is the midpoint of $\\overline{AD}$ and $\\overline{BC}$. (Given)',
+            '$\\overline{AM} \\cong \\overline{DM}$ and $\\overline{BM} \\cong \\overline{CM}$. (Definition of midpoint)',
+            '$\\angle AMB \\cong \\angle DMC$. (Vertical angles are congruent)',
+            '$\\triangle AMB \\cong \\triangle DMC$. (SAS)',
+          ], {
+            after: [[], [0], [], [1, 2]],
+            ends: ['first', 'last'],
+            visual: fig([[30, 25, 190, 115], [30, 115, 190, 25], [30, 25, 30, 115], [190, 25, 190, 115]], [['A', 22, 22], ['B', 22, 128], ['M', 110, 58], ['D', 198, 128], ['C', 198, 22]]),
+            wrong: [[[3, 0, 1, 2], 'proof-circular'], [[0, 3, 1, 2], 'proof-circular']],
+            hint: 'A proof starts from what is given. Which facts does SAS need before it can be used?',
+            explain: steps('Start with the given: M is the midpoint of both segments.', 'The midpoint gives two pairs of congruent sides; the vertical angles at M are congruent (that fact needs nothing else, so it can come anywhere before the end).', 'With two sides and the included angle, **SAS** proves the triangles congruent, so that statement comes last.'),
+          });
+        }
+        return orderQ('Given: $\\overline{AB} \\cong \\overline{CB}$ and $\\overline{AD} \\cong \\overline{CD}$. Prove $\\angle A \\cong \\angle C$. Put the statements in order.', [
+          '$\\overline{AB} \\cong \\overline{CB}$ and $\\overline{AD} \\cong \\overline{CD}$. (Given)',
+          '$\\overline{BD} \\cong \\overline{BD}$. (Reflexive property)',
+          '$\\triangle ABD \\cong \\triangle CBD$. (SSS)',
+          '$\\angle A \\cong \\angle C$. (Corresponding parts of congruent triangles)',
+        ], {
+          after: [[], [], [0, 1], [2]],
+          ends: ['first', 'last'],
+          visual: fig([[30, 70, 110, 20], [110, 20, 190, 70], [190, 70, 110, 120], [110, 120, 30, 70], [110, 20, 110, 120]], [['A', 18, 75], ['B', 110, 14], ['C', 202, 75], ['D', 110, 135]]),
+          wrong: [[[3, 0, 1, 2], 'proof-circular'], [[0, 1, 3, 2], 'proof-circular']],
+          hint: 'The angles are corresponding parts. What has to be proved about the triangles first?',
+          explain: steps('Start with the given sides. $\\overline{BD}$ is shared, so it is congruent to itself.', 'Three pairs of sides give **SSS**: the triangles are congruent.', 'Only then do corresponding parts give $\\angle A \\cong \\angle C$, so that comes last.'),
+        });
+      }
       const sets: [string, string, string, string][] = [
         ['three pairs of sides are equal', 'SSS', 'All three pairs of sides match.', 'Side-Side-Side'],
         ['two sides and the included angle are equal', 'SAS', 'Two sides match, and so does the angle between them.', 'Side-Angle-Side'],
@@ -129,6 +167,36 @@ const concepts: Concept[] = [
     realWorld: ['Balancing objects (center of mass)', 'Roof truss design', 'Computer graphics meshes'],
     explore: [W('construct', { mode: 'centroid' })],
     gen: (r, L) => {
+      // Answer by doing: order the steps of a proof.
+      if (r.chance(0.35)) {
+        if (r.chance(0.5))
+          return orderQ('Prove that the angles of $\\triangle ABC$ add to $180°$. Put the statements in order.', [
+            'Draw line $\\ell$ through $B$ parallel to $\\overline{AC}$. (Parallel postulate)',
+            '$\\angle 1 \\cong \\angle A$ and $\\angle 3 \\cong \\angle C$. (Alternate interior angles)',
+            '$m\\angle 1 + m\\angle 2 + m\\angle 3 = 180°$. (Angles that form a straight line)',
+            '$m\\angle A + m\\angle 2 + m\\angle C = 180°$. (Substitution)',
+          ], {
+            after: [[], [0], [0], [1, 2]],
+            ends: ['first', 'last'],
+            visual: fig([[30, 120, 190, 120], [30, 120, 110, 40], [110, 40, 190, 120], [15, 40, 205, 40]], [['A', 22, 133], ['C', 198, 133], ['B', 110, 30], ['1', 88, 54], ['2', 110, 62], ['3', 132, 54], ['ℓ', 208, 36]]),
+            wrong: [[[3, 0, 1, 2], 'proof-circular'], [[1, 0, 2, 3], 'proof-circular']],
+            hint: 'The parallel line has to exist before you can use angles along it.',
+            explain: steps('First draw the line through B parallel to $\\overline{AC}$.', 'Alternate interior angles match ∠1 with ∠A and ∠3 with ∠C, and ∠1, ∠2, ∠3 form a straight line (these two facts can go in either order).', 'Substitute to get $m\\angle A + m\\angle B + m\\angle C = 180°$, which comes last.'),
+          });
+        return orderQ('Prove the exterior angle theorem: $m\\angle 4 = m\\angle 1 + m\\angle 2$. Put the statements in order.', [
+          '$m\\angle 1 + m\\angle 2 + m\\angle 3 = 180°$. (Triangle angle sum)',
+          '$m\\angle 3 + m\\angle 4 = 180°$. (Linear pair)',
+          '$m\\angle 1 + m\\angle 2 + m\\angle 3 = m\\angle 3 + m\\angle 4$. (Substitution)',
+          '$m\\angle 1 + m\\angle 2 = m\\angle 4$. (Subtract $m\\angle 3$)',
+        ], {
+          after: [[], [], [0, 1], [2]],
+          ends: ['first', 'last'],
+          visual: fig([[20, 120, 150, 120], [150, 120, 205, 120], [20, 120, 90, 35], [90, 35, 150, 120]], [['1', 36, 112], ['2', 90, 55], ['3', 138, 112], ['4', 166, 112]]),
+          wrong: [[[3, 0, 1, 2], 'proof-circular'], [[0, 2, 1, 3], 'proof-circular']],
+          hint: 'You can only substitute once both equations are written down.',
+          explain: steps('The triangle angle sum and the linear pair each give an equation equal to 180° (either can come first).', 'Both equal 180°, so set them equal (substitution).', 'Subtract $m\\angle 3$ from both sides to get the theorem, which comes last.'),
+        });
+      }
       const s = r.int(4, 30);
       if (L === 1)
         return num(`A midsegment of a triangle is parallel to a side of length ${2 * s}. How long is the midsegment?`, s, {
@@ -170,6 +238,24 @@ const concepts: Concept[] = [
     realWorld: ['Scissor lifts and expanding gates', 'Desk-lamp arms', 'Architecture and tiling'],
     explore: [W('shapes', { mode: 'quad' })],
     gen: (r, L) => {
+      // Answer by doing: order the steps of a proof.
+      if (r.chance(0.35)) {
+        return orderQ('Prove that opposite sides of parallelogram $ABCD$ are congruent. Put the statements in order.', [
+          '$ABCD$ is a parallelogram; draw diagonal $\\overline{AC}$. (Given)',
+          '$\\overline{AB} \\parallel \\overline{CD}$ and $\\overline{BC} \\parallel \\overline{DA}$. (Definition of a parallelogram)',
+          '$\\angle BAC \\cong \\angle DCA$ and $\\angle BCA \\cong \\angle DAC$. (Alternate interior angles)',
+          '$\\overline{AC} \\cong \\overline{AC}$. (Reflexive property)',
+          '$\\triangle ABC \\cong \\triangle CDA$. (ASA)',
+          '$\\overline{AB} \\cong \\overline{CD}$ and $\\overline{BC} \\cong \\overline{DA}$. (Corresponding parts)',
+        ], {
+          after: [[], [0], [1], [0], [2, 3], [4]],
+          ends: ['first', 'last'],
+          visual: fig([[40, 110, 70, 30], [70, 30, 190, 30], [190, 30, 160, 110], [160, 110, 40, 110], [40, 110, 190, 30]], [['A', 30, 125], ['B', 62, 22], ['C', 198, 22], ['D', 168, 125]]),
+          wrong: [[[5, 0, 1, 2, 3, 4], 'proof-circular'], [[0, 1, 2, 3, 5, 4], 'proof-circular']],
+          hint: 'Parallel sides give the alternate interior angles. What must be shown before you can use corresponding parts?',
+          explain: steps('Start from the given parallelogram and its diagonal; the definition gives the parallel sides.', 'The parallel sides give the pairs of alternate interior angles, and the diagonal is shared (reflexive), so **ASA** proves the triangles congruent.', 'Only then do corresponding parts give the congruent opposite sides, which come last.'),
+        });
+      }
       const a = r.int(50, 130);
       if (L === 1)
         return num(`One angle of a parallelogram is ${a}°. What is a consecutive (neighboring) angle?`, 180 - a, {

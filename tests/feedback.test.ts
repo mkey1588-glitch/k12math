@@ -27,10 +27,11 @@ function sample(id: string, L: Level): Problem[] {
   return Array.from({ length: SAMPLE }, () => c.gen(r, L));
 }
 
-/** The answer as it would appear in bold, e.g. "**7**" (null for picture choices). */
+/** The answer as it would appear in bold, e.g. "**7**" (null for picture choices and hands-on answers). */
 function boldAnswer(p: Problem): string | null {
   if (p.kind === 'mc') return p.choices[p.answer].startsWith('<') ? null : `**${p.choices[p.answer]}**`;
-  return `**${fmt(p.answer)}**`;
+  if (p.kind === 'num' || p.kind === 'place') return `**${fmt(p.answer)}**`;
+  return null;
 }
 
 describe.each(BANDS)('$name feedback depth', ({ min, max, count }) => {

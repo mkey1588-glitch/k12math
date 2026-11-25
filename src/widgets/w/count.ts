@@ -1,7 +1,72 @@
 /** Counting playground: tap-to-count, ten-frames, compare, join, take away, number bonds, teens. */
-import { Surface, frame, ui, C, DFONT, approach, type Widget } from '../kit';
+import { Surface, frame, ui, C, DFONT, approach, answer, SPECS, type Widget, type AnswerCtx, type AnswerHandle } from '../kit';
 import { sfx } from '../../core/audio';
 import { say } from '../../core/speech';
+import type { States, TaskOf } from '../answers';
+
+/**
+ * Answer mode `frame`: one or two ten-frames of real buttons. Tap a box to
+ * put a dot in it or take it out; arrow keys move between boxes and Space
+ * toggles. Dots the task already gives are drawn differently and stay put.
+ */
+function frameMode(host: HTMLElement, a: AnswerCtx): AnswerHandle<States['frame']> {
+  const t = a.task as TaskOf<'frame'>;
+  const spec = SPECS.frame;
+  const root = answer.root(host, a.big, 'aw-frame');
+  const given = t.given ?? 0;
+  const on = spec.start(t).on;
+  const group = root.appendChild(document.createElement('div'));
+  group.className = 'aw-tfs';
+  group.setAttribute('role', 'group');
+  group.setAttribute('aria-label', `${t.frames === 2 ? 'Two ten-frames' : 'A ten-frame'}${given ? `, ${given} dots already in it` : ''}`);
+  const frames = Array.from({ length: t.frames }, () => {
+    const f = group.appendChild(document.createElement('div'));
+    f.className = 'aw-tf';
+    return f;
+  });
+  const cells = on.map((_, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'aw-tfc' + (i < given ? ' given' : '');
+    b.setAttribute('aria-label', `Box ${i + 1}`);
+    if (i < given) b.setAttribute('aria-disabled', 'true');
+    frames[Math.floor(i / 10)].appendChild(b);
+    return b;
+  });
+  const live = answer.live(root);
+  answer.help(root, spec.help(t, a.big));
+  const state = () => ({ on: on.slice() });
+  const paint = () => {
+    cells.forEach((b, i) => {
+      b.classList.toggle('on', on[i]);
+      b.setAttribute('aria-pressed', String(on[i]));
+    });
+    live.set(spec.say(t, state()));
+  };
+  const { handle, locked } = answer.handle<States['frame']>({
+    get: state,
+    set: (st) => {
+      st.on.forEach((v, i) => (on[i] = i < given ? true : v));
+      paint();
+      a.change(state());
+    },
+    destroy: () => root.remove(),
+    onLock: () => root.classList.add('locked'),
+  });
+  answer.roving(cells, {
+    cols: 5,
+    locked,
+    activate: (i) => {
+      if (i < given) return sfx.wrong();
+      on[i] = !on[i];
+      sfx.pop();
+      paint();
+      a.change(state());
+    },
+  });
+  paint();
+  return handle;
+}
 
 const EMOJI = ['🍎', '🍓', '🐟', '⭐', '🐞', '🧁', '🍊', '🌸', '🚗', '🦆'];
 
@@ -34,6 +99,7 @@ function scatter(n: number, w: number, h: number, seed: number): [number, number
 }
 
 const widget: Widget = (host, p, ctx) => {
+  if (ctx.answer) return frameMode(host, ctx.answer);
   const { canvasWrap, overlay, controls } = frame(host);
   const s = new Surface(canvasWrap);
   const mode: string = p.mode ?? 'count';

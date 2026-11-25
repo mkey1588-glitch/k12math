@@ -55,7 +55,7 @@ Mastery is binary (one star) and there is no placement. A Grade 3 learner's path
 - **Spaced review.** Stars dim along a forgetting curve with reviews after 1, 3, 7, 14 and 30 days. The daily Review Orbit (about 5 interleaved questions, at most 10 a day) restores them.
 - **Tests.** New unit tests cover estimate updates, placement inference, the forgetting curve, the review queue, path skipping and migration. New e2e tests cover skipping and completing placement in onboarding, placement from the profile, and a review session on an old save.
 
-## 4. Answer by doing · P1
+## 4. Answer by doing · P1 · ✅ done in M3 (part 1)
 
 Answers are multiple choice, a typed number or a point on a number line. The lenses are hands-on, but the assessment is not.
 
@@ -65,6 +65,18 @@ Answers are multiple choice, a typed number or a point on a number line. The len
 - **Ordering and Parsons problems** for multi-step procedures and geometry proofs.
 
 **Done when:** every grade band uses at least one new answer type, ≥ 40 concepts are converted, and QA covers the new kinds.
+
+**Status (M3 part 1, November 2026): done.** See DESIGN.md §2.7.
+- **Four new answer kinds** join multiple choice, typed numbers and the number line, in quests, bosses, the Review Orbit and the placement check (Blitz keeps to quick formats).
+  - *Widget as answer:* nine answer modes in nine widgets, graded by the widget kit's `check(state)` API (`src/widgets/answers.ts`): shading fractions, a hundredths grid, a clock (including elapsed time), 3D base-ten blocks, a protractor, ten-frames, coins, arrays and rectangles by area or perimeter.
+  - *Expression entry* with an on-screen math keyboard and a live preview, graded by equivalence at random points (domain errors skipped, "+ C" for antiderivatives) by a small parser (`src/core/algebra.ts`), with checks for expanded, factored and single-log forms.
+  - *Graph input:* plot points, a line by two points, a parabola by vertex and point, and inequalities (boundary and side).
+  - *Ordering and Parsons problems:* numbers, fractions, decimals, procedures, and two-column proofs whose independent statements may come in any order.
+- **64 concepts converted**, the existing generators kept as alternatives: 15 in K–2, 17 in 3–5, 11 in 6–8 and 21 in 9–12.
+- **Every answer still teaches:** each hands-on problem has a hint, a worked explanation and at least one known wrong answer tagged with a misconception (9 new ones, 303 in all), so a wrong widget state, expression, graph or order gets a targeted note.
+- **Keyboard and touch from the start:** every hands-on control works by keyboard, drags work by touch and mouse, Explorers get big targets and hear how to answer.
+- **QA** checks that each canonical answer passes its checker, the start state and every known wrong answer fail, and targets are reachable within the widget's or grid's limits; it also enforces the 40-concept and every-band criteria.
+- **Tests:** unit tests for the parser, equivalence, forms and every checker, plus a sample of every converted concept; e2e tests for each kind through real touch, mouse and keyboard input at phone, tablet and desktop sizes.
 
 ## 5. Accessible on every device · P1
 
@@ -113,7 +125,7 @@ Progress lives in one browser's localStorage.
 |---|---|
 | **M1** (≈ 2 weeks) | §1 engineering foundation; §2 feedback pass for K–5; misconception catalog v1 |
 | **M2** (≈ 2 weeks) | §2 feedback pass for 6–12; §3 placement, mastery estimate, spaced review |
-| **M3** (≈ 2 weeks) | §4 widget-as-answer and expression entry; §5 accessibility and touch; §6 cloud save and save codes |
+| **M3** (≈ 2 weeks) | §4 widget-as-answer and expression entry (part 1, done); §5 accessibility and touch; §6 cloud save and save codes |
 | **M4** (≈ 2 weeks) | §6 teacher view; §7 campaign, boss mechanics, missions; §8 pilot and calibration |
 
 **M1 status (November 2026).** Done:

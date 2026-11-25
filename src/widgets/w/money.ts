@@ -1,7 +1,91 @@
 /** Coin shop: drop coins on the tray to make a price exactly. */
-import { Surface, frame, ui, C, DFONT, approach, type Widget } from '../kit';
+import { Surface, frame, ui, C, DFONT, approach, answer, SPECS, type Widget, type AnswerCtx, type AnswerHandle } from '../kit';
 import { sfx } from '../../core/audio';
 import { sparks } from '../../core/fx';
+import { COIN_NAMES, MAX_COINS, type States, type TaskOf } from '../answers';
+
+/** A coin (or a dollar bill) as an inline SVG. */
+function coinSvg(v: number, big: boolean): string {
+  const c = COINS.find((x) => x.v === v) ?? COINS[0];
+  const k = big ? 1.25 : 1;
+  if (v === 100) return `<svg width="${76 * k}" height="${40 * k}" viewBox="0 0 76 40" aria-hidden="true"><rect x="2" y="2" width="72" height="36" rx="6" fill="#14532d" stroke="${c.color}" stroke-width="2.5"/><text x="38" y="26" text-anchor="middle" font-size="15" font-weight="800" fill="${c.color}" font-family="Fredoka Variable,sans-serif">$1</text></svg>`;
+  const d = c.r * 2;
+  return `<svg width="${(d + 4) * k}" height="${(d + 4) * k}" viewBox="0 0 ${d + 4} ${d + 4}" aria-hidden="true"><circle cx="${c.r + 2}" cy="${c.r + 2}" r="${c.r}" fill="${c.color}" stroke="rgba(0,0,0,.35)" stroke-width="2"/><circle cx="${c.r + 2}" cy="${c.r + 2}" r="${c.r - 4}" fill="none" stroke="rgba(255,255,255,.35)"/><text x="${c.r + 2}" y="${c.r + 6}" text-anchor="middle" font-size="${Math.max(10, c.r * 0.62)}" font-weight="800" fill="#1f2937" font-family="Fredoka Variable,sans-serif">${c.label}</text></svg>`;
+}
+
+/**
+ * Answer mode `coins`: tap a coin to put it in the tray, tap a coin in the
+ * tray to take it back. Every coin is a real button. The tray's total is not
+ * shown: counting the coins is the skill.
+ */
+function coinsMode(host: HTMLElement, a: AnswerCtx): AnswerHandle<States['coins']> {
+  const t = a.task as TaskOf<'coins'>;
+  const spec = SPECS.coins;
+  const root = answer.root(host, a.big, 'aw-coins');
+  const tray: number[] = [];
+  const box = root.appendChild(document.createElement('div'));
+  box.className = 'aw-tray';
+  box.setAttribute('role', 'group');
+  box.setAttribute('aria-label', 'Tray');
+  const shelf = root.appendChild(document.createElement('div'));
+  shelf.className = 'aw-shelf';
+  const live = answer.live(root);
+  answer.help(root, spec.help(t, a.big));
+  const state = () => ({ coins: tray.slice() });
+  let locked = () => false;
+  const paint = () => {
+    box.replaceChildren();
+    tray.sort((x, y) => y - x);
+    if (!tray.length) box.appendChild(Object.assign(document.createElement('span'), { className: 'aw-empty', textContent: 'The tray is empty' }));
+    tray.forEach((v, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'aw-coin in';
+      b.innerHTML = coinSvg(v, a.big);
+      b.setAttribute('aria-label', `Take back a ${COIN_NAMES[v][0]}`);
+      b.onclick = () => {
+        if (locked()) return;
+        tray.splice(i, 1);
+        sfx.tick();
+        paint();
+        a.change(state());
+        // Keep keyboard focus in the tray (or on the coins) after the button is gone.
+        ((box.querySelectorAll('button')[Math.min(i, tray.length - 1)] as HTMLElement | undefined) ?? (shelf.querySelector('button') as HTMLElement | null))?.focus();
+      };
+      box.appendChild(b);
+    });
+    live.set(spec.say(t, state()));
+  };
+  const h = answer.handle<States['coins']>({
+    get: state,
+    set: (st) => {
+      tray.splice(0, tray.length, ...st.coins);
+      paint();
+      a.change(state());
+    },
+    destroy: () => root.remove(),
+    onLock: () => root.classList.add('locked'),
+  });
+  locked = h.locked;
+  for (const v of [...t.coins].sort((x, y) => x - y)) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'aw-coin';
+    b.innerHTML = coinSvg(v, a.big);
+    b.setAttribute('aria-label', `Add a ${COIN_NAMES[v][0]}`);
+    b.onclick = () => {
+      if (locked()) return;
+      if (tray.length >= MAX_COINS) return sfx.wrong();
+      tray.push(v);
+      sfx.pop();
+      paint();
+      a.change(state());
+    };
+    shelf.appendChild(b);
+  }
+  paint();
+  return h.handle;
+}
 
 const COINS: { v: number; label: string; color: string; r: number }[] = [
   { v: 1, label: '1¢', color: '#c97a3d', r: 18 },
@@ -11,7 +95,8 @@ const COINS: { v: number; label: string; color: string; r: number }[] = [
   { v: 100, label: '$1', color: '#4ade80', r: 0 },
 ];
 
-const widget: Widget = (host, p) => {
+const widget: Widget = (host, p, ctx) => {
+  if (ctx.answer) return coinsMode(host, ctx.answer);
   const { canvasWrap, overlay, controls } = frame(host);
   const s = new Surface(canvasWrap);
   const note = ui.note(overlay);

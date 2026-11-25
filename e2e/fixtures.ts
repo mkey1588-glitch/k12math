@@ -12,8 +12,8 @@ export type { Page } from '@playwright/test';
 export const SAVE_KEY = 'axiom-atlas-save-v1';
 
 /** The parts of a live problem the tests need. */
-interface LiveProblem {
-  kind: 'mc' | 'num' | 'place';
+export interface LiveProblem {
+  kind: 'mc' | 'num' | 'place' | 'widget' | 'expr' | 'graph' | 'order';
   q: string;
   answer: number;
   choices?: string[];
@@ -22,7 +22,16 @@ interface LiveProblem {
   explain?: string;
   min?: number;
   max?: number;
+  /** Hands-on kinds: the widget or graph task, the items to order, the typed answer, known wrong answers. */
+  task?: any;
+  view?: { x0: number; x1: number; y0: number; y1: number };
+  items?: string[];
+  start?: number[];
+  wrong?: { v: any; mis: string }[];
 }
+
+/** The "answer by doing" kinds, answered on a pad and checked with the Check button. */
+export const DO_KINDS = ['widget', 'expr', 'graph', 'order'];
 
 /** What one answer did: which choice was picked and the misconception it carries. */
 export interface Answered {
@@ -106,6 +115,8 @@ export interface PlacementStep {
   id: string;
   grade: number;
   answer: boolean | 'unsure';
+  /** The problem's kind (multiple choice, typed, hands-on…). */
+  kind: LiveProblem['kind'];
 }
 
 /**
@@ -135,7 +146,7 @@ export async function playPlacement(page: Page, knows: (grade: number, id: strin
     const k = knows(grade, id);
     if (k === 'unsure') await page.locator('.plc-unsure').click();
     else await answer(page, cur.p!, k);
-    log.push({ id, grade, answer: k });
+    log.push({ id, grade, answer: k, kind: cur.p!.kind });
   }
   await expect(done).toBeVisible();
   return log;
@@ -187,6 +198,18 @@ export async function nextProblem(page: Page, after = 0): Promise<{ seq: number;
  */
 export async function answer(page: Page, p: LiveProblem, correct: boolean, o: { tagged?: boolean } = {}): Promise<Answered> {
   const card = page.locator('.prob-card').last();
+  if (DO_KINDS.includes(p.kind)) {
+    // Hands-on kinds: put the right answer, or the first known wrong answer (always tagged), on
+    // the pad through the dev hook, then press the real Check button. The interactions themselves
+    // are covered by answer-kinds.spec.ts.
+    const mis = await page.evaluate(async (ok) => {
+      const pad = (window as any).__axiomInput;
+      await pad.ready;
+      return pad.fill(ok) as string | null;
+    }, correct);
+    await card.locator('.do-check').click();
+    return { kind: p.kind, correct, mis: correct ? null : mis };
+  }
   if (p.kind === 'mc') {
     const wrong = p.choices!.map((_, i) => i).filter((i) => i !== p.answer);
     const tagged = wrong.filter((i) => p.mis?.[i]);

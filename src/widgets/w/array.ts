@@ -1,9 +1,39 @@
 /** Arrays & area models: equal groups, unit squares, distributive split, partial products, sharing, fraction × fraction. */
-import { Surface, frame, ui, C, DFONT, approach, nfmt, type Widget } from '../kit';
+import { Surface, frame, ui, C, DFONT, approach, nfmt, answer, gridSizer, SPECS, type Widget, type AnswerCtx, type AnswerHandle } from '../kit';
 import { sfx } from '../../core/audio';
 import { Frac } from '../../core/frac';
+import { GRID_MAX, type States, type TaskOf } from '../answers';
+
+/** Answer mode `build`: make an array of rows × columns (drag the corner, tap a dot, the buttons or the arrow keys). */
+function buildMode(host: HTMLElement, a: AnswerCtx, color: string): AnswerHandle<States['array']> {
+  const t = a.task as TaskOf<'array'>;
+  const spec = SPECS.array;
+  const root = answer.root(host, a.big, 'aw-array');
+  const st0 = spec.start(t);
+  const live = answer.live(root);
+  let locked = () => false;
+  const report = (rows: number, cols: number) => {
+    sfx.tick();
+    live.set(spec.say(t, { rows, cols }));
+    a.change({ rows, cols });
+  };
+  const g = gridSizer(root, { max: GRID_MAX, rows: st0.rows, cols: st0.cols, cell: 'dot', color, big: a.big, labels: (r, c) => [`${c} in each row`, `${r} row${r === 1 ? '' : 's'}`], change: report, locked: () => locked() });
+  const h = answer.handle<States['array']>({ get: () => ({ rows: g.get()[0], cols: g.get()[1] }), set: (s) => g.set(s.rows, s.cols), destroy: () => root.remove(), onLock: () => root.classList.add('locked') });
+  locked = h.locked;
+  const step = (dr: number, dc: number) => () => !locked() && g.set(g.get()[0] + dr, g.get()[1] + dc);
+  answer.buttons(root, [
+    { label: '− row', aria: 'Remove a row', on: step(-1, 0) },
+    { label: '+ row', aria: 'Add a row', on: step(1, 0) },
+    { label: '− column', aria: 'Remove a column', on: step(0, -1) },
+    { label: '+ column', aria: 'Add a column', on: step(0, 1) },
+  ]);
+  answer.help(root, spec.help(t, a.big));
+  live.set(spec.say(t, st0));
+  return h.handle;
+}
 
 const widget: Widget = (host, p, ctx) => {
+  if (ctx.answer) return buildMode(host, ctx.answer, ctx.color);
   const { canvasWrap, overlay, controls } = frame(host);
   const s = new Surface(canvasWrap);
   const mode: string = p.mode ?? 'array';

@@ -3,16 +3,54 @@
  *  Surface  – HiDPI canvas with an animation loop and pointer handling
  *  Plot     – world-coordinate drawing (grids, axes, functions, points)
  *  ui       – sliders, buttons, segmented controls, readouts
+ *  answer   – answer mode: a widget as the answer to a problem (see below)
  */
 import { h } from '../core/dom';
 import { md1 } from '../core/markup';
-import type { StageId } from '../data/types';
+import type { StageId, WidgetTask } from '../data/types';
+import type { WidgetState } from './answers';
+
+export { checkWidget, solveWidget, startWidget, specOf, SPECS } from './answers';
+
+/**
+ * Answer mode. A problem card mounts a widget as the answer ("Shade 3/4 of
+ * the bar", "Set the clock to 4:45"). The widget then:
+ *  - starts from the task's starting state (`startWidget(task)`),
+ *  - hides readouts that would give the answer away,
+ *  - makes every control work by touch, mouse and keyboard, with bigger
+ *    targets for Explorers (`big`) and a screen-reader readout of its state,
+ *  - reports each change of state through `change()`,
+ *  - returns an `AnswerHandle`.
+ * The state is graded by `checkWidget(task, state)` (./answers.ts, pure),
+ * the widget kit's `check(state)` API, which QA and the renderer share.
+ */
+export interface AnswerCtx {
+  task: WidgetTask;
+  /** Explorers (K–2): bigger targets and buttons. */
+  big: boolean;
+  /** Called after every change the learner makes. */
+  change(state: WidgetState): void;
+}
 
 export interface WidgetCtx {
   stage: StageId;
   color: string;
+  /** Set when the widget is mounted as the answer to a problem. */
+  answer?: AnswerCtx;
 }
-export type Widget = (host: HTMLElement, params: Record<string, any>, ctx: WidgetCtx) => (() => void) | void;
+
+/** What a widget returns in answer mode. */
+export interface AnswerHandle<S extends WidgetState = WidgetState> {
+  /** The current state, graded by `checkWidget`. */
+  get(): S;
+  /** Show a state, as if the learner had made it (dev playtests and e2e tests). */
+  set(s: S): void;
+  /** Stop taking input once the answer is checked. */
+  lock(): void;
+  destroy(): void;
+}
+
+export type Widget = (host: HTMLElement, params: Record<string, any>, ctx: WidgetCtx) => (() => void) | AnswerHandle<any> | void;
 
 export const C = {
   text: '#eef1ff',
@@ -537,6 +575,230 @@ export const ui = {
     };
   },
 };
+
+/* ------------------------------ answer mode ------------------------------ */
+
+const SVGNS = 'http://www.w3.org/2000/svg';
+/** Create an SVG element with attributes. */
+export function svgEl<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string | number> = {}, parent?: Element): SVGElementTagNameMap[K] {
+  const el = document.createElementNS(SVGNS, tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
+  parent?.appendChild(el);
+  return el;
+}
+
+export const answer = {
+  /** The standard wrapper for answer-mode widgets: answer widgets build on DOM, not on `frame()`. */
+  root(host: HTMLElement, big: boolean, cls = ''): HTMLElement {
+    const el = h('div', { class: `aw ${big ? 'aw-big' : ''} ${cls}` });
+    host.appendChild(el);
+    return el;
+  },
+  /** A visually hidden live region that reads the widget's state out to screen readers. */
+  live(parent: HTMLElement) {
+    const el = h('div', { class: 'sr-only', 'aria-live': 'polite', role: 'status' });
+    parent.appendChild(el);
+    let last = '';
+    return {
+      el,
+      set(text: string) {
+        if (text !== last) el.textContent = last = text;
+      },
+    };
+  },
+  /** How to use the widget, under it. */
+  help(parent: HTMLElement, text: string) {
+    return parent.appendChild(h('div', { class: 'aw-help' }, text));
+  },
+  /** A row of real buttons: the touch and keyboard way to change a widget. */
+  buttons(parent: HTMLElement, list: { label: string; aria: string; on: () => void; cls?: string }[]): HTMLButtonElement[] {
+    const row = h('div', { class: 'aw-btns' });
+    parent.appendChild(row);
+    return list.map((b) => {
+      const el = h('button', { type: 'button', class: 'w-btn ' + (b.cls ?? ''), 'aria-label': b.aria, html: md1(b.label) }) as HTMLButtonElement;
+      el.onclick = b.on;
+      row.appendChild(el);
+      return el;
+    });
+  },
+  /**
+   * Roving focus over a set of targets (parts of a bar, boxes of a ten-frame):
+   * one tab stop, arrow keys move between targets (`cols` per row for grids),
+   * Space or Enter activates. Clicks and taps activate too.
+   */
+  roving(items: (HTMLElement | SVGElement)[], o: { cols?: number; activate: (i: number) => void; locked: () => boolean }) {
+    let cur = 0;
+    const cols = o.cols ?? items.length;
+    const focusOn = (i: number, move = true) => {
+      cur = Math.max(0, Math.min(items.length - 1, i));
+      items.forEach((it, k) => it.setAttribute('tabindex', k === cur ? '0' : '-1'));
+      if (move) (items[cur] as HTMLElement).focus();
+    };
+    items.forEach((it, i) => {
+      it.addEventListener('click', () => {
+        if (o.locked()) return;
+        focusOn(i, false);
+        o.activate(i);
+      });
+      it.addEventListener('keydown', (ev) => {
+        const e = ev as KeyboardEvent;
+        const moves: Record<string, number> = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: cols, ArrowUp: -cols, Home: -items.length, End: items.length };
+        if (e.key in moves) {
+          e.preventDefault();
+          focusOn(cur + moves[e.key]);
+        } else if (e.key === ' ' || e.key === 'Enter') {
+          e.preventDefault();
+          if (!o.locked()) o.activate(cur);
+        }
+      });
+    });
+    focusOn(0, false);
+  },
+  /**
+   * Keyboard control for a one-number widget (a clock, an angle, a grid):
+   * the element becomes a focusable slider. Arrow keys step by `small`,
+   * Page Up and Page Down by `big`; Home and End go to the ends.
+   */
+  slider(el: HTMLElement | SVGElement, o: { label: string; small: number; big: number; min: number; max: number; value: () => number; text: () => string; set: (v: number) => void; locked: () => boolean; wrap?: boolean }) {
+    el.setAttribute('tabindex', '0');
+    el.setAttribute('role', 'slider');
+    el.setAttribute('aria-label', o.label);
+    el.setAttribute('aria-valuemin', String(o.min));
+    el.setAttribute('aria-valuemax', String(o.max));
+    const sync = () => {
+      el.setAttribute('aria-valuenow', String(Math.round(o.value())));
+      el.setAttribute('aria-valuetext', o.text());
+    };
+    el.addEventListener('keydown', (ev) => {
+      const e = ev as KeyboardEvent;
+      const steps: Record<string, number> = { ArrowRight: o.small, ArrowUp: o.small, ArrowLeft: -o.small, ArrowDown: -o.small, PageUp: o.big, PageDown: -o.big };
+      let v: number | null = null;
+      if (e.key in steps) v = o.value() + steps[e.key] * (e.shiftKey ? o.big / o.small : 1);
+      else if (e.key === 'Home') v = o.min;
+      else if (e.key === 'End') v = o.max;
+      if (v === null) return;
+      e.preventDefault();
+      if (o.locked()) return;
+      // A clock wraps around (11:55 + 5 minutes is 12:00); other sliders stop at their ends.
+      const span = o.max - o.min + 1;
+      o.set(o.wrap ? o.min + ((((v - o.min) % span) + span) % span) : Math.max(o.min, Math.min(o.max, v)));
+      sync();
+    });
+    sync();
+    return { sync };
+  },
+  /** An `AnswerHandle` from get/set and cleanup, with a shared locked flag. */
+  handle<S extends WidgetState>(o: { get: () => S; set: (s: S) => void; destroy: () => void; onLock?: () => void }) {
+    let locked = false;
+    return {
+      locked: () => locked,
+      handle: {
+        get: o.get,
+        set: (st: S) => {
+          if (!locked) o.set(st);
+        },
+        lock() {
+          locked = true;
+          o.onLock?.();
+        },
+        destroy: o.destroy,
+      } as AnswerHandle<S>,
+    };
+  },
+};
+
+/**
+ * A rows × columns builder on a grid, for the array and area widgets' answer
+ * modes: drag the corner handle, tap a cell to make it the corner, use the
+ * buttons, or (with the handle focused) the arrow keys.
+ */
+export function gridSizer(
+  host: HTMLElement,
+  o: { max: number; rows: number; cols: number; cell: 'dot' | 'square'; color: string; big: boolean; labels: (r: number, c: number) => [string, string]; change: (r: number, c: number) => void; locked: () => boolean },
+) {
+  let rows = o.rows;
+  let cols = o.cols;
+  const N = o.max;
+  const S = 40;
+  const pad = 30;
+  const W = N * S + pad + 6;
+  const svg = svgEl('svg', { viewBox: `0 0 ${W} ${W}`, class: 'aw-sizer', role: 'group' });
+  host.appendChild(svg);
+  const cells: SVGElement[] = [];
+  for (let r = 0; r < N; r++)
+    for (let c = 0; c < N; c++) {
+      const x = pad + c * S;
+      const y = pad + r * S;
+      const el = o.cell === 'dot' ? svgEl('circle', { cx: x + S / 2, cy: y + S / 2, r: S * 0.3, class: 'cell' }, svg) : svgEl('rect', { x: x + 1.5, y: y + 1.5, width: S - 3, height: S - 3, rx: 4, class: 'cell' }, svg);
+      el.dataset.r = String(r);
+      el.dataset.c = String(c);
+      cells.push(el);
+    }
+  const outline = svgEl('rect', { x: pad, y: pad, rx: 6, class: 'outline' }, svg);
+  const top = svgEl('text', { y: pad - 9, 'text-anchor': 'middle', class: 'aw-lab' }, svg);
+  const left = svgEl('text', { 'text-anchor': 'middle', class: 'aw-lab' }, svg);
+  const knob = svgEl('circle', { r: o.big ? 17 : 13, class: 'aw-knob', fill: o.color, tabindex: 0, role: 'slider', 'aria-valuemin': 1, 'aria-valuemax': N * N, 'aria-label': 'Corner: arrow keys add or remove rows and columns' }, svg);
+  const draw = () => {
+    cells.forEach((el) => el.classList.toggle('on', +el.dataset.r! < rows && +el.dataset.c! < cols));
+    outline.setAttribute('width', String(cols * S));
+    outline.setAttribute('height', String(rows * S));
+    knob.setAttribute('cx', String(pad + cols * S));
+    knob.setAttribute('cy', String(pad + rows * S));
+    const [t, l] = o.labels(rows, cols);
+    top.textContent = t;
+    top.setAttribute('x', String(pad + (cols * S) / 2));
+    left.textContent = l;
+    left.setAttribute('transform', `translate(${pad - 11} ${pad + (rows * S) / 2}) rotate(-90)`);
+    knob.setAttribute('aria-valuenow', String(rows * cols));
+    knob.setAttribute('aria-valuetext', `${rows} by ${cols}`);
+  };
+  const set = (r: number, c: number, report = true) => {
+    r = Math.max(1, Math.min(N, r));
+    c = Math.max(1, Math.min(N, c));
+    if (r === rows && c === cols) return;
+    rows = r;
+    cols = c;
+    draw();
+    if (report) o.change(rows, cols);
+  };
+  const toCell = (e: PointerEvent): [number, number] => {
+    const b = svg.getBoundingClientRect();
+    const k = W / b.width;
+    return [Math.ceil(((e.clientY - b.top) * k - pad) / S), Math.ceil(((e.clientX - b.left) * k - pad) / S)];
+  };
+  let drag = false;
+  svg.addEventListener('pointerdown', (e) => {
+    if (o.locked()) return;
+    drag = true;
+    try {
+      svg.setPointerCapture(e.pointerId);
+    } catch {
+      /* synthetic pointer */
+    }
+    const [r, c] = toCell(e);
+    set(r, c);
+  });
+  svg.addEventListener('pointermove', (e) => {
+    if (!drag || o.locked()) return;
+    const [r, c] = toCell(e);
+    set(r, c);
+  });
+  const up = () => (drag = false);
+  svg.addEventListener('pointerup', up);
+  svg.addEventListener('pointercancel', up);
+  knob.addEventListener('keydown', (e) => {
+    const d: Record<string, [number, number]> = { ArrowRight: [0, 1], ArrowLeft: [0, -1], ArrowDown: [1, 0], ArrowUp: [-1, 0] };
+    if (!(e.key in d)) return;
+    e.preventDefault();
+    if (!o.locked()) set(rows + d[e.key][0], cols + d[e.key][1]);
+  });
+  draw();
+  return {
+    svg,
+    get: () => [rows, cols] as [number, number],
+    set,
+  };
+}
 
 /* ------------------------------ math utils ------------------------------ */
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
