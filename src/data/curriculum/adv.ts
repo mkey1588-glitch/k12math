@@ -1,8 +1,12 @@
 /** Precalculus & Calculus — Infinity Rim. Stage 4 (Theorist). */
 import { def, W, story, hands, visual, symbol, pattern, model, proof } from '../builder';
-import { mc, num } from '../../challenges/problem';
-import { Frac, round, expr } from '../../core/frac';
+import { mc, num, tag, tags, steps } from '../../challenges/problem';
+import { Frac, round, expr, fmt, num as n2 } from '../../core/frac';
+import { P, plus } from './explain';
 import type { Concept } from '../types';
+
+/** k·x^e in TeX with the usual shortcuts: 6x^{2}, 3x, 5, x^{4}. */
+const mono = (k: number, e: number) => (e === 0 ? `${k}` : `${k === 1 ? '' : k === -1 ? '-' : k}${e === 1 ? 'x' : `x^{${e}}`}`);
 
 const D2R = Math.PI / 180;
 
@@ -32,13 +36,30 @@ const concepts: Concept[] = [
       const b = r.int(-8, 8);
       const c = r.int(-8, 8);
       const d = r.int(-8, 8);
-      if (L === 1) return mc(`$\\langle ${a}, ${b} \\rangle + \\langle ${c}, ${d} \\rangle = \\,?$`, `$\\langle ${a + c}, ${b + d} \\rangle$`, [`$\\langle ${a - c}, ${b - d} \\rangle$`, `$\\langle ${a * c}, ${b * d} \\rangle$`, `$\\langle ${a + d}, ${b + c} \\rangle$`].filter((x) => x !== `$\\langle ${a + c}, ${b + d} \\rangle$`));
+      const v = (p: number, q: number) => `$\\langle ${p}, ${q} \\rangle$`;
+      if (L === 1)
+        return mc(`$\\langle ${a}, ${b} \\rangle + \\langle ${c}, ${d} \\rangle = \\,?$`, v(a + c, b + d), tags('vector-components', v(a - c, b - d), v(a * c, b * d), v(a + d, b + c)), {
+          hint: 'Add matching components: horizontal with horizontal, vertical with vertical.',
+          explain: steps(`Horizontal: $${a} + ${P(c)} = ${a + c}$.`, `Vertical: $${b} + ${P(d)} = ${b + d}$.`, `Sum: ${v(a + c, b + d)}.`),
+        });
       const triples = [[3, 4, 5], [6, 8, 10], [5, 12, 13], [8, 15, 17]];
       const [x, y, m] = r.pick(triples);
-      if (L === 2) return num(`Magnitude of $\\langle ${x * r.sign()}, ${y * r.sign()} \\rangle$?`, m);
+      if (L === 2) {
+        const sx = x * r.sign();
+        const sy = y * r.sign();
+        return num(`Magnitude of $\\langle ${sx}, ${sy} \\rangle$?`, m, {
+          hint: 'The vector is the hypotenuse of a right triangle with its components as legs.',
+          explain: steps(`$|\\vec v| = \\sqrt{${P(sx)}^2 + ${P(sy)}^2} = \\sqrt{${x * x} + ${y * y}}$.`, `$= \\sqrt{${m * m}} = ${m}$.`),
+        });
+      }
       const mag = r.int(5, 20);
       const ang = r.pick([30, 45, 60, 120, 150]);
-      return num(`A vector has magnitude ${mag} at ${ang}°. Horizontal component (nearest tenth)?`, round(mag * Math.cos(ang * D2R), 1), { tol: 0.06 });
+      const hx = round(mag * Math.cos(ang * D2R), 1);
+      return num(`A vector has magnitude ${mag} at ${ang}°. Horizontal component (nearest tenth)?`, hx, {
+        tol: 0.06,
+        hint: 'The horizontal component is $r\\cos\\theta$. Angles past 90° point left, so it is negative.',
+        explain: steps(`$x = ${mag}\\cos ${ang}°$.`, `$\\cos ${ang}° \\approx ${n2(round(Math.cos(ang * D2R), 4))}$, so $x \\approx ${n2(hx)}$.`),
+      });
     },
   }),
 
@@ -67,11 +88,23 @@ const concepts: Concept[] = [
       const c = r.int(-5, 5);
       const d = r.int(-5, 5);
       const M = `\\begin{bmatrix} ${a} & ${b} \\\\ ${c} & ${d} \\end{bmatrix}`;
-      if (L === 1) return num(`$\\det ${M} = \\,?$`, a * d - b * c);
+      if (L === 1)
+        return num(`$\\det ${M} = \\,?$`, a * d - b * c, {
+          hint: 'For a 2×2 matrix, the determinant is $ad - bc$: main diagonal product minus the other diagonal product.',
+          explain: steps(`$ad - bc = ${P(a)} \\cdot ${P(d)} - ${P(b)} \\cdot ${P(c)}$.`, `$= ${a * d} - ${P(b * c)} = ${a * d - b * c}$.`),
+        });
       const x = r.int(-4, 4);
       const y = r.int(-4, 4);
-      if (L === 2) return mc(`$${M}\\begin{bmatrix} ${x} \\\\ ${y} \\end{bmatrix} = \\,?$`, `$\\begin{bmatrix} ${a * x + b * y} \\\\ ${c * x + d * y} \\end{bmatrix}$`, [`$\\begin{bmatrix} ${a * x + c * y} \\\\ ${b * x + d * y} \\end{bmatrix}$`, `$\\begin{bmatrix} ${a * x} \\\\ ${d * y} \\end{bmatrix}$`, `$\\begin{bmatrix} ${a + x} \\\\ ${d + y} \\end{bmatrix}$`]);
-      return mc('Which matrix rotates the plane 90° counterclockwise?', '$\\begin{bmatrix} 0 & -1 \\\\ 1 & 0 \\end{bmatrix}$', ['$\\begin{bmatrix} 0 & 1 \\\\ -1 & 0 \\end{bmatrix}$', '$\\begin{bmatrix} -1 & 0 \\\\ 0 & 1 \\end{bmatrix}$', '$\\begin{bmatrix} 1 & 1 \\\\ 0 & 1 \\end{bmatrix}$']);
+      const col = (p: number, q: number) => `$\\begin{bmatrix} ${p} \\\\ ${q} \\end{bmatrix}$`;
+      if (L === 2)
+        return mc(`$${M}\\begin{bmatrix} ${x} \\\\ ${y} \\end{bmatrix} = \\,?$`, col(a * x + b * y, c * x + d * y), tags('matrix-vector-product', col(a * x + c * y, b * x + d * y), col(a * x, d * y), col(a + x, d + y)), {
+          hint: 'Each entry of the result is a row of the matrix times the vector.',
+          explain: steps(`Top: row 1 times the vector, $${a} \\cdot ${P(x)} + ${P(b)} \\cdot ${P(y)} = ${a * x + b * y}$.`, `Bottom: row 2 times the vector, $${c} \\cdot ${P(x)} + ${P(d)} \\cdot ${P(y)} = ${c * x + d * y}$.`, `Result: ${col(a * x + b * y, c * x + d * y)}.`),
+        });
+      return mc('Which matrix rotates the plane 90° counterclockwise?', '$\\begin{bmatrix} 0 & -1 \\\\ 1 & 0 \\end{bmatrix}$', [tag('$\\begin{bmatrix} 0 & 1 \\\\ -1 & 0 \\end{bmatrix}$', 'rotate-direction'), tag('$\\begin{bmatrix} -1 & 0 \\\\ 0 & 1 \\end{bmatrix}$', 'matrix-columns'), tag('$\\begin{bmatrix} 1 & 1 \\\\ 0 & 1 \\end{bmatrix}$', 'matrix-columns')], {
+        hint: 'The columns show where $(1, 0)$ and $(0, 1)$ land. Where should a quarter turn to the left send them?',
+        explain: steps('A 90° counterclockwise turn sends $(1, 0)$ to $(0, 1)$ and $(0, 1)$ to $(-1, 0)$.', 'Those are the columns: $\\begin{bmatrix} 0 & -1 \\\\ 1 & 0 \\end{bmatrix}$.'),
+      });
     },
   }),
 
@@ -97,16 +130,27 @@ const concepts: Concept[] = [
     gen: (r, L) => {
       const triples = [[3, 4, 5], [5, 12, 13], [6, 8, 10]];
       const [x, y, m] = r.pick(triples);
-      if (L === 1) return num(`Convert $(${x}, ${y})$ to polar: $r = \\,?$`, m);
+      if (L === 1)
+        return num(`Convert $(${x}, ${y})$ to polar: $r = \\,?$`, m, {
+          hint: 'r is the distance from the origin: $r = \\sqrt{x^2 + y^2}$.',
+          explain: steps(`$r = \\sqrt{${x}^2 + ${y}^2} = \\sqrt{${x * x + y * y}}$.`, `$r = ${m}$.`),
+        });
       if (L === 2) {
         const k = r.int(2, 7);
-        return num(`How many petals does $r = \\cos(${k}\\theta)$ have?`, k % 2 ? k : 2 * k);
+        return num(`How many petals does $r = \\cos(${k}\\theta)$ have?`, k % 2 ? k : 2 * k, {
+          hint: 'For a rose $r = \\cos(k\\theta)$: odd k gives k petals; even k gives 2k petals.',
+          explain: steps(`k = ${k} is ${k % 2 ? 'odd' : 'even'}.`, k % 2 ? `Odd k: the petals retrace themselves, so there are **${k}** petals.` : `Even k: each petal appears once for positive r and once for negative r, so there are 2 × ${k} = **${2 * k}** petals.`),
+        });
       }
       const r1 = r.int(2, 5);
       const r2 = r.int(2, 5);
       const a1 = r.pick([20, 30, 45]);
       const a2 = r.pick([40, 60, 90]);
-      return mc(`Multiply $${r1}(\\cos ${a1}° + i \\sin ${a1}°)$ by $${r2}(\\cos ${a2}° + i \\sin ${a2}°)$.`, `$${r1 * r2}(\\cos ${a1 + a2}° + i\\sin ${a1 + a2}°)$`, [`$${r1 + r2}(\\cos ${a1 + a2}° + i\\sin ${a1 + a2}°)$`, `$${r1 * r2}(\\cos ${a1 * a2}° + i\\sin ${a1 * a2}°)$`, `$${r1 * r2}(\\cos ${Math.abs(a2 - a1)}° + i\\sin ${Math.abs(a2 - a1)}°)$`]);
+      const pol = (mod: number, ang: number) => `$${mod}(\\cos ${ang}° + i\\sin ${ang}°)$`;
+      return mc(`Multiply $${r1}(\\cos ${a1}° + i \\sin ${a1}°)$ by $${r2}(\\cos ${a2}° + i \\sin ${a2}°)$.`, pol(r1 * r2, a1 + a2), tags('polar-multiply', pol(r1 + r2, a1 + a2), pol(r1 * r2, a1 * a2), pol(r1 * r2, Math.abs(a2 - a1))), {
+        hint: 'In polar form, multiplying scales and rotates: what happens to the lengths, and what happens to the angles?',
+        explain: steps(`Lengths multiply: $${r1} \\cdot ${r2} = ${r1 * r2}$.`, `Angles add: $${a1}° + ${a2}° = ${a1 + a2}°$.`, `Product: ${pol(r1 * r2, a1 + a2)}.`),
+      });
     },
   }),
 
@@ -132,23 +176,43 @@ const concepts: Concept[] = [
     gen: (r, L) => {
       if (L === 1) {
         const q = r.pick([
-          ['A plane parallel to the base of the cone cuts a…', 'circle', ['parabola', 'hyperbola', 'ellipse']],
-          ['A plane parallel to a side of the cone cuts a…', 'parabola', ['circle', 'ellipse', 'hyperbola']],
-          ['A plane cutting both halves (nappes) of the double cone makes a…', 'hyperbola', ['circle', 'parabola', 'ellipse']],
-          ['A slightly tilted plane cutting one nappe all the way across makes an…', 'ellipse', ['hyperbola', 'parabola', 'circle']],
-        ] as [string, string, string[]][]);
-        return mc(q[0], q[1], q[2]);
+          ['A plane parallel to the base of the cone cuts a…', 'circle', ['parabola', 'hyperbola', 'ellipse'], 'A cut parallel to the base meets the cone at the same distance from the axis all around.'],
+          ['A plane parallel to a side of the cone cuts a…', 'parabola', ['circle', 'ellipse', 'hyperbola'], 'Parallel to a side, the cut never closes up and never reaches the other half: an open curve with one branch.'],
+          ['A plane cutting both halves (nappes) of the double cone makes a…', 'hyperbola', ['circle', 'parabola', 'ellipse'], 'Steeper than the side, the plane slices both halves of the cone, giving two branches.'],
+          ['A slightly tilted plane cutting one nappe all the way across makes an…', 'ellipse', ['hyperbola', 'parabola', 'circle'], 'A slight tilt still cuts all the way around one half, giving a closed oval.'],
+        ] as [string, string, string[], string][]);
+        return mc(q[0], q[1], tags('conic-slice', ...q[2]), {
+          hint: 'Compare the tilt of the plane with the side of the cone: flatter, parallel, or steeper?',
+          explain: steps(q[3], `So the slice is a **${q[1]}**.`),
+        });
       }
       const a = r.int(2, 9);
       const b = r.int(2, 9);
       if (L === 2) {
-        const kind = r.pick(['ellipse', 'hyperbola', 'circle']);
-        const eq = kind === 'ellipse' ? `\\frac{x^2}{${a * a}} + \\frac{y^2}{${(b === a ? b + 1 : b) ** 2}} = 1` : kind === 'hyperbola' ? `\\frac{x^2}{${a * a}} - \\frac{y^2}{${b * b}} = 1` : `x^2 + y^2 = ${a * a}`;
-        return mc(`Identify: $${eq}$`, kind, ['ellipse', 'hyperbola', 'circle', 'parabola'].filter((x) => x !== kind), { keep: true });
+        const kind = r.pick(['ellipse', 'hyperbola', 'circle', 'parabola']);
+        const bb = b === a ? b + 1 : b;
+        const [eq, why] =
+          kind === 'ellipse'
+            ? [`\\frac{x^2}{${a * a}} + \\frac{y^2}{${bb * bb}} = 1`, 'Both squares are added, with different denominators: an ellipse.']
+            : kind === 'hyperbola'
+              ? [`\\frac{x^2}{${a * a}} - \\frac{y^2}{${b * b}} = 1`, 'The squares have opposite signs: a hyperbola.']
+              : kind === 'circle'
+                ? [`x^2 + y^2 = ${a * a}`, 'Both squares are added with equal coefficients: a circle.']
+                : [`y = \\frac{x^2}{${4 * a}}`, 'Only x is squared: a parabola.'];
+        return mc(`Identify: $${eq}$`, kind, ['circle', 'ellipse', 'parabola', 'hyperbola'].map((x) => (x === kind ? x : tag(x, 'conic-equation'))), {
+          keep: true,
+          hint: 'Look at the squared terms: are both x and y squared? With the same sign? With the same coefficient?',
+          explain: steps(why, `So the equation describes a **${kind}**.`),
+        });
       }
       const A = Math.max(a, b);
       const B = Math.min(a, b) === A ? A - 1 : Math.min(a, b);
-      return num(`Ellipse $\\frac{x^2}{${A * A}} + \\frac{y^2}{${B * B}} = 1$: distance from center to each focus (nearest tenth)?`, round(Math.sqrt(A * A - B * B), 1), { tol: 0.06, hint: 'c² = a² − b²' });
+      const cc = round(Math.sqrt(A * A - B * B), 1);
+      return num(`Ellipse $\\frac{x^2}{${A * A}} + \\frac{y^2}{${B * B}} = 1$: distance from center to each focus (nearest tenth)?`, cc, {
+        tol: 0.06,
+        hint: 'For an ellipse, $c^2 = a^2 - b^2$, where a is the larger semi-axis.',
+        explain: steps(`$a^2 = ${A * A}$ and $b^2 = ${B * B}$.`, `$c^2 = ${A * A} - ${B * B} = ${A * A - B * B}$, so $c = \\sqrt{${A * A - B * B}} \\approx ${n2(cc)}$.`),
+      });
     },
   }),
 
@@ -174,9 +238,26 @@ const concepts: Concept[] = [
     gen: (r, L) => {
       const v = r.pick([10, 15, 20, 25]);
       const ang = r.pick([30, 45, 60]);
-      if (L === 1) return num(`$x(t) = ${v}\\cos(${ang}°)\\,t$. Find $x$ at $t = 2$ (nearest tenth).`, round(2 * v * Math.cos(ang * D2R), 1), { tol: 0.06 });
-      if (L === 2) return num(`Launch at ${v} m/s and ${ang}°. Time of flight (nearest tenth of a second, $g = 9.8$)?`, round((2 * v * Math.sin(ang * D2R)) / 9.8, 1), { tol: 0.06 });
-      return mc('Which launch angle gives the maximum range (no air resistance)?', '45°', ['30°', '60°', '90°']);
+      if (L === 1) {
+        const xv = round(2 * v * Math.cos(ang * D2R), 1);
+        return num(`$x(t) = ${v}\\cos(${ang}°)\\,t$. Find $x$ at $t = 2$ (nearest tenth).`, xv, {
+          tol: 0.06,
+          hint: 'Substitute t = 2. The horizontal speed $v\\cos\\theta$ never changes.',
+          explain: steps(`$x(2) = ${v}\\cos(${ang}°) \\cdot 2 = ${2 * v}\\cos(${ang}°)$.`, `$\\cos ${ang}° \\approx ${n2(round(Math.cos(ang * D2R), 4))}$, so $x \\approx ${n2(xv)}$ m.`),
+        });
+      }
+      if (L === 2) {
+        const T = round((2 * v * Math.sin(ang * D2R)) / 9.8, 1);
+        return num(`Launch at ${v} m/s and ${ang}°. Time of flight (nearest tenth of a second, $g = 9.8$)?`, T, {
+          tol: 0.06,
+          hint: 'The ball lands when $y(t) = v\\sin\\theta \\cdot t - 4.9t^2 = 0$ again.',
+          explain: steps(`$t(${v}\\sin ${ang}° - 4.9t) = 0$, so $t = \\frac{2 \\cdot ${v}\\sin ${ang}°}{9.8}$.`, `$t \\approx \\frac{${2 * v} \\cdot ${n2(round(Math.sin(ang * D2R), 4))}}{9.8} \\approx ${n2(T)}$ s.`),
+        });
+      }
+      return mc('Which launch angle gives the maximum range (no air resistance)?', '45°', tags('range-angle', '30°', '60°', '90°'), {
+        hint: 'The range is $\\frac{v^2 \\sin 2\\theta}{g}$. When is $\\sin 2\\theta$ largest?',
+        explain: steps('Range $= \\frac{v^2\\sin 2\\theta}{g}$, and $\\sin 2\\theta$ is largest (1) when $2\\theta = 90°$.', 'So θ = **45°**. (30° and 60° give equal, shorter ranges; 90° goes straight up and lands where it started.)'),
+      });
     },
   }),
 
@@ -201,11 +282,26 @@ const concepts: Concept[] = [
     gen: (r, L) => {
       const prize = r.pick([6, 10, 12, 18, 24, 30]);
       const cost = r.pick([1, 2, 3, 5]);
-      if (L === 1) return num(`Win \\$${prize} with probability $\\tfrac16$, else nothing. Expected winnings (before cost)?`, prize / 6, { unit: 'dollars', tol: 0.01 });
-      if (L === 2) return num(`Same game but it costs \\$${cost} to play. Expected net value per play? (negative = loss)`, round(prize / 6 - cost, 3), { tol: 0.01 });
+      if (L === 1)
+        return num(`Win \\$${prize} with probability $\\tfrac16$, else nothing. Expected winnings (before cost)?`, prize / 6, {
+          unit: 'dollars',
+          tol: 0.01,
+          hint: 'Expected value = each outcome times its probability, added up.',
+          explain: steps(`$E = ${prize} \\cdot \\tfrac16 + 0 \\cdot \\tfrac56$.`, `$E = ${n2(round(prize / 6, 2))}$ dollars per play, on average.`),
+        });
+      if (L === 2)
+        return num(`Win \\$${prize} with probability $\\tfrac16$, else nothing, and it costs \\$${cost} to play. Expected net value per play? (negative = loss)`, round(prize / 6 - cost, 3), {
+          tol: 0.01,
+          hint: 'Find the expected winnings, then subtract the cost you pay every time.',
+          explain: steps(`Expected winnings: $${prize} \\cdot \\tfrac16 = ${n2(round(prize / 6, 3))}$.`, `Net: $${n2(round(prize / 6, 3))} - ${cost} = ${n2(round(prize / 6 - cost, 3))}$ dollars per play${prize / 6 < cost ? ' (a loss on average)' : ''}.`),
+        });
       const p = r.pick([0.01, 0.02, 0.05]);
       const loss = r.pick([500, 1000, 2000]);
-      return num(`A ${p * 100}% chance of losing \\$${loss}. Expected loss per year?`, p * loss, { unit: 'dollars' });
+      return num(`A ${p * 100}% chance of losing \\$${loss}. Expected loss per year?`, p * loss, {
+        unit: 'dollars',
+        hint: 'Expected loss = probability × size of the loss.',
+        explain: steps(`$${p} \\times ${loss} = ${n2(p * loss)}$.`, `On average you lose **${fmt(p * loss)}** dollars per year.`),
+      });
     },
   }),
 
@@ -234,11 +330,29 @@ const concepts: Concept[] = [
       if (L === 1) {
         const m = r.int(2, 5);
         const b = r.int(-6, 6);
-        return num(`$\\displaystyle\\lim_{x \\to ${a}} (${m}x ${b < 0 ? '-' : '+'} ${Math.abs(b)})$ = ?`, m * a + b);
+        return num(`$\\displaystyle\\lim_{x \\to ${a}} (${m}x${plus(b)})$ = ?`, m * a + b, {
+          hint: 'A polynomial is continuous, so its limit is just its value: substitute.',
+          explain: steps(`$${m}x${plus(b)}$ is continuous everywhere, so the limit equals the value at $x = ${a}$.`, `$${m} \\cdot ${P(a)}${plus(b)} = ${m * a + b}$.`),
+        });
       }
-      if (L === 2) return num(`$\\displaystyle\\lim_{x \\to ${a}} \\frac{x^2 - ${a * a}}{x - ${a}}$ = ?`.replace('- -', '+ ').replace('x - -', 'x + '), 2 * a, { hint: 'Factor the numerator and cancel.' });
+      if (L === 2) {
+        const den = a === 0 ? 'x' : `x ${a < 0 ? '+' : '-'} ${Math.abs(a)}`;
+        const numr = a === 0 ? 'x^2' : `x^2 - ${a * a}`;
+        return num(`$\\displaystyle\\lim_{x \\to ${a}} \\frac{${numr}}{${den}}$ = ?`, 2 * a, {
+          hint: 'Substituting gives 0/0. Factor the numerator and cancel the common factor first.',
+          explain: steps(`$${numr} = (${den})(${a === 0 ? 'x' : `x ${a < 0 ? '-' : '+'} ${Math.abs(a)}`})$, so for $x \\ne ${a}$ the fraction equals $${a === 0 ? 'x' : `x ${a < 0 ? '-' : '+'} ${Math.abs(a)}`}$.`, `Now substitute: $${a} ${a < 0 ? '-' : '+'} ${Math.abs(a)} = ${2 * a}$. The limit is ${2 * a}, even though the function has a hole at $x = ${a}$.`),
+        });
+      }
       const k = r.int(1, 9);
-      return mc(`$\\displaystyle\\lim_{x \\to \\infty} \\frac{${k}x^2 + 1}{x^2 - 3}$ = ?`, k, [0, 1, k + 1], { explain: 'Equal degrees: ratio of leading coefficients.' });
+      let j = r.int(1, 4);
+      if (j === k) j = k === 4 ? 3 : j + 1;
+      const lim = new Frac(k, j);
+      const top = `${k === 1 ? '' : k}x^2 + 1`;
+      const bottom = `${j === 1 ? '' : j}x^2 - 3`;
+      return mc(`$\\displaystyle\\lim_{x \\to \\infty} \\frac{${top}}{${bottom}}$ = ?`, `$${lim.tex()}$`, tags('horizontal-asymptote', '$0$', `$${new Frac(j, k).tex()}$`, '$1$', '$\\infty$'), {
+        hint: 'Divide the top and bottom by $x^2$, the highest power. What happens to the other terms as x grows?',
+        explain: steps(`Divide by $x^2$: $\\frac{${k} + \\frac{1}{x^2}}{${j} - \\frac{3}{x^2}}$.`, `As $x \\to \\infty$ the small fractions go to 0, leaving $\\frac{${k}}{${j}}${lim.d === j ? '' : ` = ${lim.tex()}`}$.`),
+      });
     },
   }),
 
@@ -265,12 +379,28 @@ const concepts: Concept[] = [
     gen: (r, L) => {
       const a = r.int(-4, 5);
       const c = r.int(1, 4);
-      if (L === 1) return num(`Slope of the tangent to $f(x) = x^2$ at $x = ${a}$?`, 2 * a);
+      if (L === 1)
+        return num(`Slope of the tangent to $f(x) = x^2$ at $x = ${a}$?`, 2 * a, {
+          hint: 'The difference quotient of $x^2$ is $\\frac{(a + h)^2 - a^2}{h} = 2a + h$. Let h shrink to 0.',
+          explain: steps(`$\\frac{(${a} + h)^2 - ${P(a)}^2}{h} = ${2 * a} + h$.`, `As $h \\to 0$ this approaches $${2 * a}$, so the tangent slope is ${2 * a}.`),
+        });
       if (L === 2) {
         const h = r.pick([1, 0.5, 0.1]);
-        return num(`Average rate of change of $f(x) = ${c}x^2$ on $[${a}, ${a + h}]$?`, round(c * (2 * a + h), 4), { tol: 0.001 });
+        const b = n2(a + h);
+        const fa = c * a * a;
+        const fb = round(c * (a + h) ** 2, 4);
+        return num(`Average rate of change of $f(x) = ${c === 1 ? '' : c}x^2$ on $[${a}, ${b}]$?`, round(c * (2 * a + h), 4), {
+          tol: 0.001,
+          hint: 'Average rate of change = change in f ÷ change in x: the slope of the secant line.',
+          explain: steps(`$f(${b}) = ${n2(fb)}$ and $f(${a}) = ${fa}$.`, `$\\frac{${n2(fb)} - ${P(fa)}}{${b} - ${P(a)}} = \\frac{${n2(round(fb - fa, 4))}}{${h}} = ${n2(round(c * (2 * a + h), 4))}$.`),
+        });
       }
-      return num(`Position $s(t) = ${c}t^2$ meters. Instantaneous velocity at $t = ${Math.abs(a) + 1}$ s?`, 2 * c * (Math.abs(a) + 1), { unit: 'm/s' });
+      const t = Math.abs(a) + 1;
+      return num(`Position $s(t) = ${c === 1 ? '' : c}t^2$ meters. Instantaneous velocity at $t = ${t}$ s?`, 2 * c * t, {
+        unit: 'm/s',
+        hint: 'Instantaneous velocity is the derivative of position. The derivative of $ct^2$ is $2ct$.',
+        explain: steps(`$v(t) = s'(t) = ${2 * c}t$.`, `$v(${t}) = ${2 * c} \\cdot ${t} = ${2 * c * t}$ m/s.`),
+      });
     },
   }),
 
@@ -297,13 +427,35 @@ const concepts: Concept[] = [
       const a = r.int(2, 9);
       const n = r.int(2, 6);
       const x = r.int(-3, 3);
-      if (L === 1) return mc(`$\\dfrac{d}{dx}\\left(${a}x^{${n}}\\right) = \\,?$`, `$${a * n}x^{${n - 1 === 1 ? '' : n - 1}}$`.replace('^{}', ''), [`$${a}x^{${n - 1}}$`, `$${a * n}x^{${n}}$`, `$${a + n}x^{${n - 1}}$`]);
+      if (L === 1)
+        return mc(`$\\dfrac{d}{dx}\\left(${a}x^{${n}}\\right) = \\,?$`, `$${mono(a * n, n - 1)}$`, tags('power-rule', `$${mono(a, n - 1)}$`, `$${mono(a * n, n)}$`, `$${mono(a + n, n - 1)}$`), {
+          hint: 'Power rule: bring the exponent down as a factor, then lower the exponent by 1.',
+          explain: steps(`$\\frac{d}{dx}(ax^n) = anx^{n-1}$ with $a = ${a}$ and $n = ${n}$.`, `$${a} \\cdot ${n} = ${a * n}$ and $${n} - 1 = ${n - 1}$, so the derivative is $${mono(a * n, n - 1)}$.`),
+        });
       if (L === 2) {
         const b = r.int(-6, 6);
-        return num(`$f(x) = ${expr([a, 'x^3'], [b, 'x^2'], [n, 'x'])}$. Find $f'(${x})$.`, 3 * a * x * x + 2 * b * x + n);
+        const dv = 3 * a * x * x + 2 * b * x + n;
+        return num(`$f(x) = ${expr([a, 'x^3'], [b, 'x^2'], [n, 'x'])}$. Find $f'(${x})$.`, dv, {
+          hint: 'Differentiate term by term with the power rule, then substitute.',
+          explain: steps(`$f'(x) = ${expr([3 * a, 'x^2'], [2 * b, 'x'], [n, ''])}$.`, `$f'(${x}) = ${3 * a} \\cdot ${P(x)}^2${2 * b ? ` + ${P(2 * b)} \\cdot ${P(x)}` : ''} + ${n} = ${dv}$.`),
+        });
       }
       const k = r.int(2, 5);
-      return mc(`$\\dfrac{d}{dx}\\left[(${k}x + 1)^{${n}}\\right] = \\,?$`, `$${k * n}(${k}x + 1)^{${n - 1}}$`, [`$${n}(${k}x + 1)^{${n - 1}}$`, `$${k * n}(${k}x + 1)^{${n}}$`, `$${n}(${k}x)^{${n - 1}}$`], { explain: 'Chain rule: multiply by the inner derivative.' });
+      if (r.chance(0.5)) {
+        const pw = (base: string, e: number) => (e === 1 ? base : `${base}^{${e}}`);
+        const inner = `(${k}x + 1)`;
+        return mc(`$\\dfrac{d}{dx}\\left[${pw(inner, n)}\\right] = \\,?$`, `$${k * n}${pw(inner, n - 1)}$`, [tag(`$${n}${pw(inner, n - 1)}$`, 'chain-rule'), tag(`$${k * n}${pw(inner, n)}$`, 'power-rule'), tag(`$${n}${pw(`(${k}x)`, n - 1)}$`, 'chain-rule')], {
+          hint: 'Chain rule: differentiate the outer power, keep the inside, then multiply by the derivative of the inside.',
+          explain: steps(`Outer: $${n}${pw(inner, n - 1)}$. Inner derivative: $\\frac{d}{dx}${inner} = ${k}$.`, `Multiply: $${n} \\cdot ${k} \\cdot ${pw(inner, n - 1)} = ${k * n}${pw(inner, n - 1)}$.`),
+        });
+      }
+      // Product rule: x^n sin x.
+      const xn = mono(1, n);
+      const dxn = mono(n, n - 1);
+      return mc(`$\\dfrac{d}{dx}\\left[${xn}\\sin x\\right] = \\,?$`, `$${dxn}\\sin x + ${xn}\\cos x$`, tags('product-rule', `$${dxn}\\cos x$`, `$${dxn}\\sin x$`, `$${xn}\\cos x$`), {
+        hint: 'Product rule: $(fg)\' = f\'g + fg\'$. Differentiate one factor at a time.',
+        explain: steps(`$f = ${xn}$, $f' = ${dxn}$; $g = \\sin x$, $g' = \\cos x$.`, `$(fg)' = f'g + fg' = ${dxn}\\sin x + ${xn}\\cos x$.`),
+      });
     },
   }),
 
@@ -328,14 +480,28 @@ const concepts: Concept[] = [
     gen: (r, L) => {
       const a = r.int(1, 5);
       const b = r.int(-12, 12);
-      if (L === 1) return num(`$f(x) = ${expr([a, 'x^2'], [b, 'x'])}$ has a minimum at $x = \\,?$ (decimal ok)`, -b / (2 * a), { tol: 0.01 });
+      if (L === 1) {
+        const xm0 = -b / (2 * a);
+        return num(`$f(x) = ${expr([a, 'x^2'], [b, 'x'])}$ has a minimum at $x = \\,?$ (decimal ok)`, xm0, {
+          tol: 0.01,
+          hint: "At a smooth minimum the tangent is flat: solve $f'(x) = 0$.",
+          explain: steps(`$f'(x) = ${expr([2 * a, 'x'], [b, ''])}$.`, `$${expr([2 * a, 'x'], [b, ''])} = 0$ gives $x = ${new Frac(-b, 2 * a).tex()}${Number.isInteger(xm0) ? '' : ` = ${n2(xm0)}`}$. Since $${a} > 0$ it is a minimum.`),
+        });
+      }
       if (L === 2) {
-        const P = r.pick([40, 60, 100, 120]);
-        return num(`A rectangle has perimeter ${P}. What is its maximum area?`, (P / 4) ** 2);
+        const per = r.pick([40, 60, 100, 120]);
+        const s = per / 4;
+        return num(`A rectangle has perimeter ${per}. What is its maximum area?`, s * s, {
+          hint: `Write the area in terms of one side: if one side is x, the other is ${per / 2} − x. Then find where $A'(x) = 0$.`,
+          explain: steps(`$A(x) = x(${per / 2} - x) = ${per / 2}x - x^2$, so $A'(x) = ${per / 2} - 2x$.`, `$A'(x) = 0$ at $x = ${s}$: the best rectangle is a ${s} × ${s} square.`, `Maximum area: $${s}^2 = ${s * s}$.`),
+        });
       }
       const rr = r.int(2, 10);
       const dr = r.int(1, 3);
-      return num(`A circle’s radius grows at ${dr} cm/s. How fast is its area growing when $r = ${rr}$, as a multiple of π (number only)?`, 2 * rr * dr);
+      return num(`A circle’s radius grows at ${dr} cm/s. How fast is its area growing when $r = ${rr}$, as a multiple of π (number only)?`, 2 * rr * dr, {
+        hint: 'Differentiate $A = \\pi r^2$ with respect to time, using the chain rule.',
+        explain: steps('$\\frac{dA}{dt} = 2\\pi r \\frac{dr}{dt}$.', `$\\frac{dA}{dt} = 2\\pi \\cdot ${rr} \\cdot ${dr} = ${2 * rr * dr}\\pi$ cm²/s, so type **${2 * rr * dr}**.`),
+      });
     },
   }),
 
@@ -363,13 +529,28 @@ const concepts: Concept[] = [
       const a = r.int(0, 3);
       const b = a + r.int(1, 4);
       const m = r.int(1, 5);
-      if (L === 1) return num(`$\\displaystyle\\int_{${a}}^{${b}} ${m}\\,dx$ = ?`, m * (b - a), { explain: 'A rectangle: height × width.' });
-      if (L === 2) return num(`$\\displaystyle\\int_{0}^{${b}} ${m}x\\,dx$ = ? (area of a triangle)`, (m * b * b) / 2);
+      if (L === 1)
+        return num(`$\\displaystyle\\int_{${a}}^{${b}} ${m}\\,dx$ = ?`, m * (b - a), {
+          hint: 'The region under a constant function is a rectangle.',
+          explain: steps(`The region is a rectangle of height ${m} and width $${b} - ${a} = ${b - a}$.`, `Area: $${m} \\times ${b - a} = ${m * (b - a)}$.`),
+        });
+      if (L === 2)
+        return num(`$\\displaystyle\\int_{0}^{${b}} ${m === 1 ? '' : m}x\\,dx$ = ? (area of a triangle)`, (m * b * b) / 2, {
+          hint: 'The region under $y = ' + (m === 1 ? '' : m) + 'x$ from 0 is a right triangle. Find its base and height.',
+          explain: steps(`Base ${b}, height $${m} \\cdot ${b} = ${m * b}$.`, `Area: $\\tfrac12 \\cdot ${b} \\cdot ${m * b} = ${n2((m * b * b) / 2)}$.`),
+        });
       const n = r.pick([2, 3, 4]);
       const B = r.pick([2, 3, 4]);
       const side = r.pick(['Right', 'Left'] as const);
-      const xs = Array.from({ length: n }, (_, i) => ((side === 'Right' ? i + 1 : i) * B) / n);
-      return num(`${side} Riemann sum for $f(x) = x^2$ on $[0, ${B}]$ with ${n} equal rectangles? (decimal ok)`, round(xs.reduce((s, x) => s + x * x * (B / n), 0), 4), { tol: 0.002 });
+      const dx = new Frac(B, n);
+      const xs = Array.from({ length: n }, (_, i) => new Frac((side === 'Right' ? i + 1 : i) * B, n));
+      const exact = xs.reduce((s, x) => s.add(x.mul(x).mul(dx)), new Frac(0));
+      const sum = round(exact.val, 4);
+      return num(`${side} Riemann sum for $f(x) = x^2$ on $[0, ${B}]$ with ${n} equal rectangles? (decimal ok)`, sum, {
+        tol: 0.002,
+        hint: `Each rectangle has width $\\Delta x = \\frac{${B}}{${n}}$. Use the ${side.toLowerCase()} endpoint of each piece for its height.`,
+        explain: steps(`$\\Delta x = ${dx.tex()}$, and the ${side.toLowerCase()} endpoints are ${xs.map((x) => `$${x.tex()}$`).join(', ')}.`, `Heights $x^2$: ${xs.map((x) => `$${x.mul(x).tex()}$`).join(', ')}.`, `Sum: $${dx.tex()} \\times (${xs.map((x) => x.mul(x).tex()).join(' + ')}) = ${exact.tex()}${exact.d === 1 ? '' : ` \\approx ${n2(sum)}`}$.`),
+      });
     },
   }),
 
@@ -396,9 +577,24 @@ const concepts: Concept[] = [
       const b = a + r.int(1, 3);
       const n = r.int(1, 3);
       const c = r.int(1, 4);
-      if (L === 1) return mc(`An antiderivative of $${c * (n + 1)}x^{${n}}$ is…`, `$${c}x^{${n + 1}}$`, [`$${c * (n + 1) * n}x^{${n - 1}}$`, `$${c * (n + 1)}x^{${n + 1}}$`, `$${c}x^{${n}}$`].map((s) => s.replace('x^{0}', '').replace('^{1}', '')));
-      if (L === 2) return num(`$\\displaystyle\\int_{${a}}^{${b}} ${3 * c}x^2\\,dx$ = ?`, c * (b ** 3 - a ** 3));
-      return mc(`If $A(x) = \\displaystyle\\int_{0}^{x} \\sin(t^2)\\,dt$, then $A'(x) = \\,?$`, '$\\sin(x^2)$', ['$\\cos(x^2)$', '$2x\\cos(x^2)$', '$-\\cos(x^2)$'], { explain: 'FTC Part 1: the derivative of accumulated area is the integrand.' });
+      if (L === 1) {
+        const f = mono(c * (n + 1), n);
+        return mc(`An antiderivative of $${f}$ is…`, `$${mono(c, n + 1)}$`, tags('antiderivative-power', `$${mono(c * (n + 1) * n, n - 1)}$`, `$${mono(c * (n + 1), n + 1)}$`, `$${mono(c, n)}$`), {
+          hint: 'Undo the power rule: raise the exponent by 1, then divide by the new exponent.',
+          explain: steps(`$\\int ${f}\\,dx = ${c * (n + 1)} \\cdot \\frac{x^{${n + 1}}}{${n + 1}} + C = ${mono(c, n + 1)} + C$.`, `Check: $\\frac{d}{dx}\\left(${mono(c, n + 1)}\\right) = ${f}$ ✓`),
+        });
+      }
+      if (L === 2) {
+        const v = c * (b ** 3 - a ** 3);
+        return num(`$\\displaystyle\\int_{${a}}^{${b}} ${3 * c}x^2\\,dx$ = ?`, v, {
+          hint: 'FTC Part 2: find an antiderivative F, then compute $F(b) - F(a)$.',
+          explain: steps(`An antiderivative of $${3 * c}x^2$ is $F(x) = ${mono(c, 3)}$.`, `$F(${b}) - F(${a}) = ${c * b ** 3} - ${c * a ** 3} = ${v}$.`),
+        });
+      }
+      return mc(`If $A(x) = \\displaystyle\\int_{0}^{x} \\sin(t^2)\\,dt$, then $A'(x) = \\,?$`, '$\\sin(x^2)$', tags('ftc-part1', '$\\cos(x^2)$', '$2x\\cos(x^2)$', '$-\\cos(x^2)$'), {
+        hint: 'FTC Part 1: the rate at which accumulated area grows is the height of the curve at the right end.',
+        explain: steps('By FTC Part 1, $\\frac{d}{dx}\\int_0^x f(t)\\,dt = f(x)$.', 'Here $f(t) = \\sin(t^2)$, so $A\'(x) = \\sin(x^2)$. No integrating or differentiating of $\\sin(t^2)$ is needed.'),
+      });
     },
   }),
 
@@ -425,9 +621,25 @@ const concepts: Concept[] = [
       const y0 = r.pick([100, 200, 500, 1000]);
       const k = r.pick([0.1, 0.2, 0.05]);
       const t = r.int(1, 10);
-      if (L === 1) return mc(`Which function solves $\\dfrac{dy}{dt} = ${k}y$?`, `$y = Ce^{${k}t}$`, [`$y = ${k}t + C$`, `$y = Ct^{${k}}$`, `$y = Ce^{-${k}t}$`]);
-      if (L === 2) return num(`$y' = ${k}y$, $y(0) = ${y0}$. Find $y(${t})$ (nearest whole number).`, Math.round(y0 * Math.exp(k * t)), { tol: 1 });
-      return num(`Doubling time for $y' = ${k}y$ (nearest tenth)?`, round(Math.log(2) / k, 1), { tol: 0.06 });
+      if (L === 1)
+        return mc(`Which function solves $\\dfrac{dy}{dt} = ${k}y$?`, `$y = Ce^{${k}t}$`, tags('proportional-growth', `$y = ${k}t + C$`, `$y = Ct^{${k}}$`, `$y = Ce^{-${k}t}$`), {
+          hint: 'The rate is proportional to the amount itself. Which function is its own derivative, up to a constant factor?',
+          explain: steps(`Try $y = Ce^{${k}t}$: $\\frac{dy}{dt} = ${k}Ce^{${k}t} = ${k}y$ ✓`, `Separating variables gives the same: $\\ln|y| = ${k}t + C$, so $y = Ce^{${k}t}$.`),
+        });
+      if (L === 2) {
+        const y = Math.round(y0 * Math.exp(k * t));
+        return num(`$y' = ${k}y$, $y(0) = ${y0}$. Find $y(${t})$ (nearest whole number).`, y, {
+          tol: 1,
+          hint: 'The solution is $y = y_0 e^{kt}$. Substitute the starting value, k and t.',
+          explain: steps(`$y(${t}) = ${y0} e^{${k} \\cdot ${t}} = ${y0} e^{${n2(k * t)}}$.`, `$e^{${n2(k * t)}} \\approx ${n2(round(Math.exp(k * t), 4))}$, so $y(${t}) \\approx ${y}$.`),
+        });
+      }
+      const T = round(Math.log(2) / k, 1);
+      return num(`Doubling time for $y' = ${k}y$ (nearest tenth)?`, T, {
+        tol: 0.06,
+        hint: 'Set $y = 2y_0$ in $y = y_0 e^{kt}$ and solve for t with a logarithm.',
+        explain: steps(`$2y_0 = y_0 e^{${k}t}$, so $e^{${k}t} = 2$ and $${k}t = \\ln 2$.`, `$t = \\frac{\\ln 2}{${k}} \\approx \\frac{0.6931}{${k}} \\approx ${n2(T)}$.`),
+      });
     },
   }),
 
@@ -453,9 +665,24 @@ const concepts: Concept[] = [
     gen: (r, L) => {
       const h = r.int(1, 4);
       const k = r.int(1, 3);
-      if (L === 1) return num(`Revolve $y = ${k}$ on $[0, ${h}]$ about the x-axis. Volume as a multiple of π (number only)?`, k * k * h, { explain: 'A cylinder: πr²h.' });
-      if (L === 2) return num(`Revolve $y = x$ on $[0, ${h}]$ about the x-axis. Volume as a multiple of π (decimal ok)?`, h ** 3 / 3, { tol: 0.01 });
-      return num(`Revolve $y = \\sqrt{x}$ on $[0, ${h * 2}]$ about the x-axis. Volume as a multiple of π (number only)?`, (h * 2) ** 2 / 2);
+      if (L === 1)
+        return num(`Revolve $y = ${k}$ on $[0, ${h}]$ about the x-axis. Volume as a multiple of π (number only)?`, k * k * h, {
+          hint: 'Every disk has radius equal to the height of the curve. A constant radius makes a cylinder.',
+          explain: steps(`$V = \\pi\\int_0^{${h}} ${k}^2\\,dx = \\pi \\cdot ${k * k} \\cdot ${h}$.`, `$V = ${k * k * h}\\pi$ (a cylinder, $\\pi r^2 h$), so type **${k * k * h}**.`),
+        });
+      if (L === 2) {
+        const V = new Frac(h ** 3, 3);
+        return num(`Revolve $y = x$ on $[0, ${h}]$ about the x-axis. Volume as a multiple of π (decimal ok)?`, h ** 3 / 3, {
+          tol: 0.01,
+          hint: 'Disk method: $V = \\pi\\int_a^b [f(x)]^2\\,dx$. Here the radius is x.',
+          explain: steps(`$V = \\pi\\int_0^{${h}} x^2\\,dx = \\pi\\left[\\frac{x^3}{3}\\right]_0^{${h}}$.`, `$= \\pi \\cdot \\frac{${h ** 3}}{3} = ${V.tex()}\\pi${V.d === 1 ? '' : ` \\approx ${n2(round(V.val, 2))}\\pi`}$ (a cone).`),
+        });
+      }
+      const top = h * 2;
+      return num(`Revolve $y = \\sqrt{x}$ on $[0, ${top}]$ about the x-axis. Volume as a multiple of π (number only)?`, top ** 2 / 2, {
+        hint: 'Disk method: the radius is $\\sqrt{x}$, so each disk has area $\\pi(\\sqrt{x})^2 = \\pi x$.',
+        explain: steps(`$V = \\pi\\int_0^{${top}} (\\sqrt{x})^2\\,dx = \\pi\\int_0^{${top}} x\\,dx$.`, `$= \\pi\\left[\\frac{x^2}{2}\\right]_0^{${top}} = \\frac{${top * top}}{2}\\pi = ${(top * top) / 2}\\pi$, so type **${(top * top) / 2}**.`),
+      });
     },
   }),
 ];

@@ -65,7 +65,7 @@ Each concept carries a **hook** (opening scenario, read aloud for Explorers), a 
 - **Three difficulty levels per generator.** Every concept has a `gen(rng, level)` function, so problems never run out. A quest starts at level 1, 2 or 3 depending on the stars already earned.
 - **In-run adaptation.** Three correct answers in a row raise the level; a miss lowers it. Difficulty is shown as "LV n" with a tooltip.
 - **No repeats.** A per-run set of seen problems makes the generator draw again.
-- **Feedback.** A wrong answer always shows the correct answer and offers **See it another way**, which opens a lens the learner has not tried yet. In Kindergarten–Grade 5 every problem also offers a 💡 hint before answering (a nudge toward a strategy, never the answer) and shows a step-by-step worked explanation afterwards. When a wrong multiple-choice pick comes from a known misconception (§2.6), a targeted note explains that idea first. Explorers hear the hint, the note, the answer and the explanation read aloud. Grades 6–12 get the same pass in milestone 2 (see Known limitations).
+- **Feedback.** A wrong answer always shows the correct answer and offers **See it another way**, which opens a lens the learner has not tried yet. In every grade, every problem also offers a 💡 hint before answering (a nudge toward a strategy, never the answer) and shows a step-by-step worked explanation afterwards. When a wrong multiple-choice pick comes from a known misconception (§2.6), a targeted note explains that idea first. The wording follows the stage: Explorers hear the hint, the note, the answer and the explanation read aloud in very short sentences; Strategists (grades 6–8) get hints that point to a model or a check (a tape diagram, the number line, "divide y by x in every row") and explanations that end with a check; Theorists (grades 9–12) get hints that name the rule, definition or theorem, and explanations written as justified steps in TeX.
 - **Three answer formats.** Multiple choice (text, TeX or pictures), typed numeric answers (fractions, mixed numbers, decimals and negatives with tolerance), and placing a point on a number line.
 
 ### 2.5 Accessibility and comfort
@@ -74,9 +74,9 @@ Read-aloud through the browser's speech engine (on by default for Explorers, ava
 
 ### 2.6 Misconceptions
 
-Wrong answers are rarely random. `src/data/misconceptions.ts` is a catalog of the faulty ideas behind them, each with an id, a name and a description for adults, the concepts where it shows up, and a short message for the learner. Version 1 covers Kindergarten–Grade 5 with entries such as *counting on from the start number* (`off-by-one`), *swapped tens and ones* (`place-value-swap`), *added the bottoms too* (`add-denominators`), *bigger bottom number means a bigger piece* (`bigger-denominator`), *longer decimals are bigger* and *area vs perimeter*.
+Wrong answers are rarely random. `src/data/misconceptions.ts` is a catalog of the faulty ideas behind them, each with an id, a name and a description for adults, the concepts where it shows up, and a short message for the learner. It has 294 entries. The 105 for Kindergarten–Grade 5 include *counting on from the start number* (`off-by-one`), *swapped tens and ones* (`place-value-swap`), *added the bottoms too* (`add-denominators`), *bigger bottom number means a bigger piece* (`bigger-denominator`), *longer decimals are bigger* and *area vs perimeter*. The 189 for grades 6–12 include sign rules with negatives (`sign-rules`), distributing a negative (`distribute-negative`), $(a + b)^2 = a^2 + b^2$ (`square-of-sum`), cancelling terms instead of factors (`cancel-terms`), rise and run swapped (`slope-rise-run-swap`), percent change from the wrong base (`percent-change-base`), scaling area by $k$ instead of $k^2$ (`area-scale-linear`), an outlier moving the median like the mean (`mean-median-outlier`), adding the probabilities of overlapping events (`add-overlap`), and slips with exponent, log, product and chain rules.
 
-Generators build each wrong choice from one of these ideas and tag it: `tag(a + b - 1, 'off-by-one')`. `mc()` keeps the tags lined up with the shuffled or sorted choices in `MCProblem.mis`. Picking a tagged choice in a quest or a boss fight shows the misconception's message above the worked explanation, for example "It looks like you added the bottom numbers too. The bottom tells the size of the pieces, and adding does not change their size. Add only the tops." The messages for K–2 concepts use very short sentences because Explorers hear them read aloud. QA warns about untagged K–5 distractors and fails when a tag is unknown or not linked to its concept in the catalog.
+Generators build each wrong choice from one of these ideas and tag it: `tag(a + b - 1, 'off-by-one')`. `mc()` keeps the tags lined up with the shuffled or sorted choices in `MCProblem.mis`. Picking a tagged choice in a quest or a boss fight shows the misconception's message above the worked explanation, for example "It looks like you added the bottom numbers too. The bottom tells the size of the pieces, and adding does not change their size. Add only the tops." The messages for K–2 concepts use very short sentences because Explorers hear them read aloud; grade 6–12 messages may use TeX, such as "Slope is rise over run: the change in y on top, the change in x on the bottom." Grade 6–12 generators share small formatting helpers for their worked steps in `src/data/curriculum/explain.ts`. QA fails when a distractor in any grade is untagged, or when a tag is unknown or not linked to its concept in the catalog.
 
 ---
 
@@ -146,7 +146,8 @@ Vite + TypeScript (strict), Three.js for the galaxy, bosses and 3D models (with 
 ```
 src/data/types.ts           data contracts: Concept, Lens, Problem, Thread
 src/data/curriculum/*.ts    203 concepts, one file per grade/course (content + generators)
-src/data/misconceptions.ts  misconception catalog behind tagged distractors (K–5 in v1)
+src/data/curriculum/explain.ts  formatting helpers for grade 6–12 hints and worked steps
+src/data/misconceptions.ts  misconception catalog behind tagged distractors (K–12)
 src/data/threads.ts         big-idea threads
 src/data/meta.ts            strands, learner stages, lens info, realms and bosses
 src/graph/graph.ts          graph index, topological order, unlocks, paths, recommendations, validation
@@ -158,7 +159,7 @@ src/scenes/                 galaxy.ts (3D atlas) and boss3d.ts (procedural bosse
 src/widgets/                registry, 2D kit (Surface, Plot, UI controls), 3D kit, 36 widgets in w/
 src/dev/playtest.ts         dev-only playtest bot and widget gallery
 scripts/qa.ts, gen-map.ts   curriculum QA and the generated curriculum map
-tests/                      unit tests (Vitest): graph rules, progression, K–5 feedback, problem builder
+tests/                      unit tests (Vitest): graph rules, progression, K–12 feedback, problem builder
 e2e/                        end-to-end tests (Playwright): onboarding, quests, Blitz, bosses at three sizes
 ```
 
@@ -176,8 +177,8 @@ e2e/                        end-to-end tests (Playwright): onboarding, quests, B
 
 | Check | What it covers |
 |---|---|
-| `npm run qa` | Graph validity (ids, missing or later-grade prerequisites, cycles, thread steps, ≥ 3 lenses, ≥ 1 interactive, lens→widget links) and the misconception catalog (unique ids, existing concepts); runs every generator at all three levels (`RUNS` per level, default 150; 600 = about 365k problems); checks answer ranges, duplicate choices, non-finite answers, unbalanced or unescaped `$`, leaked `undefined`/`NaN`, and compiles every TeX snippet with KaTeX. **Feedback rules for K–5:** error when a problem has no hint or no worked explanation, or when a distractor's tag is unknown or not linked to its concept; warning when a distractor is untagged, an explanation has a single step, a hint contains the answer, or the right answer sits in the same position in more than 80% of a level's problems. Ends with a coverage table (hint, explanation, tagged distractors) for K–5, 6–8 and 9–12. |
-| `npm test` | Vitest unit tests: graph rules (`isAvailable`, `pathTo`, `recommendations`, `newlyUnlockedBy`), progression (stars, XP, badges, bosses), the multiple-choice builder and tags, and a 20-problems-per-level feedback sample for every K–5 concept. |
+| `npm run qa` | Graph validity (ids, missing or later-grade prerequisites, cycles, thread steps, ≥ 3 lenses, ≥ 1 interactive, lens→widget links) and the misconception catalog (unique ids, existing concepts); runs every generator at all three levels (`RUNS` per level, default 150; 600 = about 365k problems); checks answer ranges, duplicate choices, non-finite answers, unbalanced or unescaped `$`, leaked `undefined`/`NaN`, and compiles every TeX snippet with KaTeX. **Feedback rules for every grade:** error when a problem has no hint or no worked explanation, or when a distractor is untagged or its tag is unknown or not linked to its concept; warning when an explanation has a single step, a hint contains the answer, or the right answer sits in the same position in more than 80% of a level's problems. Ends with a coverage table (hint, explanation, tagged distractors) for K–5, 6–8 and 9–12. |
+| `npm test` | Vitest unit tests: graph rules (`isAvailable`, `pathTo`, `recommendations`, `newlyUnlockedBy`), progression (stars, XP, badges, bosses), the multiple-choice builder and tags, and a 20-problems-per-level feedback sample for every concept in every grade (hint, step-by-step explanation, no giveaway hint, linked tags). |
 | `npm run e2e` | Playwright end-to-end tests at 375×812, 768×1024 and 1440×900 against a dev server of their own (port 5299, hot reload off): onboarding, quest win and loss (with targeted misconception notes), Blitz, boss win and loss, plus a no-sideways-scroll check on each screen. |
 | `npm run ci` | Type check, QA at RUNS=150, unit tests and the production build. |
 | `npm run build` | Strict type-check and production build. |
@@ -188,6 +189,8 @@ Status at publication: QA 0 errors / 0 warnings at RUNS=600; all 36 widgets rend
 
 Status after v2 milestone 1 (November 2026): QA reports 0 errors and 0 warnings at RUNS=600 with the K–5 feedback rules. All 156,600 generated K–5 problems carry a hint and a worked explanation, and all 246,699 of their distractors are tagged. 590 unit tests and 30 e2e tests pass.
 
+Status after the v2 milestone 2 feedback pass (November 2026): QA reports 0 errors and 0 warnings at RUNS=600 with the feedback rules applied to every grade. All 365,400 generated problems carry a hint and a worked explanation (156,600 in K–5, 97,200 in grades 6–8, 111,600 in grades 9–12), and all 491,757 distractors are tagged (246,699, 104,981 and 140,077). 1,290 unit tests and 30 e2e tests pass.
+
 ---
 
 ## 7. Known limitations
@@ -195,8 +198,9 @@ Status after v2 milestone 1 (November 2026): QA reports 0 errors and 0 warnings 
 - Progress is stored only in the browser on one device; there are no accounts, classes or teacher view.
 - English only. Read-aloud quality depends on the voices the browser provides.
 - The content and difficulty levels were written by design, not yet tuned with real learners; there are no learning analytics.
-- Feedback depth is complete in Kindergarten–Grade 5 but still varies in grades 6–12: at RUNS=600 about 19% of grade 6–8 problems and 9% of grade 9–12 problems carry a worked explanation, 2–4% offer a hint, and their distractors are not tagged with misconceptions yet (milestone 2).
-- Misconception notes exist only for multiple-choice distractors. Typed answers and number-line placements get the worked explanation but no targeted note.
+- Every generated problem has a hint and a worked explanation, and every distractor is tagged, but QA can only check that they exist, have at least two steps and do not give the answer away. A math teacher has not reviewed the wording yet.
+- Misconception notes exist only for multiple-choice distractors. Typed answers and number-line placements get the worked explanation but no targeted note. More than half of grade 6–12 problems (about 55–58%) are typed, so their wrong answers get the explanation only.
+- A misconception note explains the faulty idea in general terms; the worked explanation below it uses the problem's own numbers.
 - Some fine-grained interactives (constructions, drag handles) are harder to use with a finger on small phones.
 - Proof and open-ended reasoning are explained, but answers are always numeric, choice or placement; the game cannot assess a written argument.
 

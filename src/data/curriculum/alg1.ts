@@ -1,7 +1,8 @@
 /** Algebra I — Variable Vale. Stage 4 (Theorist): symbol → visual → proof → model. */
 import { def, W, story, hands, visual, symbol, pattern, model, proof } from '../builder';
-import { mc, num } from '../../challenges/problem';
-import { Frac, round, expr } from '../../core/frac';
+import { mc, num, tag, tags, steps } from '../../challenges/problem';
+import { Frac, round, expr, gcd, fmt, num as n2 } from '../../core/frac';
+import { P, xm, xmi, plus, undo, solveSteps } from './explain';
 import type { Concept } from '../types';
 
 const concepts: Concept[] = [
@@ -29,14 +30,24 @@ const concepts: Concept[] = [
       const a = r.int(2, 9);
       const b = r.nz(-9, 9);
       const c = r.nz(-9, 9);
-      if (L === 1) return mc(`In $${expr([a, 'x^2'], [b, 'x'], [c, ''])}$, what is the coefficient of $x$?`, b, [a, c, -b]);
+      if (L === 1)
+        return mc(`In $${expr([a, 'x^2'], [b, 'x'], [c, ''])}$, what is the coefficient of $x$?`, b, [tag(a, 'coefficient-wrong-term'), tag(c, 'coefficient-wrong-term'), tag(-b, 'sign-slip')], {
+          hint: 'The coefficient of x is the number multiplying x itself (not $x^2$), sign included.',
+          explain: steps(`The terms are $${expr([a, 'x^2'])}$, $${expr([b, 'x'])}$ and $${c}$.`, `The x-term is $${expr([b, 'x'])}$, so the coefficient of x is **${fmt(b)}**.`),
+        });
       if (L === 2) {
         const k = r.int(2, 9);
-        return mc(`Which is equivalent to $x^2 - ${k * k}$?`, `$(x - ${k})(x + ${k})$`, [`$(x - ${k})^2$`, `$(x + ${k})^2$`, `$(x - ${k * k})(x + 1)$`]);
+        return mc(`Which is equivalent to $x^2 - ${k * k}$?`, `$(x - ${k})(x + ${k})$`, [tag(`$(x - ${k})^2$`, 'diff-squares-as-square'), tag(`$(x + ${k})^2$`, 'diff-squares-as-square'), tag(`$(x - ${k * k})(x + 1)$`, 'factor-sum-product')], {
+          hint: `${k * k} is a perfect square. Which pattern looks like $a^2 - b^2$?`,
+          explain: steps(`$x^2 - ${k * k} = x^2 - ${k}^2$ is a difference of squares.`, `$a^2 - b^2 = (a - b)(a + b)$, so $x^2 - ${k * k} = (x - ${k})(x + ${k})$.`, `Check: the middle terms $${k}x - ${k}x$ cancel, leaving $x^2 - ${k * k}$ ✓`),
+        });
       }
       const p = r.pick([100, 500, 1000, 2000]);
       const rate = r.pick([2, 3, 5, 8]);
-      return mc(`In $A = ${p}(1.0${rate})^t$, what does $1.0${rate}$ represent?`, `growth by ${rate}% each period`, [`starting amount`, `${rate} periods`, `growth by ${rate * 10}% each period`]);
+      return mc(`In $A = ${p}(1.0${rate})^t$, what does $1.0${rate}$ represent?`, `growth by ${rate}% each period`, [tag('the starting amount', 'growth-factor-meaning'), tag(`${rate} periods`, 'growth-factor-meaning'), tag(`growth by ${rate * 10}% each period`, 'growth-rate-decimal')], {
+        hint: `Which part gets multiplied again every period? Write $1.0${rate}$ as $1 + 0.0${rate}$.`,
+        explain: steps(`${p} is the starting amount and t counts the periods.`, `Each period multiplies by $1.0${rate} = 1 + 0.0${rate}$: the amount plus ${rate}% of it.`, `So $1.0${rate}$ means **growth by ${rate}% each period**.`),
+      });
     },
   }),
 
@@ -62,20 +73,33 @@ const concepts: Concept[] = [
       const x = r.int(-10, 12);
       const a = r.nz(-8, 8);
       const b = r.int(-20, 20);
-      const c = r.nz(-6, 6) === a ? a + 1 : r.nz(-6, 6);
-      if (L === 1) return num(`Solve: $${expr([a, 'x'], [b, ''])} = ${a * x + b}$`, x);
+      if (L === 1)
+        return num(`Solve: $${expr([a, 'x'], [b, ''])} = ${a * x + b}$`, x, {
+          hint: 'Each step must keep the equation balanced: undo the constant term first, then the coefficient.',
+          explain: steps(...solveSteps(a, b, a * x + b), `Check: $${expr([a, `(${x})`], [b, ''])} = ${a * x + b}$ ✓`),
+        });
       if (L === 2) {
         const k = r.int(2, 5);
         const d = r.int(1, 6);
-        return num(`Solve: $${k}(x - ${d}) + ${c}x = ${k * (x - d) + c * x}$`, x);
+        let c = r.nz(-6, 6);
+        if (k + c === 0) c += 1;
+        const rhs = k * (x - d) + c * x;
+        return num(`Solve: $${k}(x - ${d}) ${c < 0 ? '-' : '+'} ${Math.abs(c) === 1 ? '' : Math.abs(c)}x = ${rhs}$`, x, {
+          hint: 'Distribute first, then combine the x-terms, then solve.',
+          explain: steps(`Distribute: $${expr([k, 'x'], [-k * d, ''], [c, 'x'])} = ${rhs}$.`, `Combine like terms: $${expr([k + c, 'x'], [-k * d, ''])} = ${rhs}$.`, ...solveSteps(k + c, -k * d, rhs)),
+        });
       }
       const q = r.pick([
-        ['Solve $A = \\tfrac12 bh$ for $h$.', '$h = \\frac{2A}{b}$', ['$h = \\frac{A}{2b}$', '$h = 2Ab$', '$h = \\frac{b}{2A}$']],
-        ['Solve $P = 2\\ell + 2w$ for $w$.', '$w = \\frac{P - 2\\ell}{2}$', ['$w = P - 2\\ell$', '$w = \\frac{P}{2} - 2\\ell$', '$w = 2P - \\ell$']],
-        ['Solve $y = mx + b$ for $x$.', '$x = \\frac{y - b}{m}$', ['$x = \\frac{y}{m} - b$', '$x = m(y - b)$', '$x = \\frac{y + b}{m}$']],
-        ['Solve $v = u + at$ for $a$.', '$a = \\frac{v - u}{t}$', ['$a = \\frac{v + u}{t}$', '$a = (v - u)t$', '$a = v - ut$']],
-      ] as [string, string, string[]][]);
-      return mc(q[0], q[1], q[2]);
+        ['Solve $A = \\tfrac12 bh$ for $h$.', '$h = \\frac{2A}{b}$', [tag('$h = \\frac{A}{2b}$', 'undo-operation'), tag('$h = 2Ab$', 'undo-operation'), tag('$h = \\frac{b}{2A}$', 'undo-operation')], ['Multiply both sides by 2: $2A = bh$.', 'Divide both sides by $b$: $h = \\frac{2A}{b}$.']],
+        ['Solve $P = 2\\ell + 2w$ for $w$.', '$w = \\frac{P - 2\\ell}{2}$', [tag('$w = P - 2\\ell$', 'undo-operation'), tag('$w = \\frac{P}{2} - 2\\ell$', 'divide-one-term'), tag('$w = 2P - \\ell$', 'undo-operation')], ['Subtract $2\\ell$ from both sides: $P - 2\\ell = 2w$.', 'Divide both sides by 2: $w = \\frac{P - 2\\ell}{2}$.']],
+        ['Solve $y = mx + b$ for $x$.', '$x = \\frac{y - b}{m}$', [tag('$x = \\frac{y}{m} - b$', 'undo-order'), tag('$x = m(y - b)$', 'undo-operation'), tag('$x = \\frac{y + b}{m}$', 'undo-operation')], ['Subtract $b$ from both sides: $y - b = mx$.', 'Divide both sides by $m$: $x = \\frac{y - b}{m}$.']],
+        ['Solve $v = u + at$ for $a$.', '$a = \\frac{v - u}{t}$', [tag('$a = \\frac{v + u}{t}$', 'undo-operation'), tag('$a = (v - u)t$', 'undo-operation'), tag('$a = \\frac{v}{t} - u$', 'undo-order')], ['Subtract $u$ from both sides: $v - u = at$.', 'Divide both sides by $t$: $a = \\frac{v - u}{t}$.']],
+        ['Solve $F = \\tfrac95 C + 32$ for $C$.', '$C = \\tfrac59(F - 32)$', [tag('$C = \\tfrac59 F - 32$', 'undo-order'), tag('$C = \\tfrac95(F - 32)$', 'undo-operation'), tag('$C = \\tfrac59(F + 32)$', 'undo-operation')], ['Subtract 32 from both sides: $F - 32 = \\tfrac95 C$.', 'Multiply both sides by the reciprocal $\\tfrac59$: $C = \\tfrac59(F - 32)$.']],
+      ] as [string, string, ReturnType<typeof tag>[], string[]][]);
+      return mc(q[0], q[1], q[2], {
+        hint: 'Treat the other letters like numbers. Undo what is done to the target letter, in reverse order.',
+        explain: steps(...q[3]),
+      });
     },
   }),
 
@@ -101,18 +125,33 @@ const concepts: Concept[] = [
       const a = r.int(2, 6);
       const x = r.int(-6, 8);
       const b = r.int(-10, 10);
-      if (L === 1) return mc(`Solve: $${a}x + ${b} \\ge ${a * x + b}$`, `$x \\ge ${x}$`, [`$x \\le ${x}$`, `$x > ${x}$`, `$x \\ge ${x + a}$`]);
+      const lhs = `${a}x${plus(b)}`;
+      const first = b === 0 ? null : `${undo(b)} ${Math.abs(b)}`;
+      if (L === 1)
+        return mc(`Solve: $${lhs} \\ge ${a * x + b}$`, `$x \\ge ${x}$`, [tag(`$x \\le ${x}$`, 'inequality-flip-unneeded'), tag(`$x > ${x}$`, 'inequality-endpoint'), tag(`$x \\ge ${a * x}$`, 'undo-operation')], {
+          hint: 'Solve it like an equation. Dividing by a positive number keeps the direction of the inequality.',
+          explain: steps(first ? `${first} on both sides: $${a}x \\ge ${a * x}$.` : 'There is no constant term to undo.', `Divide both sides by ${a} (positive, so $\\ge$ stays): $x \\ge ${x}$.`),
+        });
       if (L === 2) {
         const lo = r.int(-8, 0);
         const hi = r.int(2, 9);
-        return mc(`Solve: $${lo * a + b} < ${a}x + ${b} \\le ${hi * a + b}$`, `$${lo} < x \\le ${hi}$`, [`$${lo} \\le x < ${hi}$`, `$x < ${lo}$ or $x \\ge ${hi}$`, `$${lo * a} < x \\le ${hi * a}$`]);
+        return mc(`Solve: $${lo * a + b} < ${lhs} \\le ${hi * a + b}$`, `$${lo} < x \\le ${hi}$`, [tag(`$${lo} \\le x < ${hi}$`, 'inequality-endpoint'), tag(`$x < ${lo}$ or $x \\ge ${hi}$`, 'compound-and-or'), tag(`$${lo * a} < x \\le ${hi * a}$`, 'compound-all-parts')], {
+          hint: 'Do the same step to all three parts: undo the constant, then divide every part.',
+          explain: steps(first ? `${first} in all three parts: $${lo * a} < ${a}x \\le ${hi * a}$.` : 'There is no constant term to undo.', `Divide all three parts by ${a}: $${lo} < x \\le ${hi}$. The signs stay as they were, because ${a} is positive.`),
+        });
       }
       const m = r.nz(-3, 3);
       const k = r.int(-4, 4);
       const px = r.int(-4, 4);
       const py = r.int(-6, 6);
-      const ok = py > m * px + k;
-      return mc(`Is $(${px}, ${py})$ a solution of $y > ${expr([m, 'x'], [k, ''])}$?`, ok ? 'Yes' : 'No', [ok ? 'No' : 'Yes'], { keep: true, explain: `${py} ${ok ? '>' : '≤'} ${m * px + k}.` });
+      const rhs = m * px + k;
+      const ok = py > rhs;
+      const ans = ok ? 'Yes' : 'No';
+      return mc(`Is $(${px}, ${py})$ a solution of $y > ${expr([m, 'x'], [k, ''])}$?`, ans, ['Yes', 'No'].map((v) => (v === ans ? v : tag(v, py === rhs ? 'inequality-endpoint' : 'test-point'))), {
+        keep: true,
+        hint: 'Substitute the x-value into the right side, then compare the result with the y-value.',
+        explain: steps(`At $x = ${px}$: $${expr([m, `(${px})`], [k, ''])} = ${rhs}$.`, ok ? `$${py} > ${rhs}$, so **yes**: the point is above the boundary line.` : py === rhs ? `$${py} = ${rhs}$: the point is on the dashed boundary line, and > does not include it, so **no**.` : `$${py} < ${rhs}$, so **no**: the point is below the boundary line.`),
+      });
     },
   }),
 
@@ -140,10 +179,21 @@ const concepts: Concept[] = [
       const a = r.int(1, 5);
       const b = r.int(-9, 9);
       const x = r.int(-5, 6);
-      if (L === 1) return num(`If $f(x) = ${expr([a, 'x'], [b, ''])}$, find $f(${x})$.`, a * x + b);
-      if (L === 2) return num(`If $g(x) = x^2 ${b < 0 ? '-' : '+'} ${Math.abs(b)}$, find $g(${x})$.`, x * x + b);
+      if (L === 1)
+        return num(`If $f(x) = ${expr([a, 'x'], [b, ''])}$, find $f(${x})$.`, a * x + b, {
+          hint: `$f(${x})$ means: replace every x in the rule with ${x}.`,
+          explain: steps(`$f(${x}) = ${expr([a, `(${x})`], [b, ''])}$.`, `$= ${a * x}${plus(b)} = ${a * x + b}$.`),
+        });
+      if (L === 2)
+        return num(`If $g(x) = ${expr([1, 'x^2'], [b, ''])}$, find $g(${x})$.`, x * x + b, {
+          hint: `Replace x with ${x}. Square it first: a negative number squared is positive.`,
+          explain: steps(`$g(${x}) = ${P(x)}^2${plus(b)}$.`, `$${P(x)}^2 = ${x * x}$, so $g(${x}) = ${x * x}${plus(b)} = ${x * x + b}$.`),
+        });
       const k = r.int(1, 9);
-      return mc(`What is the domain of $h(x) = \\dfrac{1}{x - ${k}}$?`, `all reals except ${k}`, [`all reals except ${-k}`, `$x > ${k}$`, 'all real numbers']);
+      return mc(`What is the domain of $h(x) = \\dfrac{1}{x - ${k}}$?`, `all reals except ${k}`, [tag(`all reals except ${-k}`, 'shift-sign'), tag(`$x > ${k}$`, 'zero-denominator'), tag('all real numbers', 'zero-denominator')], {
+        hint: 'Which input would make the denominator zero?',
+        explain: steps(`The denominator $x - ${k}$ is zero when $x = ${k}$, and nothing can be divided by zero.`, `Every other real number works, so the domain is **all reals except ${k}**.`),
+      });
     },
   }),
 
@@ -171,16 +221,27 @@ const concepts: Concept[] = [
       const x1 = r.int(-4, 4);
       const y1 = r.int(-6, 6);
       const b = y1 - m * x1;
-      if (L === 1) return num(`A line has slope ${m} and passes through $(${x1}, ${y1})$. What is its $y$-intercept?`, b);
+      if (L === 1)
+        return num(`A line has slope ${m} and passes through $(${x1}, ${y1})$. What is its $y$-intercept?`, b, {
+          hint: 'Use $y = mx + b$: substitute the point and the slope, then solve for b.',
+          explain: steps(`$${y1} = ${P(m)} \\cdot ${P(x1)} + b$, so $${y1} = ${m * x1} + b$.`, `$b = ${y1} - ${P(m * x1)} = ${b}$.`),
+        });
       if (L === 2) {
         const A = r.int(1, 6);
         const B = r.int(1, 6);
         const C = A * B * r.int(1, 4);
-        return num(`What is the $x$-intercept of $${A}x + ${B}y = ${C}$?`, C / A, { tol: 0.01 });
+        return num(`What is the $x$-intercept of $${A === 1 ? '' : A}x + ${B === 1 ? '' : B}y = ${C}$?`, C / A, {
+          tol: 0.01,
+          hint: 'The x-intercept is on the x-axis, where y = 0.',
+          explain: steps(`Set $y = 0$: $${A === 1 ? '' : A}x = ${C}$.`, `$x = \\frac{${C}}{${A}} = ${n2(C / A)}$.`),
+        });
       }
       const rate = r.pick([15, 20, 25, 40]);
       const start = r.pick([50, 100, 150, 200]);
-      return mc(`A gym charges \\$${start} to join plus \\$${rate} per month. Which model gives total cost $C$ after $n$ months?`, `$C = ${rate}n + ${start}$`, [`$C = ${start}n + ${rate}$`, `$C = ${rate + start}n$`, `$C = ${rate}(n + ${start})$`]);
+      return mc(`A gym charges \\$${start} to join plus \\$${rate} per month. Which model gives total cost $C$ after $n$ months?`, `$C = ${rate}n + ${start}$`, [tag(`$C = ${start}n + ${rate}$`, 'slope-intercept-swap'), tag(`$C = ${rate + start}n$`, 'fixed-vs-rate'), tag(`$C = ${rate}(n + ${start})$`, 'fixed-vs-rate')], {
+        hint: 'Which amount is paid once, and which is paid every month?',
+        explain: steps(`The \\$${start} joining fee is paid once: it is the constant term.`, `The \\$${rate} per month is the rate: it multiplies n.`, `So $C = ${rate}n + ${start}$.`),
+      });
     },
   }),
 
@@ -215,11 +276,25 @@ const concepts: Concept[] = [
       const c1 = a1 * x + b1 * y;
       const c2 = a2 * x + b2 * y;
       const eq = (a: number, b: number, c: number) => `${expr([a, 'x'], [b, 'y'])} = ${c}`;
-      if (L === 1) return num(`Solve for $x$: $x + y = ${x + y}$ and $x - y = ${x - y}$`, x);
-      if (L === 2) return num(`Solve for $y$: $${eq(a1, b1, c1)}$ and $${eq(a2, b2, c2)}$`, y);
+      if (L === 1)
+        return num(`Solve for $x$: $x + y = ${x + y}$ and $x - y = ${x - y}$`, x, {
+          hint: 'Add the two equations: the y-terms cancel.',
+          explain: steps(`Add: $(x + y) + (x - y) = ${x + y} + ${P(x - y)}$, so $2x = ${2 * x}$.`, `Divide by 2: $x = ${x}$.`),
+        });
+      if (L === 2) {
+        const det = b1 * a2 - a1 * b2;
+        const rhs = c1 * a2 - c2 * a1;
+        return num(`Solve for $y$: $${eq(a1, b1, c1)}$ and $${eq(a2, b2, c2)}$`, y, {
+          hint: 'Eliminate x: multiply the equations so their x-coefficients match, then subtract one from the other.',
+          explain: steps(`Multiply the first equation by $${a2}$ and the second by $${a1}$: both x-terms become $${a1 * a2}x$.`, `Subtract the second from the first: the x-terms cancel, leaving $${det === 1 ? '' : det === -1 ? '-' : det}y = ${rhs}$.`, det === 1 ? `So $y = ${y}$.` : `Divide by $${det}$: $y = ${y}$.`),
+        });
+      }
       const A = r.int(40, 120);
       const S = r.int(40, 120);
-      return num(`${A + S} tickets sold: adults \\$9, students \\$6, total \\$${9 * A + 6 * S}. How many adult tickets?`, A);
+      return num(`${A + S} tickets sold: adults \\$9, students \\$6, total \\$${9 * A + 6 * S}. How many adult tickets?`, A, {
+        hint: 'Let a = adult tickets and s = student tickets. Write one equation for the count and one for the money.',
+        explain: steps(`$a + s = ${A + S}$ and $9a + 6s = ${9 * A + 6 * S}$.`, `Multiply the first by 6: $6a + 6s = ${6 * (A + S)}$. Subtract it from the second: $3a = ${3 * A}$.`, `So $a = ${A}$ adult tickets (and ${S} student tickets).`),
+      });
     },
   }),
 
@@ -249,11 +324,26 @@ const concepts: Concept[] = [
       if (L === 1) {
         const c = r.nz(-6, 6);
         const d = r.nz(-6, 6);
-        return mc(`$(${expr([1, 'x^2'], [a, 'x'], [b, ''])}) + (${expr([2, 'x^2'], [c, 'x'], [d, ''])}) = \\,?$`, `$${expr([3, 'x^2'], [a + c, 'x'], [b + d, ''])}$`, [`$${expr([3, 'x^2'], [a + c, 'x'], [b - d, ''])}$`, `$${expr([2, 'x^2'], [a + c, 'x'], [b + d, ''])}$`, `$${expr([3, 'x^4'], [a + c, 'x^2'], [b + d, ''])}$`]);
+        const sum = expr([3, 'x^2'], [a + c, 'x'], [b + d, '']);
+        return mc(`$(${expr([1, 'x^2'], [a, 'x'], [b, ''])}) + (${expr([2, 'x^2'], [c, 'x'], [d, ''])}) = \\,?$`, `$${sum}$`, [tag(`$${expr([3, 'x^2'], [a + c, 'x'], [b - d, ''])}$`, 'sign-slip'), tag(`$${expr([2, 'x^2'], [a + c, 'x'], [b + d, ''])}$`, 'hidden-coefficient-one'), tag(`$${expr([3, 'x^4'], [a + c, 'x^2'], [b + d, ''])}$`, 'add-exponents')], {
+          hint: 'Combine like terms: $x^2$ with $x^2$, x with x, numbers with numbers. Exponents do not change when you add.',
+          explain: steps('$x^2 + 2x^2 = 3x^2$ (the first $x^2$ has coefficient 1).', `$${expr([a, 'x'], [c, 'x'])} = ${expr([a + c, 'x'])}$ and $${expr([b, ''], [d, ''])} = ${b + d}$.`, `The sum is $${sum}$.`),
+        });
       }
-      if (L === 2) return mc(`$(x ${a < 0 ? '-' : '+'} ${Math.abs(a)})(x ${b < 0 ? '-' : '+'} ${Math.abs(b)}) = \\,?$`, `$${expr([1, 'x^2'], [a + b, 'x'], [a * b, ''])}$`, [`$${expr([1, 'x^2'], [a * b, 'x'], [a + b, ''])}$`, `$${expr([1, 'x^2'], [a * b, ''])}$`, `$${expr([1, 'x^2'], [a + b, 'x'], [-a * b, ''])}$`]);
+      if (L === 2) {
+        const prod = expr([1, 'x^2'], [a + b, 'x'], [a * b, '']);
+        return mc(`$${xm(-a)}${xm(-b)} = \\,?$`, `$${prod}$`, [tag(`$${expr([1, 'x^2'], [a * b, 'x'], [a + b, ''])}$`, 'foil-swap'), tag(`$${expr([1, 'x^2'], [a * b, ''])}$`, 'foil-missing-middle'), tag(`$${expr([1, 'x^2'], [a + b, 'x'], [-a * b, ''])}$`, 'sign-rules')], {
+          hint: 'Multiply each term of the first binomial by each term of the second, then combine like terms.',
+          explain: steps(`Firsts: $x \\cdot x = x^2$. Outer and inner: $${expr([b, 'x'])}$ and $${expr([a, 'x'])}$, which combine to $${expr([a + b, 'x'])}$.`, `Lasts: $${P(a)} \\cdot ${P(b)} = ${a * b}$.`, `So the product is $${prod}$.`),
+        });
+      }
       const p = r.int(2, 4);
-      return mc(`$(${p}x + ${Math.abs(a)})^2 = \\,?$`, `$${expr([p * p, 'x^2'], [2 * p * Math.abs(a), 'x'], [a * a, ''])}$`, [`$${expr([p * p, 'x^2'], [a * a, ''])}$`, `$${expr([p * p, 'x^2'], [p * Math.abs(a), 'x'], [a * a, ''])}$`, `$${expr([2 * p, 'x^2'], [2 * p * Math.abs(a), 'x'], [a * a, ''])}$`]);
+      const A = Math.abs(a);
+      const sq = expr([p * p, 'x^2'], [2 * p * A, 'x'], [A * A, '']);
+      return mc(`$(${p}x + ${A})^2 = \\,?$`, `$${sq}$`, [tag(`$${expr([p * p, 'x^2'], [A * A, ''])}$`, 'square-of-sum'), tag(`$${expr([p * p, 'x^2'], [p * A, 'x'], [A * A, ''])}$`, 'square-middle-term'), tag(`$${expr([2 * p, 'x^2'], [2 * p * A, 'x'], [A * A, ''])}$`, 'power-as-product')], {
+        hint: 'Write the square as a product of two equal binomials and multiply it out.',
+        explain: steps(`$(${p}x + ${A})^2 = (${p}x + ${A})(${p}x + ${A})$.`, `$= ${p * p}x^2 + ${p * A}x + ${p * A}x + ${A * A}$.`, `$= ${sq}$: the middle term appears twice.`),
+      });
     },
   }),
 
@@ -280,12 +370,31 @@ const concepts: Concept[] = [
       const p = r.nz(-8, 8);
       let q = r.nz(-8, 8);
       if (L === 1) q = Math.abs(q);
-      const P = L === 1 ? Math.abs(p) : p;
+      const Pp = L === 1 ? Math.abs(p) : p;
       const fmtB = (v: number) => `(x ${v < 0 ? '-' : '+'} ${Math.abs(v)})`;
-      if (L <= 2) return mc(`Factor: $${expr([1, 'x^2'], [P + q, 'x'], [P * q, ''])}$`, `$${fmtB(P)}${fmtB(q)}$`, [`$${fmtB(-P)}${fmtB(-q)}$`, `$${fmtB(P)}${fmtB(-q)}$`, `$${fmtB(P * q)}${fmtB(1)}$`].filter((s) => s !== `$${fmtB(P)}${fmtB(q)}$` && s !== `$${fmtB(q)}${fmtB(P)}$`));
-      const k = r.int(2, 12);
+      if (L <= 2) {
+        // A pair (u, v) equal to {Pp, q} in either order is the answer itself, so it never appears as a distractor.
+        const same = (u: number, v: number) => (u === Pp && v === q) || (u === q && v === Pp);
+        const wrong = [
+          [-Pp, -q, 'factor-signs'],
+          [Pp, -q, 'factor-signs'],
+          [-Pp, q, 'factor-signs'],
+          [Pp * q, 1, 'factor-sum-product'],
+        ] as const;
+        const tri = expr([1, 'x^2'], [Pp + q, 'x'], [Pp * q, '']);
+        return mc(`Factor: $${tri}$`, `$${fmtB(Pp)}${fmtB(q)}$`, wrong.filter(([u, v]) => !same(u, v)).map(([u, v, m]) => tag(`$${fmtB(u)}${fmtB(v)}$`, m)), {
+          hint: `Find two numbers that multiply to ${Pp * q} and add to ${Pp + q}.`,
+          explain: steps(`We need two numbers with product ${Pp * q} and sum ${Pp + q}.`, `${Pp} and ${q} work: $${P(Pp)} \\times ${P(q)} = ${Pp * q}$ and $${P(Pp)} + ${P(q)} = ${Pp + q}$.`, `So $${tri} = ${fmtB(Pp)}${fmtB(q)}$. Expand to check.`),
+        });
+      }
+      let k = r.int(2, 12);
       const a = r.int(1, 3);
-      return mc(`Factor completely: $${a * a}x^2 - ${k * k}$`, `$(${a === 1 ? '' : a}x - ${k})(${a === 1 ? '' : a}x + ${k})$`, [`$(${a === 1 ? '' : a}x - ${k})^2$`, `$(${a * a}x - ${k})(x + ${k})$`, `$(${a === 1 ? '' : a}x + ${k})^2$`]);
+      while (gcd(a, k) > 1) k++;
+      const A = a === 1 ? '' : String(a);
+      return mc(`Factor completely: $${a === 1 ? '' : a * a}x^2 - ${k * k}$`, `$(${A}x - ${k})(${A}x + ${k})$`, [tag(`$(${A}x - ${k})^2$`, 'diff-squares-as-square'), tag(`$(${A}x + ${k})^2$`, 'diff-squares-as-square'), a > 1 ? tag(`$(${a * a}x - ${k})(x + ${k})$`, 'factor-sum-product') : tag(`$(x - ${k * k})(x + 1)$`, 'factor-sum-product')], {
+        hint: 'Both terms are perfect squares, with a minus sign between them.',
+        explain: steps(`$${a === 1 ? '' : a * a}x^2 = (${A}x)^2$ and $${k * k} = ${k}^2$.`, `Difference of squares: $(${A}x)^2 - ${k}^2 = (${A}x - ${k})(${A}x + ${k})$.`, 'Check: the middle terms cancel when you expand.'),
+      });
     },
   }),
 
@@ -313,11 +422,24 @@ const concepts: Concept[] = [
       const a = r.pick([-3, -2, -1, 1, 2, 3]);
       const h = r.nz(-5, 5);
       const k = r.nz(-8, 8);
-      if (L === 1) return mc(`What is the vertex of $y = ${a === 1 ? '' : a === -1 ? '-' : a}(x ${h < 0 ? '+' : '-'} ${Math.abs(h)})^2 ${k < 0 ? '-' : '+'} ${Math.abs(k)}$?`, `(${h}, ${k})`, [`(${-h}, ${k})`, `(${h}, ${-k})`, `(${k}, ${h})`].filter((s) => s !== `(${h}, ${k})`));
+      if (L === 1)
+        return mc(`What is the vertex of $y = ${a === 1 ? '' : a === -1 ? '-' : a}${xm(h)}^2${plus(k)}$?`, `(${h}, ${k})`, [tag(`(${-h}, ${k})`, 'shift-sign'), tag(`(${h}, ${-k})`, 'shift-sign'), tag(`(${k}, ${h})`, 'xy-order')], {
+          hint: 'Vertex form $a(x - h)^2 + k$ has vertex $(h, k)$. Read h from inside the parentheses carefully.',
+          explain: steps(`Match $a(x - h)^2 + k$: $${xm(h)}$ means $h = ${h}$, because it is zero at $x = ${h}$.`, `The constant added outside keeps its sign: $k = ${k}$.`, `So the vertex is **(${h}, ${k})**.`),
+        });
       const b = -2 * a * h;
       const c = a * h * h + k;
-      if (L === 2) return num(`Axis of symmetry of $y = ${expr([a, 'x^2'], [b, 'x'], [c, ''])}$: $x = \\,?$`, h);
-      return num(`What is the ${a < 0 ? 'maximum' : 'minimum'} value of $y = ${expr([a, 'x^2'], [b, 'x'], [c, ''])}$?`, k, { hint: 'Find the vertex: x = −b/(2a).' });
+      const std = expr([a, 'x^2'], [b, 'x'], [c, '']);
+      const axis = `$x = -\\frac{b}{2a} = -\\frac{${b}}{2 \\cdot ${P(a)}} = ${h}$`;
+      if (L === 2)
+        return num(`Axis of symmetry of $y = ${std}$: $x = \\,?$`, h, {
+          hint: 'The axis of symmetry of $ax^2 + bx + c$ is $x = -\\frac{b}{2a}$.',
+          explain: steps(`Here $a = ${a}$ and $b = ${b}$.`, `${axis}.`),
+        });
+      return num(`What is the ${a < 0 ? 'maximum' : 'minimum'} value of $y = ${std}$?`, k, {
+        hint: 'The extreme value is at the vertex. Find its x with $x = -\\frac{b}{2a}$, then substitute.',
+        explain: steps(`Vertex x: ${axis}.`, `$y = ${P(a)}(${P(h)})^2 + ${P(b)}(${P(h)}) + ${P(c)} = ${k}$.`, `Since $a ${a < 0 ? '< 0' : '> 0'}$, the parabola opens ${a < 0 ? 'down' : 'up'}, so the ${a < 0 ? 'maximum' : 'minimum'} is **${k}**.`),
+      });
     },
   }),
 
@@ -348,15 +470,40 @@ const concepts: Concept[] = [
       const c = p * q;
       if (L === 1) {
         const k = r.int(2, 12);
-        return num(`Solve $x^2 = ${k * k}$. Enter the **positive** solution.`, k);
+        return num(`Solve $x^2 = ${k * k}$. Enter the **positive** solution.`, k, {
+          hint: 'Take the square root of both sides. Remember there are two square roots, one positive and one negative.',
+          explain: steps(`$x = \\pm\\sqrt{${k * k}} = \\pm ${k}$.`, `The positive solution is **${k}** (the other is $-${k}$).`),
+        });
       }
-      if (L === 2) return num(`Solve $${expr([1, 'x^2'], [b, 'x'], [c, ''])} = 0$. Enter the **larger** solution.`, Math.max(p, q));
+      if (L === 2) {
+        const tri = expr([1, 'x^2'], [b, 'x'], [c, '']);
+        return num(`Solve $${tri} = 0$. Enter the **larger** solution.`, Math.max(p, q), {
+          hint: `Factor: find two numbers that multiply to ${c} and add to ${b}.`,
+          explain: steps(`$${tri} = ${xm(p)}${xm(q)}$.`, `A product is zero only if a factor is zero: $x = ${p}$ or $x = ${q}$.`, `The larger solution is **${Math.max(p, q)}**.`),
+        });
+      }
+      // Choose the number of real solutions first so 0, 1 and 2 are equally common.
+      const t = r.int(0, 2);
       const A = r.int(1, 3);
-      const B = r.int(-9, 9);
-      const C = r.int(-9, 9);
+      let B: number;
+      let C: number;
+      if (t === 1) {
+        const s = r.nz(-4, 4);
+        B = -2 * A * s;
+        C = A * s * s;
+      } else if (t === 2) {
+        B = r.int(-9, 9);
+        C = r.int(-9, -1);
+      } else {
+        B = r.int(-5, 5);
+        C = Math.floor((B * B) / (4 * A)) + r.int(1, 5);
+      }
       const D = B * B - 4 * A * C;
       const ans = D > 0 ? 2 : D === 0 ? 1 : 0;
-      return mc(`How many real solutions does $${expr([A, 'x^2'], [B, 'x'], [C, ''])} = 0$ have?`, ans, [0, 1, 2].filter((v) => v !== ans), { explain: `Discriminant $b^2 - 4ac = ${D}$.` });
+      return mc(`How many real solutions does $${expr([A, 'x^2'], [B, 'x'], [C, ''])} = 0$ have?`, ans, [0, 1, 2].filter((v) => v !== ans).map((v) => tag(v, 'discriminant-count')), {
+        hint: 'Compute the discriminant $b^2 - 4ac$. Its sign tells how many real solutions there are.',
+        explain: steps(`$a = ${A}$, $b = ${B}$, $c = ${C}$.`, `$b^2 - 4ac = ${B * B} - ${P(4 * A * C)} = ${D}$.`, D > 0 ? 'Positive, so there are **2** real solutions.' : D === 0 ? 'Zero, so there is **1** real solution (a double root).' : 'Negative, so there are **0** real solutions.'),
+      });
     },
   }),
 
@@ -383,14 +530,31 @@ const concepts: Concept[] = [
       const a = r.pick([2, 3, 5, 10, 100]);
       const b = r.pick([2, 3]);
       const x = r.int(2, 5);
-      if (L === 1) return num(`$f(x) = ${a} \\cdot ${b}^x$. Find $f(${x})$.`, a * b ** x);
+      if (L === 1)
+        return num(`$f(x) = ${a} \\cdot ${b}^x$. Find $f(${x})$.`, a * b ** x, {
+          hint: 'Exponents come first: work out the power, then multiply by the starting value.',
+          explain: steps(`$${b}^{${x}} = ${b ** x}$.`, `$f(${x}) = ${a} \\cdot ${b ** x} = ${a * b ** x}$.`),
+        });
       if (L === 2) {
         const rate = r.pick([5, 10, 20, 25, 50]);
-        return mc(`A population decreases by ${rate}% per year. What is the decay factor $b$?`, String(1 - rate / 100), [String(1 + rate / 100), String(rate / 100), String(-rate / 100)]);
+        const f = n2(1 - rate / 100);
+        return mc(`A population decreases by ${rate}% per year. What is the decay factor $b$?`, f, [tag(n2(1 + rate / 100), 'growth-decay-factor'), tag(n2(rate / 100), 'rate-vs-factor'), tag(n2(-rate / 100), 'rate-vs-factor')], {
+          hint: `After a ${rate}% decrease, what percent of the population is left?`,
+          explain: steps(`Losing ${rate}% leaves ${100 - rate}% each year.`, `${100 - rate}% = ${f}, so each year multiplies by $b = ${f}$.`),
+        });
       }
       const t = r.pick([[3, 6, 12, 24], [5, 15, 45, 135], [80, 40, 20, 10], [2, 5, 8, 11]]);
       const lin = t[1] - t[0] === t[2] - t[1];
-      return mc(`Table: ${t.join(', ')}. Linear or exponential?`, lin ? 'linear' : 'exponential', [lin ? 'exponential' : 'linear', 'neither'], { keep: true });
+      const ans = lin ? 'linear' : 'exponential';
+      const diffs = t.slice(1).map((v, i) => v - t[i]);
+      const ratios = t.slice(1).map((v, i) => n2(v / t[i]));
+      return mc(`Table: ${t.join(', ')}. Linear or exponential?`, ans, [lin ? 'exponential' : 'linear', 'neither'].map((v) => tag(v, 'linear-vs-exponential')), {
+        keep: true,
+        hint: 'Check the differences between neighboring terms, then their ratios.',
+        explain: lin
+          ? steps(`Differences: ${diffs.join(', ')}. They are all the same.`, 'Equal differences mean **linear**: the same amount is added each step.')
+          : steps(`Differences: ${diffs.join(', ')} (not equal). Ratios: ${ratios.join(', ')} (all equal).`, 'Equal ratios mean **exponential**: each step multiplies by the same factor.'),
+      });
     },
   }),
 
@@ -414,19 +578,41 @@ const concepts: Concept[] = [
     realWorld: ['Musical scales', 'Compound interest per month', 'Scaling laws in biology'],
     explore: [W('graph', { fn: 'sqrt' })],
     gen: (r, L) => {
+      const root = (n: number, base: number) => (n === 2 ? `\\sqrt{${base}}` : `\\sqrt[${n}]{${base}}`);
       if (L === 1) {
-        const opts: [string, number][] = [['16^{1/2}', 4], ['27^{1/3}', 3], ['32^{1/5}', 2], ['81^{1/4}', 3], ['64^{1/3}', 4], ['125^{1/3}', 5]];
-        const [e, v] = r.pick(opts);
-        return num(`$${e} = \\,?$`, v);
+        const [base, n, v] = r.pick([
+          [16, 2, 4],
+          [27, 3, 3],
+          [32, 5, 2],
+          [81, 4, 3],
+          [64, 3, 4],
+          [125, 3, 5],
+        ]);
+        return num(`$${base}^{1/${n}} = \\,?$`, v, {
+          hint: `A power of $\\frac{1}{${n}}$ means the ${n === 2 ? 'square' : n === 3 ? 'cube' : `${n}th`} root.`,
+          explain: steps(`$${base}^{1/${n}} = ${root(n, base)}$, because $(${base}^{1/${n}})^{${n}} = ${base}^1$.`, `$${v}^{${n}} = ${base}$, so the answer is ${v}.`),
+        });
       }
       if (L === 2) {
-        const opts: [string, number][] = [['8^{2/3}', 4], ['27^{2/3}', 9], ['16^{3/4}', 8], ['4^{3/2}', 8], ['9^{3/2}', 27], ['32^{2/5}', 4]];
-        const [e, v] = r.pick(opts);
-        return num(`$${e} = \\,?$`, v);
+        const [base, m, n, rt] = r.pick([
+          [8, 2, 3, 2],
+          [27, 2, 3, 3],
+          [16, 3, 4, 2],
+          [4, 3, 2, 2],
+          [9, 3, 2, 3],
+          [32, 2, 5, 2],
+        ]);
+        return num(`$${base}^{${m}/${n}} = \\,?$`, rt ** m, {
+          hint: 'The denominator of the exponent is a root and the numerator is a power. Take the root first.',
+          explain: steps(`$${base}^{${m}/${n}} = (${root(n, base)})^{${m}}$.`, `$${root(n, base)} = ${rt}$.`, `$${rt}^{${m}} = ${rt ** m}$.`),
+        });
       }
       const k = r.pick([2, 3, 5, 6, 7]);
       const s = r.int(2, 6);
-      return mc(`Simplify $\\sqrt{${s * s * k}}$`, `$${s}\\sqrt{${k}}$`, [`$${k}\\sqrt{${s}}$`, `$${s * s}\\sqrt{${k}}$`, `$\\sqrt{${s}}\\sqrt{${k}}$`]);
+      return mc(`Simplify $\\sqrt{${s * s * k}}$`, `$${s}\\sqrt{${k}}$`, tags('radical-simplify', `$${k}\\sqrt{${s}}$`, `$${s * s}\\sqrt{${k}}$`, `$\\sqrt{${s}}\\sqrt{${k}}$`), {
+        hint: 'Look for the largest perfect-square factor of the number under the root.',
+        explain: steps(`$${s * s * k} = ${s * s} \\cdot ${k}$, and ${s * s} is a perfect square.`, `$\\sqrt{${s * s * k}} = \\sqrt{${s * s}} \\cdot \\sqrt{${k}} = ${s}\\sqrt{${k}}$.`),
+      });
     },
   }),
 
@@ -453,9 +639,20 @@ const concepts: Concept[] = [
       const m = r.int(5, 20);
       const d = r.pick([1, 2, 3, 4]);
       const data = [m - d, m - d, m + d, m + d];
-      if (L === 1) return num(`Data: ${data.join(', ')}. Mean?`, m);
-      if (L === 2) return num(`Data: ${data.join(', ')} (mean ${m}). Population standard deviation?`, d);
-      return mc('Which data set has the **larger** standard deviation?', `${m - 10}, ${m}, ${m + 10}`, [`${m - 1}, ${m}, ${m + 1}`, `${m}, ${m}, ${m}`], { explain: 'Values farther from the mean → larger spread.' });
+      if (L === 1)
+        return num(`Data: ${data.join(', ')}. Mean?`, m, {
+          hint: 'Add the values and divide by how many there are.',
+          explain: steps(`Sum: ${data.join(' + ')} = ${4 * m}.`, `Mean: $${4 * m} \\div 4 = ${m}$.`),
+        });
+      if (L === 2)
+        return num(`Data: ${data.join(', ')} (mean ${m}). Population standard deviation?`, d, {
+          hint: 'Find each distance from the mean, square them, average the squares, then take the square root.',
+          explain: steps(`Every value is ${d} away from the mean ${m}.`, `Each squared deviation is $${d}^2 = ${d * d}$, so their average is ${d * d}.`, `$\\sigma = \\sqrt{${d * d}} = ${d}$.`),
+        });
+      return mc('Which data set has the **largest** standard deviation?', `${m - 10}, ${m}, ${m + 10}`, [tag(`${m - 1}, ${m}, ${m + 1}`, 'sd-spread'), tag(`${m}, ${m}, ${m}`, 'sd-spread'), tag(`${m + 50}, ${m + 51}, ${m + 52}`, 'sd-size-not-spread')], {
+        hint: 'Standard deviation measures how far the values sit from their own mean, not how big they are.',
+        explain: steps(`In ${m - 10}, ${m}, ${m + 10} the outer values are 10 away from the mean.`, 'In the other sets every value is within 1 of its mean (or exactly on it), so the first set has the largest standard deviation.'),
+      });
     },
   }),
 
@@ -480,17 +677,33 @@ const concepts: Concept[] = [
     gen: (r, L) => {
       if (L === 1) {
         const rv = r.pick([-0.95, -0.6, -0.1, 0.05, 0.4, 0.92]);
-        const desc = Math.abs(rv) > 0.8 ? `strong ${rv > 0 ? 'positive' : 'negative'}` : Math.abs(rv) > 0.3 ? `moderate ${rv > 0 ? 'positive' : 'negative'}` : 'little or no linear';
-        return mc(`A correlation coefficient of $r = ${rv}$ indicates…`, `${desc} correlation`, ['strong positive correlation', 'strong negative correlation', 'moderate positive correlation', 'little or no linear correlation'].filter((x) => x !== `${desc} correlation`));
+        const size = Math.abs(rv);
+        const desc = size > 0.8 ? `strong ${rv > 0 ? 'positive' : 'negative'}` : size > 0.3 ? `moderate ${rv > 0 ? 'positive' : 'negative'}` : 'little or no linear';
+        return mc(`A correlation coefficient of $r = ${rv}$ indicates…`, `${desc} correlation`, tags('correlation-reading', ...['strong positive correlation', 'strong negative correlation', 'moderate positive correlation', 'little or no linear correlation'].filter((x) => x !== `${desc} correlation`)), {
+          hint: 'The sign of r gives the direction; how close $|r|$ is to 1 gives the strength.',
+          explain: steps(size > 0.3 ? `The sign of $r = ${rv}$ is ${rv > 0 ? 'positive' : 'negative'}, so the direction is ${rv > 0 ? 'positive' : 'negative'}.` : `$r = ${rv}$ is close to 0, so its sign hardly matters.`, `$|r| = ${size}$ is ${size > 0.8 ? 'close to 1: strong' : size > 0.3 ? 'between 0.3 and 0.8: moderate' : 'below 0.3: little or no linear pattern'}.`, `So it shows **${desc} correlation**.`),
+        });
       }
       if (L === 2) {
         const m = r.int(2, 6);
         const b = r.int(5, 30);
         const x = r.int(2, 10);
         const actual = m * x + b + r.nz(-6, 6);
-        return num(`Model $\\hat{y} = ${m}x + ${b}$. At $x = ${x}$ the actual value is ${actual}. Residual?`, actual - (m * x + b));
+        const pred = m * x + b;
+        return num(`Model $\\hat{y} = ${m}x + ${b}$. At $x = ${x}$ the actual value is ${actual}. Residual?`, actual - pred, {
+          hint: 'Residual = actual value − predicted value.',
+          explain: steps(`Predicted: $\\hat{y} = ${m}(${x}) + ${b} = ${pred}$.`, `Residual: $${actual} - ${pred} = ${actual - pred}$ (${actual > pred ? 'the point is above the line' : 'the point is below the line'}).`),
+        });
       }
-      return mc('Cities with more firefighters have more fire damage. Most likely explanation?', 'Bigger fires bring more firefighters (a lurking variable)', ['Firefighters cause damage', 'The data must be wrong', 'Fire damage causes firefighters to exist']);
+      const q = r.pick([
+        ['Cities with more firefighters at a fire have more fire damage. Most likely explanation?', 'Bigger fires bring more firefighters and cause more damage (a lurking variable)', ['Firefighters cause the damage', 'The data must be wrong', 'Sending fewer firefighters would reduce damage'], 'The size of the fire drives both the number of firefighters and the damage.'],
+        ['Towns that sell more ice cream have more drownings. Most likely explanation?', 'Hot weather increases both (a lurking variable)', ['Eating ice cream causes drowning', 'Drowning makes people buy ice cream', 'Banning ice cream would prevent drownings'], 'Hot weather brings both more ice cream sales and more swimming.'],
+        ['Among children, shoe size is correlated with reading level. Most likely explanation?', 'Older children have bigger feet and read better (age is a lurking variable)', ['Big feet improve reading', 'Reading makes feet grow', 'Buying bigger shoes would raise reading levels'], 'Age drives both foot size and reading skill.'],
+      ] as [string, string, string[], string][]);
+      return mc(q[0], q[1], tags('correlation-causation', ...q[2]), {
+        hint: 'Is there a third variable that could make both quantities rise together?',
+        explain: steps(q[3], 'The correlation is real, but neither variable causes the other: correlation alone does not show cause and effect.'),
+      });
     },
   }),
 
@@ -517,12 +730,24 @@ const concepts: Concept[] = [
       const a = r.int(-10, 20);
       const d = r.nz(-7, 9);
       const n = r.int(10, 40);
-      if (L === 1) return num(`Arithmetic: ${a}, ${a + d}, ${a + 2 * d}, … Find term ${n}.`, a + (n - 1) * d);
+      if (L === 1)
+        return num(`Arithmetic: ${a}, ${a + d}, ${a + 2 * d}, … Find term ${n}.`, a + (n - 1) * d, {
+          hint: 'Find the common difference. Term n is the first term plus (n − 1) differences.',
+          explain: steps(`Common difference: $d = ${a + d} - ${P(a)} = ${d}$.`, `$a_{${n}} = ${a} + (${n} - 1) \\cdot ${P(d)} = ${a} + ${P((n - 1) * d)} = ${a + (n - 1) * d}$.`),
+        });
       const g = r.pick([2, 3]);
       const a1 = r.int(1, 5);
       const k = r.int(5, 8);
-      if (L === 2) return num(`Geometric: ${a1}, ${a1 * g}, ${a1 * g * g}, … Find term ${k}.`, a1 * g ** (k - 1));
-      return mc(`Which rule describes ${a}, ${a + d}, ${a + 2 * d}, …?`, `$a_n = ${a} + ${d < 0 ? `(${d})` : d}(n - 1)$`, [`$a_n = ${a}\\cdot ${d < 0 ? `(${d})` : d}^{n-1}$`, `$a_n = ${d} + ${a}(n - 1)$`, `$a_n = ${a} + ${d < 0 ? `(${d})` : d}n$`]);
+      if (L === 2)
+        return num(`Geometric: ${a1}, ${a1 * g}, ${a1 * g * g}, … Find term ${k}.`, a1 * g ** (k - 1), {
+          hint: 'Find the common ratio. Term k is the first term times the ratio (k − 1) times.',
+          explain: steps(`Common ratio: $r = ${a1 * g} \\div ${a1} = ${g}$.`, `$a_{${k}} = ${a1} \\cdot ${g}^{${k - 1}} = ${a1} \\cdot ${g ** (k - 1)} = ${a1 * g ** (k - 1)}$.`),
+        });
+      const D = P(d);
+      return mc(`Which rule describes ${a}, ${a + d}, ${a + 2 * d}, …?`, `$a_n = ${a} + ${D}(n - 1)$`, [tag(`$a_n = ${a} \\cdot ${D}^{n-1}$`, 'arith-vs-geom'), tag(`$a_n = ${d} + ${P(a)}(n - 1)$`, 'sequence-roles'), tag(`$a_n = ${a} + ${D}n$`, 'sequence-off-by-one')], {
+        hint: 'Is the same number added each time, or multiplied? Then check that the rule gives the first term when n = 1.',
+        explain: steps(`Each term adds ${d}: an arithmetic sequence with $a_1 = ${a}$ and $d = ${d}$.`, `$a_n = a_1 + (n - 1)d = ${a} + ${D}(n - 1)$.`, `Check n = 1: $${a} + ${D} \\cdot 0 = ${a}$ ✓`),
+      });
     },
   }),
 
@@ -549,12 +774,23 @@ const concepts: Concept[] = [
       const k = r.int(-2, 3);
       const x = r.int(-5, 6);
       const f = (v: number) => (v < k ? 2 * v + 1 : 5 - v);
-      if (L === 1) return num(`$f(x) = \\begin{cases} 2x + 1 & x < ${k} \\\\ 5 - x & x \\ge ${k} \\end{cases}$. Find $f(${x})$.`, f(x));
+      if (L === 1)
+        return num(`$f(x) = \\begin{cases} 2x + 1 & x < ${k} \\\\ 5 - x & x \\ge ${k} \\end{cases}$. Find $f(${x})$.`, f(x), {
+          hint: `First decide which piece owns the input: is ${x} less than ${k}?`,
+          explain: steps(x < k ? `$${x} < ${k}$, so use the first piece, $2x + 1$.` : `$${x} \\ge ${k}$, so use the second piece, $5 - x$.`, x < k ? `$f(${x}) = 2(${x}) + 1 = ${f(x)}$.` : `$f(${x}) = 5 - ${P(x)} = ${f(x)}$.`),
+        });
       const h = r.nz(-5, 5);
       const kk = r.nz(-5, 5);
-      if (L === 2) return mc(`Vertex of $y = |x ${h < 0 ? '+' : '-'} ${Math.abs(h)}| ${kk < 0 ? '-' : '+'} ${Math.abs(kk)}$?`, `(${h}, ${kk})`, [`(${-h}, ${kk})`, `(${h}, ${-kk})`, `(${kk}, ${h})`].filter((s) => s !== `(${h}, ${kk})`));
+      if (L === 2)
+        return mc(`Vertex of $y = |${xmi(h)}|${plus(kk)}$?`, `(${h}, ${kk})`, [tag(`(${-h}, ${kk})`, 'shift-sign'), tag(`(${h}, ${-kk})`, 'shift-sign'), tag(`(${kk}, ${h})`, 'xy-order')], {
+          hint: 'Compare with $|x - h| + k$, whose vertex is $(h, k)$. Watch the sign inside the bars.',
+          explain: steps(`$|${xmi(h)}|$ is smallest (zero) when $x = ${h}$.`, `There $y = 0${plus(kk)} = ${kk}$, so the vertex is **(${h}, ${kk})**.`),
+        });
       const v = r.int(1, 9);
-      return mc(`Solve $|x - ${h}| = ${v}$.`, `$x = ${h - v}$ or $x = ${h + v}$`, [`$x = ${h + v}$ only`, `$x = ${-h - v}$ or $x = ${-h + v}$`, `$x = ${v - h}$ only`]);
+      return mc(`Solve $|${xmi(h)}| = ${v}$.`, `$x = ${h - v}$ or $x = ${h + v}$`, [tag(`$x = ${h + v}$ only`, 'abs-one-solution'), tag(`$x = ${-h - v}$ or $x = ${-h + v}$`, 'shift-sign'), tag(`$x = ${v - h}$ only`, 'abs-one-solution')], {
+        hint: `x is ${v} units away from ${h}. That can happen on either side of ${h}.`,
+        explain: steps(`$${xmi(h)} = ${v}$ or $${xmi(h)} = -${v}$.`, `So $x = ${h + v}$ or $x = ${h - v}$: two solutions, ${v} on each side of ${h}.`),
+      });
     },
   }),
 ];

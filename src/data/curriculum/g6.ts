@@ -1,8 +1,16 @@
 /** Grade 6 — Ratio Ridge. Stage 3 (Strategist): model → pattern → symbol. */
 import { def, W, story, hands, visual, symbol, pattern, model, proof } from '../builder';
-import { mc, num, place, near, others } from '../../challenges/problem';
-import { Frac, fmt, round, gcd, lcm, expr } from '../../core/frac';
+import { mc, num, place, tag, tags, steps } from '../../challenges/problem';
+import { Frac, fmt, round, gcd, lcm, expr, num as n2 } from '../../core/frac';
+import { P, coef, divisors, smallestPrime } from './explain';
 import type { Concept } from '../types';
+
+/** Median of a list of numbers. */
+const median = (xs: number[]) => {
+  const s = xs.slice().sort((a, b) => a - b);
+  const n = s.length;
+  return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2;
+};
 
 const concepts: Concept[] = [
   def({
@@ -30,10 +38,21 @@ const concepts: Concept[] = [
       let b = r.int(2, 9);
       if (b === a) b = a + 1;
       const k = r.int(2, 6);
-      if (L === 1) return mc(`A class has ${a} boys for every ${b} girls. Which ratio is equivalent?`, `${a * k} : ${b * k}`, [`${a + k} : ${b + k}`, `${b * k} : ${a * k}`, `${a * k} : ${b + k}`]);
-      if (L === 2) return num(`Paint: ${a} parts blue to ${b} parts white. For ${b * k} parts white, how many parts blue?`, a * k);
+      if (L === 1)
+        return mc(`A class has ${a} boys for every ${b} girls. Which ratio of boys to girls is equivalent?`, `${a * k} : ${b * k}`, [tag(`${a + k} : ${b + k}`, 'ratio-add-same'), tag(`${b * k} : ${a * k}`, 'ratio-order'), tag(`${a * k} : ${b + k}`, 'ratio-scale-one-part'), tag(`${a + k} : ${b * k}`, 'ratio-scale-one-part')], {
+          hint: 'Equivalent ratios multiply both parts by the same number. Keep the boys first.',
+          explain: steps(`Multiply both parts of ${a} : ${b} by the same number, ${k}.`, `${a} × ${k} = ${a * k} boys and ${b} × ${k} = ${b * k} girls.`, `So ${a} : ${b} is equivalent to **${a * k} : ${b * k}**.`),
+        });
+      if (L === 2)
+        return num(`Paint: ${a} parts blue to ${b} parts white. For ${b * k} parts white, how many parts blue?`, a * k, {
+          hint: `How many times as much white is ${b * k} as ${b}? Scale the blue by the same factor.`,
+          explain: steps(`White goes from ${b} to ${b * k} parts: that is × ${k}.`, `Blue must scale by the same factor: ${a} × ${k} = ${a * k}.`, `You need **${a * k}** parts blue.`),
+        });
       const tot = (a + b) * k;
-      return num(`Trail mix is nuts : raisins = ${a} : ${b}. A bag has ${tot} cups total. How many cups are nuts?`, a * k, { hint: `${a} + ${b} = ${a + b} parts. How big is one part?`, explain: `One part = ${tot} ÷ ${a + b} = ${k}; nuts = ${a} × ${k} = **${a * k}**.` });
+      return num(`Trail mix is nuts : raisins = ${a} : ${b}. A bag has ${tot} cups total. How many cups are nuts?`, a * k, {
+        hint: `${a} + ${b} = ${a + b} parts in all. How big is one part?`,
+        explain: steps(`The mix has ${a} + ${b} = ${a + b} equal parts.`, `One part is ${tot} ÷ ${a + b} = ${k} cups.`, `Nuts are ${a} parts: ${a} × ${k} = **${a * k}** cups.`),
+      });
     },
   }),
 
@@ -59,10 +78,19 @@ const concepts: Concept[] = [
     gen: (r, L) => {
       const u = r.int(2, 12);
       const n = r.int(3, 12);
-      if (L === 1) return num(`A car drives ${u * n} miles in ${n} hours. How many miles per hour?`, u, { unit: 'mph' });
+      if (L === 1)
+        return num(`A car drives ${u * n} miles in ${n} hours. How many miles per hour?`, u, {
+          unit: 'mph',
+          hint: 'Miles per hour means miles in one hour. Share the miles equally among the hours.',
+          explain: steps(`Divide the distance by the time: ${u * n} ÷ ${n} = ${u}.`, `The car goes **${u}** miles each hour.`),
+        });
       if (L === 2) {
         const p = r.int(2, 9);
-        return num(`${n} notebooks cost \\$${p * n}. How much do ${n + 3} notebooks cost?`, p * (n + 3), { unit: 'dollars', explain: `Unit price \\$${p}; ${n + 3} × ${p} = **${p * (n + 3)}**.` });
+        return num(`${n} notebooks cost \\$${p * n}. How much do ${n + 3} notebooks cost?`, p * (n + 3), {
+          unit: 'dollars',
+          hint: 'Find the price of one notebook first.',
+          explain: steps(`One notebook: \\$${p * n} ÷ ${n} = \\$${p}.`, `${n + 3} notebooks: ${n + 3} × \\$${p} = \\$${p * (n + 3)}.`, `They cost **${p * (n + 3)}** dollars.`),
+        });
       }
       const a1 = r.int(8, 16);
       const p1 = round(a1 * r.float(0.5, 1.2), 2);
@@ -70,8 +98,20 @@ const concepts: Concept[] = [
       const p2 = round(a2 * r.float(0.5, 1.2), 2);
       const u1 = p1 / a1;
       const u2 = p2 / a2;
-      if (Math.abs(u1 - u2) < 0.005) return num(`${a1} pens cost \\$${p1.toFixed(2)}. What is the price per pen? (to the nearest cent)`, round(u1, 2), { tol: 0.006 });
-      return mc(`Which is the better deal: ${a1} pens for \\$${p1.toFixed(2)} or ${a2} pens for \\$${p2.toFixed(2)}?`, u1 < u2 ? `${a1} for \\$${p1.toFixed(2)}` : `${a2} for \\$${p2.toFixed(2)}`, [u1 < u2 ? `${a2} for \\$${p2.toFixed(2)}` : `${a1} for \\$${p1.toFixed(2)}`, 'They are the same'], { keep: true, explain: `Unit prices: \\$${u1.toFixed(3)} vs \\$${u2.toFixed(3)} per pen.` });
+      if (Math.abs(u1 - u2) < 0.005)
+        return num(`${a1} pens cost \\$${p1.toFixed(2)}. What is the price per pen? (to the nearest cent)`, round(u1, 2), {
+          tol: 0.006,
+          hint: 'Divide the total price by the number of pens.',
+          explain: steps(`Price per pen = total price ÷ number of pens.`, `\\$${p1.toFixed(2)} ÷ ${a1} ≈ \\$${u1.toFixed(3)}.`, `To the nearest cent: **${round(u1, 2).toFixed(2)}** dollars.`),
+        });
+      const A = `${a1} for \\$${p1.toFixed(2)}`;
+      const B = `${a2} for \\$${p2.toFixed(2)}`;
+      const best = u1 < u2 ? A : B;
+      return mc(`Which is the better deal: ${a1} pens for \\$${p1.toFixed(2)} or ${a2} pens for \\$${p2.toFixed(2)}?`, best, [best === A ? A : tag(A, 'unit-rate-total'), best === B ? B : tag(B, 'unit-rate-total'), tag('They are the same', 'unit-rate-total')], {
+        keep: true,
+        hint: 'Find the price of one pen in each offer, then compare.',
+        explain: steps(`Offer 1: \\$${p1.toFixed(2)} ÷ ${a1} ≈ \\$${u1.toFixed(3)} per pen.`, `Offer 2: \\$${p2.toFixed(2)} ÷ ${a2} ≈ \\$${u2.toFixed(3)} per pen.`, `The lower price per pen is the better deal: **${best}**.`),
+      });
     },
   }),
 
@@ -98,9 +138,21 @@ const concepts: Concept[] = [
       const p = r.pick([5, 10, 20, 25, 30, 40, 50, 60, 75, 80]);
       const w = r.pick([20, 40, 60, 80, 120, 200, 300, 400]);
       const part = (p * w) / 100;
-      if (L === 1) return num(`What is ${p}% of ${w}?`, part);
-      if (L === 2) return num(`${part} is what percent of ${w}?`, p, { unit: '%' });
-      return num(`${part} is ${p}% of what number?`, w, { explain: `${part} ÷ ${p / 100} = **${w}**` });
+      if (L === 1)
+        return num(`What is ${p}% of ${w}?`, part, {
+          hint: `${p}% means ${p} out of every 100. Write it as a decimal and multiply.`,
+          explain: steps(`${p}% = $${n2(p / 100)}$.`, `$${n2(p / 100)} \\times ${w} = ${part}$.`, `${p}% of ${w} is **${part}**.`),
+        });
+      if (L === 2)
+        return num(`${part} is what percent of ${w}?`, p, {
+          unit: '%',
+          hint: 'Divide the part by the whole, then write the result as a percent (× 100).',
+          explain: steps(`$\\frac{${part}}{${w}} = ${n2(part / w)}$.`, `$${n2(part / w)} = ${p}\\%$, so ${part} is **${p}**% of ${w}.`),
+        });
+      return num(`${part} is ${p}% of what number?`, w, {
+        hint: `If ${p}% of the number is ${part}, what is 1%? Then build up to 100%.`,
+        explain: steps(`${p}% is ${part}, so 1% is ${part} ÷ ${p} = ${n2(part / p)}.`, `100% is ${n2(part / p)} × 100 = ${w}.`, `The number is **${w}**. Check: ${p}% of ${w} is ${part} ✓`),
+      });
     },
   }),
 
@@ -130,10 +182,25 @@ const concepts: Concept[] = [
       const q = new Frac(a, b).div(new Frac(c, d));
       if (L === 1) {
         const k = r.int(2, 6);
-        return num(`How many $\\tfrac{1}{${b * k}}$s are in $\\tfrac{${a}}{${b}}$?`, a * k);
+        return num(`How many $\\tfrac{1}{${b * k}}$s are in $\\tfrac{${a}}{${b}}$?`, a * k, {
+          hint: `Write $\\tfrac{${a}}{${b}}$ with denominator ${b * k}. Each $\\tfrac{1}{${b * k}}$ is one piece.`,
+          explain: steps(`Multiply top and bottom by ${k}: $\\tfrac{${a}}{${b}} = \\tfrac{${a * k}}{${b * k}}$.`, `That is ${a * k} pieces of size $\\tfrac{1}{${b * k}}$.`, `So **${a * k}** of them fit.`),
+        });
       }
-      if (L === 2) return mc(`$\\dfrac{${a}}{${b}} \\div \\dfrac{${c}}{${d}} = \\,?$`, `$${q.tex()}$`, [`$${new Frac(a * c, b * d).tex()}$`, `$${new Frac(b * c, a * d).tex()}$`, `$${q.add(1).tex()}$`].filter((x) => x !== `$${q.tex()}$`));
-      return num(`A bag holds $${a}\\tfrac12$ cups of rice. Each serving is $\\tfrac{${c}}{${d}}$ cup. How many servings? (fraction or decimal)`, (a + 0.5) / (c / d), { tol: 0.02, explain: `$${a}\\tfrac12 \\div \\tfrac{${c}}{${d}} = \\tfrac{${2 * a + 1}}{2} \\times \\tfrac{${d}}{${c}} = ${new Frac((2 * a + 1) * d, 2 * c).tex()}$` });
+      if (L === 2) {
+        const raw = `\\dfrac{${a * d}}{${b * c}}`;
+        const simple = q.d === b * c && q.n === a * d ? '' : ` = ${q.tex()}`;
+        return mc(`$\\dfrac{${a}}{${b}} \\div \\dfrac{${c}}{${d}} = \\,?$`, `$${q.tex()}$`, [tag(`$${new Frac(a * c, b * d).tex()}$`, 'frac-div-multiplied'), tag(`$${new Frac(b * c, a * d).tex()}$`, 'flip-wrong-fraction'), tag(`$${new Frac(b * d, a * c).tex()}$`, 'flip-wrong-fraction')], {
+          hint: 'Keep the first fraction, flip the second, then multiply.',
+          explain: steps(`Dividing by $\\tfrac{${c}}{${d}}$ is the same as multiplying by its reciprocal $\\tfrac{${d}}{${c}}$.`, `$\\dfrac{${a}}{${b}} \\times \\dfrac{${d}}{${c}} = ${raw}${simple}$.`, `So the quotient is $${q.tex()}$.`),
+        });
+      }
+      const servings = new Frac((2 * a + 1) * d, 2 * c);
+      return num(`A bag holds $${a}\\tfrac12$ cups of rice. Each serving is $\\tfrac{${c}}{${d}}$ cup. How many servings? (fraction or decimal)`, (a + 0.5) / (c / d), {
+        tol: 0.02,
+        hint: `Write $${a}\\tfrac12$ as an improper fraction, then divide by $\\tfrac{${c}}{${d}}$: flip it and multiply.`,
+        explain: steps(`$${a}\\tfrac12 = \\tfrac{${2 * a + 1}}{2}$.`, `$\\tfrac{${2 * a + 1}}{2} \\div \\tfrac{${c}}{${d}} = \\tfrac{${2 * a + 1}}{2} \\times \\tfrac{${d}}{${c}} = ${servings.tex()}$.`, servings.d === 1 ? `That is exactly **${servings.n}** servings.` : `That is about **${fmt(round(servings.val, 2))}** servings.`),
+      });
     },
   }),
 
@@ -161,14 +228,35 @@ const concepts: Concept[] = [
       const a = g * r.int(2, 7);
       let b = g * r.int(2, 7);
       if (a === b) b += g;
-      if (L === 1) return num(`What is the GCF of ${a} and ${b}?`, gcd(a, b));
+      const G = gcd(a, b);
+      if (L === 1) {
+        const da = divisors(a);
+        const db = divisors(b);
+        return num(`What is the GCF of ${a} and ${b}?`, G, {
+          hint: 'List the factors of each number. Find the biggest one they share.',
+          explain: steps(`Factors of ${a}: ${da.join(', ')}.`, `Factors of ${b}: ${db.join(', ')}.`, `The greatest factor in both lists is **${G}**.`),
+        });
+      }
       if (L === 2) {
         const x = r.int(3, 12);
-        const y = r.int(3, 12) === x ? x + 1 : r.int(3, 12);
-        return num(`What is the LCM of ${x} and ${y}?`, lcm(x, y));
+        let y = r.int(3, 12);
+        if (y === x) y = x + 1;
+        const L2 = lcm(x, y);
+        const big = Math.max(x, y);
+        const small = Math.min(x, y);
+        const mults = Array.from({ length: L2 / big }, (_, i) => big * (i + 1));
+        return num(`What is the LCM of ${x} and ${y}?`, L2, {
+          hint: 'Count by the larger number until you reach a multiple of the smaller one too.',
+          explain: steps(`Multiples of ${big}: ${mults.join(', ')}.`, `The first one that ${small} also divides is ${L2}.`, `So the LCM is **${L2}**.`),
+        });
       }
-      const G = gcd(a, b);
-      return mc(`Factor out the GCF: $${a} + ${b}$`, `$${G}(${a / G} + ${b / G})$`, [`$${G}(${a} + ${b})$`, `$2(${a / 2} + ${b / 2})$`, `$${a}(1 + ${b})$`].filter((s) => s !== `$${G}(${a / G} + ${b / G})$`));
+      const sp = smallestPrime(G);
+      const wrong = [tag(`$${G}(${a} + ${b})$`, 'factor-not-divided'), tag(`$${G}(${a / G} + ${b})$`, 'factor-not-divided')];
+      wrong.push(sp < G ? tag(`$${sp}(${a / sp} + ${b / sp})$`, 'factor-not-greatest') : tag(`$${G}(${a} + ${b / G})$`, 'factor-not-divided'));
+      return mc(`Factor out the GCF: $${a} + ${b}$`, `$${G}(${a / G} + ${b / G})$`, wrong, {
+        hint: 'Find the greatest common factor of the two numbers, then divide each term by it.',
+        explain: steps(`The greatest common factor of ${a} and ${b} is ${G}.`, `${a} = ${G} × ${a / G} and ${b} = ${G} × ${b / G}.`, `So $${a} + ${b} = ${G}(${a / G} + ${b / G})$. Check: $${G} \\times ${a / G + b / G} = ${a + b}$ ✓`),
+      });
     },
   }),
 
@@ -193,15 +281,37 @@ const concepts: Concept[] = [
     explore: [W('numberline', { mode: 'integer', min: -10, max: 10, a: -3, b: 5 }), W('counters', { mode: 'thermo' }, '🌡️ Thermometer')],
     gen: (r, L) => {
       const a = r.int(-15, 15) || -4;
-      if (L === 1) return place(`Place **${a}** on the number line.`, a, -15, 15, { step: 1, labelEvery: 5, tol: 0.6 });
+      if (L === 1) {
+        const lo = Math.floor(a / 5) * 5;
+        return place(`Place **${a}** on the number line.`, a, -15, 15, {
+          step: 1,
+          labelEvery: 5,
+          tol: 0.6,
+          hint: a < 0 ? 'Negative numbers are to the left of 0. Count steps left from 0.' : 'Positive numbers are to the right of 0. Count steps right from 0.',
+          explain: steps(`${a} is ${Math.abs(a)} units ${a < 0 ? 'left' : 'right'} of 0.`, a % 5 === 0 ? `It sits right on the labeled mark ${a}.` : `The labels go by 5s: ${a} is ${a - lo} step${a - lo > 1 ? 's' : ''} to the right of the mark ${lo}.`),
+        });
+      }
       if (L === 2) {
-        const b = r.int(-15, 15);
-        if (a === b) return mc(`What is the opposite of ${a}?`, -a, [a, Math.abs(a) + 1, -a + 1]);
-        return mc(`Which is **less**: ${a} or ${b}?`, Math.min(a, b), [Math.max(a, b)], { explain: 'The number farther left is smaller.' });
+        // At least one number is negative, so the comparison is about signs.
+        let b = a > 0 ? r.int(-15, -1) : r.int(-15, 15);
+        if (b === a) b = a + r.pick([-3, 3]);
+        const lo = Math.min(a, b);
+        const hi = Math.max(a, b);
+        const less = r.chance(0.5);
+        const why =
+          hi < 0 ? `Both are negative: ${lo} is ${-lo} units below 0 and ${hi} only ${-hi}, so ${lo} is farther left.` : hi === 0 ? 'A negative number is always less than 0.' : `Every negative number is less than every positive number.`;
+        return mc(`Which is **${less ? 'less' : 'greater'}**: ${a} or ${b}?`, less ? lo : hi, [tag(less ? hi : lo, 'negative-magnitude')], {
+          hint: 'Picture the number line. The number farther to the left is smaller.',
+          explain: steps(`On the number line, ${lo} is to the left of ${hi}.`, why, `So **${less ? lo : hi}** is ${less ? 'less' : 'greater'}.`),
+        });
       }
       const t1 = r.int(-20, -1);
       const t2 = r.int(1, 30);
-      return num(`It is ${t1} °C at night and ${t2} °C at noon. How many degrees warmer is noon?`, t2 - t1, { unit: '°C', explain: `From ${t1} up to 0 is ${-t1}, then up to ${t2}: **${t2 - t1}**.` });
+      return num(`It is ${t1} °C at night and ${t2} °C at noon. How many degrees warmer is noon?`, t2 - t1, {
+        unit: '°C',
+        hint: 'Count up from the night temperature to 0, then from 0 to the noon temperature.',
+        explain: steps(`From ${t1} °C up to 0 °C is ${-t1} degrees.`, `From 0 °C up to ${t2} °C is ${t2} degrees.`, `In all, noon is ${-t1} + ${t2} = **${t2 - t1}** degrees warmer.`),
+      });
     },
   }),
 
@@ -226,14 +336,24 @@ const concepts: Concept[] = [
     explore: [W('numberline', { mode: 'absolute', min: -10, max: 10, a: -6 })],
     gen: (r, L) => {
       const a = r.int(-25, 25) || 7;
-      if (L === 1) return num(`$|${a}| = \\,?$`, Math.abs(a));
+      if (L === 1)
+        return num(`$|${a}| = \\,?$`, Math.abs(a), {
+          hint: 'Absolute value is the distance from 0 on the number line. Distance is never negative.',
+          explain: steps(`${a} is ${Math.abs(a)} units from 0 on the number line.`, `So $|${a}| = ${Math.abs(a)}$.`),
+        });
       if (L === 2) {
         const b = r.int(-25, 25);
-        return num(`$|${a}| + |${b}| = \\,?$`, Math.abs(a) + Math.abs(b));
+        return num(`$|${a}| + |${b}| = \\,?$`, Math.abs(a) + Math.abs(b), {
+          hint: 'Find each absolute value first (each distance from 0), then add.',
+          explain: steps(`$|${a}| = ${Math.abs(a)}$ and $|${b}| = ${Math.abs(b)}$.`, `$${Math.abs(a)} + ${Math.abs(b)} = ${Math.abs(a) + Math.abs(b)}$.`),
+        });
       }
       const vals = r.sample([-12, -7, -3, 2, 5, 9, -20, 15], 4);
       const big = vals.reduce((m, v) => (Math.abs(v) > Math.abs(m) ? v : m));
-      return mc('Which number has the **greatest** absolute value?', big, vals.filter((v) => v !== big));
+      return mc('Which number has the **greatest** absolute value?', big, tags('abs-as-value', ...vals.filter((v) => v !== big)), {
+        hint: 'Find how far each number is from 0. Ignore the signs.',
+        explain: steps(`Distances from 0: ${vals.map((v) => `$|${v}| = ${Math.abs(v)}$`).join(', ')}.`, `The greatest distance is ${Math.abs(big)}, so **${big}** has the greatest absolute value.`),
+      });
     },
   }),
 
@@ -259,11 +379,30 @@ const concepts: Concept[] = [
     gen: (r, L) => {
       const x = r.nz(-9, 9);
       const y = r.nz(-9, 9);
-      const q = x > 0 && y > 0 ? 'I' : x < 0 && y > 0 ? 'II' : x < 0 ? 'III' : 'IV';
-      if (L === 1) return mc(`Which quadrant contains $(${x}, ${y})$?`, q, ['I', 'II', 'III', 'IV'].filter((z) => z !== q), { keep: true });
-      if (L === 2) return mc(`Reflect $(${x}, ${y})$ over the **x-axis**.`, `(${x}, ${-y})`, [`(${-x}, ${y})`, `(${-x}, ${-y})`, `(${y}, ${x})`]);
-      const x2 = r.nz(-9, 9);
-      return num(`Distance from $(${x}, ${y})$ to $(${x2 === x ? x + 3 : x2}, ${y})$?`, Math.abs((x2 === x ? x + 3 : x2) - x), { unit: 'units' });
+      const quad = (sx: number, sy: number) => (sx > 0 && sy > 0 ? 'I' : sx < 0 && sy > 0 ? 'II' : sx < 0 ? 'III' : 'IV');
+      const q = quad(x, y);
+      if (L === 1) {
+        // Both signs misread → the opposite quadrant (also what counting clockwise gives for II and IV).
+        const opp = quad(-x, -y);
+        return mc(`Which quadrant contains $(${x}, ${y})$?`, q, ['I', 'II', 'III', 'IV'].map((z) => (z === q ? z : tag(z, z === opp ? 'quadrant-order' : 'coord-sign'))), {
+          keep: true,
+          hint: 'Look at the signs. Is x positive (right) or negative (left)? Is y positive (up) or negative (down)?',
+          explain: steps(`$x = ${x}$ is ${x > 0 ? 'positive: right of' : 'negative: left of'} the y-axis, and $y = ${y}$ is ${y > 0 ? 'positive: above' : 'negative: below'} the x-axis.`, `Signs (${x > 0 ? '+' : '−'}, ${y > 0 ? '+' : '−'}) put the point in quadrant **${q}** (counting counterclockwise from the top right).`),
+        });
+      }
+      if (L === 2)
+        return mc(`Reflect $(${x}, ${y})$ over the **x-axis**.`, `(${x}, ${-y})`, [tag(`(${-x}, ${y})`, 'reflect-wrong-axis'), tag(`(${-x}, ${-y})`, 'reflect-both-signs'), tag(`(${y}, ${x})`, 'reflect-swap')], {
+          hint: 'A reflection over the x-axis flips the point up and down. Which coordinate changes?',
+          explain: steps('Reflecting over the x-axis keeps the same x and moves the point to the other side of the axis.', `So $y = ${y}$ becomes $${-y}$, and x stays $${x}$.`, `The image is **(${x}, ${-y})**.`),
+        });
+      const x2r = r.nz(-9, 9);
+      const x2 = x2r === x ? x + 3 : x2r;
+      const dist = Math.abs(x2 - x);
+      return num(`Distance from $(${x}, ${y})$ to $(${x2}, ${y})$?`, dist, {
+        unit: 'units',
+        hint: 'The y-coordinates match, so the points are on a horizontal line. How far apart are the x-coordinates?',
+        explain: steps(`Same y, so count along the x-direction from ${x} to ${x2}.`, x * x2 < 0 ? `They are on opposite sides of the y-axis: ${Math.abs(x)} + ${Math.abs(x2)} = ${dist}.` : `$|${x2} - ${P(x)}| = ${dist}$.`, `The distance is **${dist}** units.`),
+      });
     },
   }),
 
@@ -289,9 +428,19 @@ const concepts: Concept[] = [
     gen: (r, L) => {
       const b = r.int(2, L === 1 ? 5 : 9);
       const e = r.int(2, L === 1 ? 3 : 4);
-      if (L <= 2) return num(`$${b}^{${e}} = \\,?$`, b ** e, { explain: `${Array(e).fill(b).join(' × ')} = **${b ** e}**` });
+      if (L <= 2) {
+        const partial: string[] = [];
+        for (let i = 1, acc = b; i < e; i++, acc *= b) partial.push(`${acc} × ${b} = ${acc * b}`);
+        return num(`$${b}^{${e}} = \\,?$`, b ** e, {
+          hint: `The exponent ${e} tells how many ${b}s to multiply together.`,
+          explain: steps(`$${b}^{${e}} = ${Array(e).fill(b).join(' \\times ')}$ (${e} factors of ${b}, not ${b} × ${e}).`, `Multiply step by step: ${partial.join(', then ')}.`, `So $${b}^{${e}}$ = **${b ** e}**.`),
+        });
+      }
       const a = r.int(2, 5);
-      return num(`$${a} + ${b}^2 \\times 2 = \\,?$`, a + b * b * 2, { explain: `Exponent first: ${b}² = ${b * b}, then × 2, then + ${a}.` });
+      return num(`$${a} + ${b}^2 \\times 2 = \\,?$`, a + b * b * 2, {
+        hint: 'Order of operations: exponents first, then multiply, then add.',
+        explain: steps(`Exponent first: $${b}^2 = ${b * b}$.`, `Multiply: $${b * b} \\times 2 = ${2 * b * b}$.`, `Add: $${a} + ${2 * b * b} = ${a + 2 * b * b}$.`),
+      });
     },
   }),
 
@@ -319,18 +468,26 @@ const concepts: Concept[] = [
       const a = r.int(2, 9);
       const b = r.int(1, 12);
       const x = r.int(1, 10);
-      if (L === 1) return num(`Evaluate $${a}x + ${b}$ when $x = ${x}$.`, a * x + b);
+      if (L === 1)
+        return num(`Evaluate $${a}x + ${b}$ when $x = ${x}$.`, a * x + b, {
+          hint: `Replace x with ${x}. Multiply before you add.`,
+          explain: steps(`Substitute: $${a}(${x}) + ${b}$.`, `Multiply: $${a} \\times ${x} = ${a * x}$.`, `Add: $${a * x} + ${b} = ${a * x + b}$.`),
+        });
       if (L === 2) {
-        const opts = [
-          [`${b} more than ${a} times a number`, `$${a}n + ${b}$`, [`$${a}(n + ${b})$`, `$${b}n + ${a}$`, `$${a} + ${b}n$`]],
-          [`${a} times the sum of a number and ${b}`, `$${a}(n + ${b})$`, [`$${a}n + ${b}$`, `$${a} + n + ${b}$`, `$${b}(n + ${a})$`]],
-          [`${b} less than a number squared`, `$n^2 - ${b}$`, [`$${b} - n^2$`, `$(n - ${b})^2$`, `$2n - ${b}$`]],
-        ] as [string, string, string[]][];
-        const [w, c, ws] = r.pick(opts);
-        return mc(`Which expression means "${w}"?`, c, ws);
+        const opts: [string, string, ReturnType<typeof tag>[], string, string[]][] = [
+          [`${b} more than ${a} times a number`, `$${a}n + ${b}$`, [tag(`$${a}(n + ${b})$`, 'words-grouping'), tag(`$${b}n + ${a}$`, 'words-swap-numbers'), tag(`$${a} + ${b}n$`, 'words-swap-numbers')], `"${b} more than" means add ${b} at the end. What gets multiplied by ${a}?`, [`"${a} times a number" is $${a}n$.`, `"${b} more than" that adds ${b}: $${a}n + ${b}$.`]],
+          [`${a} times the sum of a number and ${b}`, `$${a}(n + ${b})$`, [tag(`$${a}n + ${b}$`, 'words-grouping'), tag(`$${a} + n + ${b}$`, 'words-operation'), tag(`$${b}(n + ${a})$`, 'words-swap-numbers')], '"The sum of" makes one group. What happens to that whole group?', [`"The sum of a number and ${b}" is one group: $(n + ${b})$.`, `"${a} times" multiplies the whole group: $${a}(n + ${b})$.`]],
+          [`${b} less than a number squared`, `$n^2 - ${b}$`, [tag(`$${b} - n^2$`, 'less-than-order'), tag(`$(n - ${b})^2$`, 'words-grouping'), tag(`$2n - ${b}$`, 'power-as-product')], `"Squared" means times itself. "${b} less than" something starts with that something and takes ${b} away.`, ['"A number squared" is $n^2$, which means $n \\times n$ (not $2n$).', `"${b} less than" it takes ${b} away from $n^2$: $n^2 - ${b}$.`]],
+          [`the quotient of a number and ${a}, minus ${b}`, `$\\frac{n}{${a}} - ${b}$`, [tag(`$\\frac{${a}}{n} - ${b}$`, 'words-swap-numbers'), tag(`$\\frac{n - ${b}}{${a}}$`, 'words-grouping'), tag(`$${a}n - ${b}$`, 'words-operation')], `"The quotient of a number and ${a}" is a division. What happens after you divide?`, [`"The quotient of a number and ${a}" is the number divided by ${a}: $\\frac{n}{${a}}$.`, `"Minus ${b}" subtracts after dividing: $\\frac{n}{${a}} - ${b}$.`]],
+        ];
+        const [w, c, ws, hint, ex] = r.pick(opts);
+        return mc(`Which expression means "${w}"?`, c, ws, { hint, explain: steps(...ex) });
       }
       const y = r.int(2, 6);
-      return num(`Evaluate $x^2 - ${a}y$ when $x = ${x}$ and $y = ${y}$.`, x * x - a * y);
+      return num(`Evaluate $x^2 - ${a}y$ when $x = ${x}$ and $y = ${y}$.`, x * x - a * y, {
+        hint: 'Substitute both values. Square x first, then multiply, then subtract.',
+        explain: steps(`Substitute: $${x}^2 - ${a}(${y})$.`, `$${x}^2 = ${x * x}$ and $${a} \\times ${y} = ${a * y}$.`, `$${x * x} - ${a * y} = ${x * x - a * y}$.`),
+      });
     },
   }),
 
@@ -356,16 +513,33 @@ const concepts: Concept[] = [
     gen: (r, L) => {
       const a = r.int(2, 9);
       const b = r.int(1, 9);
-      if (L === 1) return mc(`Expand $${a}(x + ${b})$`, `$${a}x + ${a * b}$`, [`$${a}x + ${b}$`, `$x + ${a * b}$`, `$${a + b}x$`]);
+      if (L === 1)
+        return mc(`Expand $${a}(x + ${b})$`, `$${a}x + ${a * b}$`, [tag(`$${a}x + ${b}$`, 'distribute-first-term'), tag(`$x + ${a * b}$`, 'distribute-first-term'), tag(`$${a + b}x$`, 'combine-unlike-terms')], {
+          hint: 'The number outside multiplies every term inside the parentheses.',
+          explain: steps(`$${a} \\times x = ${a}x$.`, `$${a} \\times ${b} = ${a * b}$.`, `So $${a}(x + ${b}) = ${a}x + ${a * b}$.`),
+        });
       if (L === 2) {
         const c = r.int(2, 9);
         const d = r.int(1, 9);
-        return mc(`Simplify $${a}x + ${b} + ${c}x + ${d}$`, `$${expr([a + c, 'x'], [b + d, ''])}$`, [`$${a + b + c + d}x$`, `$${expr([a + c, 'x'], [b * d, ''])}$`, `$${expr([a * c, 'x'], [b + d, ''])}$`]);
+        return mc(`Simplify $${a}x + ${b} + ${c}x + ${d}$`, `$${expr([a + c, 'x'], [b + d, ''])}$`, [tag(`$${a + b + c + d}x$`, 'combine-unlike-terms'), tag(`$${expr([a + c, 'x'], [b * d, ''])}$`, 'combine-by-multiplying'), tag(`$${expr([a * c, 'x'], [b + d, ''])}$`, 'combine-by-multiplying')], {
+          hint: 'Group the x-terms together and the number terms together. Only like terms combine.',
+          explain: steps(`x-terms: $${a}x + ${c}x = ${a + c}x$.`, `Numbers: $${b} + ${d} = ${b + d}$.`, `Together: $${a + c}x + ${b + d}$. The x-term and the number stay separate.`),
+        });
       }
       const g = r.int(2, 6);
       const p = r.int(2, 7);
       const q = r.int(1, 7);
-      return mc(`Factor $${g * p}x + ${g * q}$ completely.`, `$${gcd(g * p, g * q)}(${(g * p) / gcd(g * p, g * q)}x + ${(g * q) / gcd(g * p, g * q)})$`.replace('(1x', '(x'), [`$${g}(${p}x + ${g * q})$`, `$${g * p}(x + ${q})$`, `$2(${(g * p) / 2}x + ${(g * q) / 2})$`].filter((s) => !s.includes('.')));
+      const A = g * p;
+      const B = g * q;
+      const G = gcd(A, B);
+      const inner = (f: number) => `${coef(A / f)}x + ${B / f}`;
+      const sp = smallestPrime(G);
+      const wrong = [tag(`$${G}(${coef(A / G)}x + ${B})$`, 'factor-not-divided'), tag(`$${G}x(${A / G} + ${B / G})$`, 'factor-not-common')];
+      wrong.push(sp < G ? tag(`$${sp}(${inner(sp)})$`, 'factor-not-greatest') : tag(`$${G}(${A}x + ${B / G})$`, 'factor-not-divided'));
+      return mc(`Factor $${A}x + ${B}$ completely.`, `$${G}(${inner(G)})$`, wrong, {
+        hint: 'Find the greatest common factor of the two coefficients. Does every term have an x?',
+        explain: steps(`The greatest common factor of ${A} and ${B} is ${G}; only the first term has an x, so x stays inside.`, `Divide each term by ${G}: $${A}x \\div ${G} = ${coef(A / G)}x$ and $${B} \\div ${G} = ${B / G}$.`, `So $${A}x + ${B} = ${G}(${inner(G)})$.`),
+      });
     },
   }),
 
@@ -392,9 +566,25 @@ const concepts: Concept[] = [
     gen: (r, L) => {
       const x = r.int(2, 15);
       const a = r.int(2, 12);
-      if (L === 1) return num(`Solve: $x + ${a} = ${x + a}$`, x);
-      if (L === 2) return num(`Solve: $${a}x = ${a * x}$`, x);
-      return r.chance(0.5) ? num(`Solve: $\\dfrac{x}{${a}} = ${x}$`, a * x) : num(`Solve: $x - ${a} = ${x - a}$`, x);
+      if (L === 1)
+        return num(`Solve: $x + ${a} = ${x + a}$`, x, {
+          hint: `Undo the + ${a}: take ${a} away from both sides to keep the balance.`,
+          explain: steps(`Subtract ${a} from both sides: $x = ${x + a} - ${a}$.`, `$x = ${x}$. Check: $${x} + ${a} = ${x + a}$ ✓`),
+        });
+      if (L === 2)
+        return num(`Solve: $${a}x = ${a * x}$`, x, {
+          hint: `${a}x means ${a} times x. Undo the multiplying by dividing both sides by ${a}.`,
+          explain: steps(`Divide both sides by ${a}: $x = ${a * x} \\div ${a}$.`, `$x = ${x}$. Check: $${a} \\times ${x} = ${a * x}$ ✓`),
+        });
+      if (r.chance(0.5))
+        return num(`Solve: $\\dfrac{x}{${a}} = ${x}$`, a * x, {
+          hint: `x is divided by ${a}. Undo it by multiplying both sides by ${a}.`,
+          explain: steps(`Multiply both sides by ${a}: $x = ${x} \\times ${a}$.`, `$x = ${a * x}$. Check: $${a * x} \\div ${a} = ${x}$ ✓`),
+        });
+      return num(`Solve: $x - ${a} = ${x - a}$`, x, {
+        hint: `Undo the − ${a} by adding ${a} to both sides.`,
+        explain: steps(`Add ${a} to both sides: $x = ${x - a} + ${a}$.`, `$x = ${x}$. Check: $${x} - ${a} = ${x - a}$ ✓`),
+      });
     },
   }),
 
@@ -419,20 +609,37 @@ const concepts: Concept[] = [
     gen: (r, L) => {
       const c = r.int(-8, 12);
       if (L === 1) {
-        const q = r.pick([
+        const [w, s] = r.pick([
           ['at least', '\\ge'],
           ['at most', '\\le'],
           ['more than', '>'],
           ['less than', '<'],
         ]);
-        return mc(`"A number $x$ is ${q[0]} ${c}" is written as…`, `$x ${q[1]} ${c}$`, ['\\ge', '\\le', '>', '<'].filter((s) => s !== q[1]).map((s) => `$x ${s} ${c}$`));
+        const up = (t: string) => t === '>' || t === '\\ge';
+        const strict = s === '>' || s === '<';
+        return mc(`"A number $x$ is ${w} ${c}" is written as…`, `$x ${s} ${c}$`, ['<', '\\le', '>', '\\ge'].map((t) => (t === s ? `$x ${t} ${c}$` : tag(`$x ${t} ${c}$`, up(t) === up(s) ? 'inequality-endpoint' : 'inequality-direction'))), {
+          keep: true,
+          hint: 'Ask two questions: bigger or smaller than the number? And does the number itself count?',
+          explain: steps(`"${w}" means ${up(s) ? 'greater' : 'less'} than ${c}${strict ? `, with ${c} itself left out` : `, and ${c} itself counts`}.`, `So it is written $x ${s} ${c}$.`),
+        });
       }
       if (L === 2) {
         const test = c + r.pick([-2, -1, 0, 1, 2]);
         const ok = test > c;
-        return mc(`Is $x = ${test}$ a solution of $x > ${c}$?`, ok ? 'Yes' : 'No', [ok ? 'No' : 'Yes'], { keep: true });
+        const why = test === c ? 'inequality-endpoint' : test < 0 && c < 0 ? 'negative-magnitude' : 'test-point';
+        return mc(`Is $x = ${test}$ a solution of $x > ${c}$?`, ok ? 'Yes' : 'No', ['Yes', 'No'].map((v) => (v === (ok ? 'Yes' : 'No') ? v : tag(v, why))), {
+          keep: true,
+          hint: `Substitute ${test} for x. Is the statement true?`,
+          explain: steps(`Substitute: is $${test} > ${c}$?`, ok ? `Yes: ${test} is to the right of ${c} on the number line, so it is greater.` : test === c ? `No: ${test} equals ${c}, and "greater than" leaves the number itself out.` : `No: ${test} is to the left of ${c} on the number line, so it is smaller.`),
+        });
       }
-      return place(`Show where the solutions of $x \\ge ${c}$ **begin** (the endpoint).`, c, -10, 15, { step: 1, labelEvery: 5, tol: 0.6 });
+      return place(`Show where the solutions of $x \\ge ${c}$ **begin** (the endpoint).`, c, -10, 15, {
+        step: 1,
+        labelEvery: 5,
+        tol: 0.6,
+        hint: 'The solutions start at the number in the inequality. "Or equal to" means that number is included.',
+        explain: steps(`$x \\ge ${c}$ includes ${c} and every number to its right.`, `So the solutions begin at **${c}**, drawn with a closed circle.`),
+      });
     },
   }),
 
@@ -459,17 +666,29 @@ const concepts: Concept[] = [
       const k = r.int(2, 15);
       if (L === 1) {
         const q = r.pick([
-          ['Your pay depends on the hours you work. Which is the **independent** variable?', 'hours worked', ['pay', 'both', 'neither']],
-          ['Plant height changes with days of sunlight. Which is the **dependent** variable?', 'plant height', ['days of sunlight', 'both', 'neither']],
-          ['The cost of a pizza order depends on the number of pizzas. Which is the **dependent** variable?', 'total cost', ['number of pizzas', 'both', 'neither']],
-          ['A candle gets shorter the longer it burns. Which is the **independent** variable?', 'time burning', ['candle height', 'both', 'neither']],
-          ['Distance traveled depends on driving time. Which goes on the **horizontal** axis?', 'driving time', ['distance traveled', 'either one', 'neither']],
-        ] as [string, string, string[]][]);
-        return mc(q[0], q[1], q[2], { keep: true });
+          ['Your pay depends on the hours you work. Which is the **independent** variable?', 'hours worked', ['pay', 'both', 'neither'], 'You choose the hours; the pay responds to them.'],
+          ['Plant height changes with days of sunlight. Which is the **dependent** variable?', 'plant height', ['days of sunlight', 'both', 'neither'], 'The height responds to the days of sunlight.'],
+          ['The cost of a pizza order depends on the number of pizzas. Which is the **dependent** variable?', 'total cost', ['number of pizzas', 'both', 'neither'], 'The cost responds to how many pizzas you order.'],
+          ['A candle gets shorter the longer it burns. Which is the **independent** variable?', 'time burning', ['candle height', 'both', 'neither'], 'Time passes on its own; the height responds to it.'],
+          ['Distance traveled depends on driving time. Which goes on the **horizontal** axis?', 'driving time', ['distance traveled', 'either one', 'neither'], 'Driving time is independent, and the independent variable goes on the horizontal axis.'],
+        ] as [string, string, string[], string][]);
+        return mc(q[0], q[1], tags('dependent-independent', ...q[2]), {
+          keep: true,
+          hint: 'Ask: which quantity changes because of the other one? That one is dependent.',
+          explain: steps(q[3], `So the answer is **${q[1]}**.`),
+        });
       }
-      if (L === 2) return num(`Earnings $e = ${k}h$. How much for $h = 7$ hours?`, 7 * k, { unit: 'dollars' });
+      if (L === 2)
+        return num(`Earnings $e = ${k}h$. How much for $h = 7$ hours?`, 7 * k, {
+          unit: 'dollars',
+          hint: 'Substitute 7 for h and multiply.',
+          explain: steps(`$e = ${k} \\times 7$.`, `$e = ${7 * k}$, so you earn **${7 * k}** dollars.`),
+        });
       const b = r.int(1, 20);
-      return mc(`Table: x = 1, 2, 3 → y = ${k + b}, ${2 * k + b}, ${3 * k + b}. Which equation fits?`, `$y = ${k}x + ${b}$`, [`$y = ${k + b}x$`, `$y = x + ${k + b}$`, `$y = ${b}x + ${k}$`]);
+      return mc(`Table: x = 1, 2, 3 → y = ${k + b}, ${2 * k + b}, ${3 * k + b}. Which equation fits?`, `$y = ${k}x + ${b}$`, [tag(`$y = ${k}x + ${k + b}$`, 'intercept-first-value'), tag(`$y = ${k + b}x$`, 'linear-one-row'), tag(`$y = ${b}x + ${k}$`, 'slope-intercept-swap')], {
+        hint: 'How much does y change each time x goes up by 1? Then find y when x would be 0.',
+        explain: steps(`Each step in x adds ${k} to y, so the rate is ${k}.`, `Going back one step from x = 1 gives y = ${k + b} − ${k} = ${b} at x = 0.`, `So $y = ${k}x + ${b}$. Check x = 2: $${k}(2) + ${b} = ${2 * k + b}$ ✓`),
+      });
     },
   }),
 
@@ -495,10 +714,24 @@ const concepts: Concept[] = [
     gen: (r, L) => {
       const b = r.int(2, 14);
       const h = r.int(2, 12);
-      if (L === 1) return num(`Area of a parallelogram with base ${b} cm and height ${h} cm?`, b * h, { unit: 'cm²' });
-      if (L === 2) return num(`Area of a triangle with base ${b} m and height ${h} m?`, (b * h) / 2, { unit: 'm²' });
+      if (L === 1)
+        return num(`Area of a parallelogram with base ${b} cm and height ${h} cm?`, b * h, {
+          unit: 'cm²',
+          hint: 'Cut off a triangle and slide it over: the parallelogram becomes a rectangle with the same base and height.',
+          explain: steps('Area of a parallelogram = base × height.', `$${b} \\times ${h} = ${b * h}$, so the area is **${b * h}** cm².`),
+        });
+      if (L === 2)
+        return num(`Area of a triangle with base ${b} m and height ${h} m?`, (b * h) / 2, {
+          unit: 'm²',
+          hint: 'A triangle is half of a parallelogram with the same base and height.',
+          explain: steps('Area of a triangle = ½ × base × height.', `$\\tfrac12 \\times ${b} \\times ${h} = \\tfrac12 \\times ${b * h} = ${n2((b * h) / 2)}$.`, `The area is **${fmt((b * h) / 2)}** m².`),
+        });
       const b2 = r.int(2, 14);
-      return num(`Area of a trapezoid with bases ${b} and ${b2} ft and height ${h} ft?`, ((b + b2) * h) / 2, { unit: 'ft²' });
+      return num(`Area of a trapezoid with bases ${b} and ${b2} ft and height ${h} ft?`, ((b + b2) * h) / 2, {
+        unit: 'ft²',
+        hint: 'Two copies of a trapezoid make a parallelogram. Average the two bases, then multiply by the height.',
+        explain: steps('Area of a trapezoid = ½ × (base 1 + base 2) × height.', `$\\tfrac12 \\times (${b} + ${b2}) \\times ${h} = \\tfrac12 \\times ${b + b2} \\times ${h}$.`, `$= ${n2(((b + b2) * h) / 2)}$, so the area is **${fmt(((b + b2) * h) / 2)}** ft².`),
+      });
     },
   }),
 
@@ -524,11 +757,24 @@ const concepts: Concept[] = [
       const l = r.int(2, 9);
       const w = r.int(2, 8);
       const h = r.int(2, 8);
-      if (L === 1) return num(`Surface area of a cube with edge ${l} cm?`, 6 * l * l, { unit: 'cm²' });
-      if (L === 2) return num(`Surface area of a ${l} × ${w} × ${h} box?`, 2 * (l * w + l * h + w * h), { unit: 'units²' });
+      if (L === 1)
+        return num(`Surface area of a cube with edge ${l} cm?`, 6 * l * l, {
+          unit: 'cm²',
+          hint: 'Unfold the cube: its net has 6 identical squares.',
+          explain: steps(`One face: $${l} \\times ${l} = ${l * l}$ cm².`, `Six faces: $6 \\times ${l * l} = ${6 * l * l}$ cm².`),
+        });
+      if (L === 2)
+        return num(`Surface area of a ${l} × ${w} × ${h} box?`, 2 * (l * w + l * h + w * h), {
+          unit: 'units²',
+          hint: 'A box has 3 pairs of matching faces: top and bottom, front and back, left and right.',
+          explain: steps(`Face areas: $${l} \\times ${w} = ${l * w}$, $${l} \\times ${h} = ${l * h}$ and $${w} \\times ${h} = ${w * h}$.`, `Each face has a matching partner: $2(${l * w} + ${l * h} + ${w * h}) = ${2 * (l * w + l * h + w * h)}$.`),
+        });
       const s = r.int(3, 10);
       const sl = r.int(4, 12);
-      return num(`A square pyramid has base edge ${s} and each triangular face has height ${sl}. Surface area?`, s * s + 4 * (s * sl) / 2);
+      return num(`A square pyramid has base edge ${s} and each triangular face has height ${sl}. Surface area?`, s * s + (4 * (s * sl)) / 2, {
+        hint: 'The net is one square base and four identical triangles.',
+        explain: steps(`Base: $${s}^2 = ${s * s}$.`, `Each triangle: $\\tfrac12 \\times ${s} \\times ${sl} = ${n2((s * sl) / 2)}$; four of them make $${2 * s * sl}$.`, `Total: $${s * s} + ${2 * s * sl} = ${s * s + 2 * s * sl}$.`),
+      });
     },
   }),
 
@@ -553,7 +799,10 @@ const concepts: Concept[] = [
     gen: (r) => {
       const yes = r.pick(['How many pets do students in our class have?', 'How tall are the trees in this park?', 'How long do commutes take in our city?', 'What are the ages of people at the library?']);
       const no = r.sample(['How tall is the Eiffel Tower?', 'How many pets do I have?', 'What year is it?', 'How many days are in March?'], 3);
-      return mc('Which is a **statistical** question?', yes, no, { explain: 'A statistical question expects answers that vary.' });
+      return mc('Which is a **statistical** question?', yes, tags('stat-question', ...no), {
+        hint: 'Would asking different people, or measuring different things, give different answers?',
+        explain: steps(`"${yes}" collects many different answers, so it expects variability.`, 'Each of the others has a single answer, so it is not a statistical question.'),
+      });
     },
   }),
 
@@ -582,12 +831,27 @@ const concepts: Concept[] = [
       const sum = d.reduce((a, b) => a + b, 0);
       const fix = (sum % n === 0 ? 0 : n - (sum % n));
       d[n - 1] += fix;
-      const mean = (sum + fix) / n;
-      const med = n % 2 ? d[(n - 1) / 2] : (d[n / 2 - 1] + d[n / 2]) / 2;
-      const list = r.shuffle(d.slice()).join(', ');
-      if (L === 1) return num(`Find the **mean** of: ${list}`, mean, { explain: `Sum ${sum + fix} ÷ ${n} = **${mean}**` });
-      if (L === 2) return num(`Find the **median** of: ${list}`, med, { explain: `Ordered: ${d.join(', ')}.` });
-      return mc(`Data: ${list}. If you add an outlier of 100, which changes more?`, 'the mean', ['the median', 'neither', 'they change equally'], { explain: 'Outliers pull the mean strongly but barely move the median.' });
+      const total = sum + fix;
+      const mean = total / n;
+      const med = median(d);
+      const shown = r.shuffle(d.slice());
+      const list = shown.join(', ');
+      if (L === 1)
+        return num(`Find the **mean** of: ${list}`, mean, {
+          hint: 'Add all the values, then share the total equally: divide by how many values there are.',
+          explain: steps(`Sum: ${shown.join(' + ')} = ${total}.`, `There are ${n} values: ${total} ÷ ${n} = **${fmt(mean)}**.`),
+        });
+      if (L === 2)
+        return num(`Find the **median** of: ${list}`, med, {
+          hint: 'Put the values in order first. The median is the middle one, or halfway between the two middle ones.',
+          explain: steps(`In order: ${d.join(', ')}.`, n % 2 ? `With ${n} values the middle one is value number ${(n + 1) / 2}: **${med}**.` : `The two middle values are ${d[n / 2 - 1]} and ${d[n / 2]}; halfway between them is **${fmt(med)}**.`),
+        });
+      const newMean = (total + 100) / (n + 1);
+      const newMed = median([...d, 100]);
+      return mc(`Data: ${list}. If you add an outlier of 100, which changes more?`, 'the mean', tags('mean-median-outlier', 'the median', 'neither', 'they change equally'), {
+        hint: 'The mean uses every value in its sum. The median only cares about the middle position.',
+        explain: steps(`The mean goes from ${fmt(mean)} to $\\frac{${total} + 100}{${n + 1}} \\approx ${n2(round(newMean, 1))}$.`, newMed === med ? `The median stays at ${fmt(med)}: the middle of the ordered list barely moves.` : `The median only moves from ${fmt(med)} to ${fmt(newMed)}: the middle of the ordered list shifts half a place.`, 'So **the mean** changes more.'),
+      });
     },
   }),
 
@@ -612,16 +876,30 @@ const concepts: Concept[] = [
     gen: (r, L) => {
       const d = Array.from({ length: 7 }, () => r.int(1, 30)).sort((a, b) => a - b);
       const list = r.shuffle(d.slice()).join(', ');
-      if (L === 1) return num(`Find the **range**: ${list}`, d[6] - d[0]);
+      if (L === 1)
+        return num(`Find the **range**: ${list}`, d[6] - d[0], {
+          hint: 'Range = greatest value − least value.',
+          explain: steps(`Greatest value: ${d[6]}. Least value: ${d[0]}.`, `Range: ${d[6]} − ${d[0]} = **${d[6] - d[0]}**.`),
+        });
       if (L === 2) {
-        const q1 = (d[1] + d[2]) / 2;
-        const q3 = (d[4] + d[5]) / 2;
-        return num(`Seven values in order: ${d.join(', ')}. Using medians of the halves, Q1 = ${q1}, Q3 = ?`, q3);
+        // Eight values split cleanly into a lower half and an upper half of four each.
+        const e = Array.from({ length: 8 }, () => r.int(1, 30)).sort((a, b) => a - b);
+        const q1 = (e[1] + e[2]) / 2;
+        const q3 = (e[5] + e[6]) / 2;
+        return num(`Eight values in order: ${e.join(', ')}. Q1 (the median of the lower half) is ${fmt(q1)}. What is Q3?`, q3, {
+          hint: 'Q3 is the median of the upper half: the four values above the middle.',
+          explain: steps(`Upper half: ${e.slice(4).join(', ')}.`, `Its two middle values are ${e[5]} and ${e[6]}, so Q3 = (${e[5]} + ${e[6]}) ÷ 2 = **${fmt(q3)}**.`),
+        });
       }
       const e = [r.int(2, 6), r.int(6, 10), r.int(10, 14), r.int(14, 18)];
       const m = e.reduce((a, b) => a + b, 0) / 4;
-      const mad = e.reduce((a, b) => a + Math.abs(b - m), 0) / 4;
-      return num(`Data: ${e.join(', ')} (mean ${m}). Find the mean absolute deviation.`, mad, { tol: 0.01 });
+      const devs = e.map((v) => Math.abs(v - m));
+      const mad = devs.reduce((a, b) => a + b, 0) / 4;
+      return num(`Data: ${e.join(', ')} (mean ${fmt(m)}). Find the mean absolute deviation.`, mad, {
+        tol: 0.01,
+        hint: 'Find how far each value is from the mean, then average those distances.',
+        explain: steps(`Distances from ${fmt(m)}: ${devs.map((v) => fmt(v)).join(', ')}.`, `Their sum is ${fmt(devs.reduce((a, b) => a + b, 0))}; divide by 4.`, `MAD = **${fmt(mad)}**.`),
+      });
     },
   }),
 ];

@@ -1,8 +1,12 @@
 /** Geometry — Theorem Spires. Stage 4 (Theorist), van Hiele levels 3–4: deduction and proof. */
 import { def, W, story, hands, visual, symbol, pattern, model, proof } from '../builder';
-import { mc, num } from '../../challenges/problem';
-import { Frac, round } from '../../core/frac';
+import { mc, num, tag, tags, steps } from '../../challenges/problem';
+import { Frac, round, fmt, num as n2 } from '../../core/frac';
+import { P, plus } from './explain';
 import type { Concept } from '../types';
+
+/** Capitalize the first letter of a clause. */
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 const D2R = Math.PI / 180;
 
@@ -28,21 +32,33 @@ const concepts: Concept[] = [
     explore: [W('venn', { mode: 'logic' })],
     vocab: ['conditional', 'converse', 'contrapositive', 'counterexample', 'theorem', 'postulate'],
     gen: (r, L) => {
+      // [hypothesis, conclusion, why the converse fails]
       const stmts: [string, string, string][] = [
-        ['it is a square', 'it is a rectangle', 'rectangle-square'],
-        ['an angle measures 30°', 'it is acute', 'acute'],
-        ['a number is divisible by 4', 'it is even', 'even'],
-        ['two angles are vertical', 'they are congruent', 'vertical'],
+        ['it is a square', 'it is a rectangle', 'a rectangle need not be a square'],
+        ['an angle measures 30°', 'it is acute', 'an acute angle could measure 50°'],
+        ['a number is divisible by 4', 'it is even', '6 is even but not divisible by 4'],
+        ['two angles are vertical', 'they are congruent', 'congruent angles need not be vertical'],
       ];
-      const [p, q] = r.pick(stmts);
-      if (L === 1) return mc(`What is the **converse** of "If ${p}, then ${q}"?`, `If ${q}, then ${p}.`, [`If not ${p}, then not ${q}.`, `If not ${q}, then not ${p}.`, `If ${p}, then not ${q}.`]);
-      if (L === 2) return mc(`Which statement is **logically equivalent** to "If ${p}, then ${q}"?`, `If not ${q}, then not ${p}.`, [`If ${q}, then ${p}.`, `If not ${p}, then not ${q}.`, `${p} and ${q}.`], { explain: 'The contrapositive always has the same truth value.' });
+      const [p, q, fails] = r.pick(stmts);
+      if (L === 1)
+        return mc(`What is the **converse** of "If ${p}, then ${q}"?`, `If ${q}, then ${p}.`, tags('conditional-forms', `If not ${p}, then not ${q}.`, `If not ${q}, then not ${p}.`, `If ${p}, then not ${q}.`), {
+          hint: 'The converse swaps the "if" part and the "then" part. Nothing is negated.',
+          explain: steps(`The original has hypothesis "${p}" and conclusion "${q}".`, `The converse swaps them: "If ${q}, then ${p}."`, `A converse can be false even when the original is true: ${fails}.`),
+        });
+      if (L === 2)
+        return mc(`Which statement is **logically equivalent** to "If ${p}, then ${q}"?`, `If not ${q}, then not ${p}.`, [tag(`If ${q}, then ${p}.`, 'converse-equivalent'), tag(`If not ${p}, then not ${q}.`, 'converse-equivalent'), tag(`${cap(p)} and ${q}.`, 'conditional-forms')], {
+          hint: 'Which form both swaps the two parts and negates them?',
+          explain: steps(`The contrapositive swaps and negates both parts: "If not ${q}, then not ${p}."`, `It is true exactly when the original is. The converse and the inverse can fail: ${fails}.`),
+        });
       const c = r.pick([
-        ['"Every quadrilateral with 4 equal sides is a square."', 'a rhombus that is not a square', ['a square', 'a rectangle', 'a circle']],
-        ['"The sum of two odd numbers is odd."', '3 + 5 = 8', ['3 + 3 = 6 only works for equal numbers', '2 + 4 = 6', '1 + 2 = 3']],
-        ['"All triangles have an obtuse angle."', 'an equilateral triangle', ['a right triangle with a 120° angle', 'a scalene obtuse triangle', 'any triangle']],
-      ] as [string, string, string[]][]);
-      return mc(`Which is a counterexample to ${c[0]}`, c[1], c[2]);
+        ['"Every quadrilateral with 4 equal sides is a square."', 'a rhombus that is not a square', [tag('a square', 'counterexample-supports'), tag('a rectangle that is not a square', 'counterexample-hypothesis'), tag('a circle', 'counterexample-hypothesis')], 'A counterexample must have 4 equal sides but not be a square.', 'A rhombus with no right angles has 4 equal sides and is not a square.'],
+        ['"The sum of two odd numbers is odd."', '3 + 5 = 8', [tag('2 + 4 = 6', 'counterexample-hypothesis'), tag('1 + 2 = 3', 'counterexample-hypothesis'), tag('3 + 4 = 7', 'counterexample-hypothesis')], 'A counterexample needs two odd numbers whose sum is not odd.', '3 and 5 are both odd, and 3 + 5 = 8 is even.'],
+        ['"All triangles have an obtuse angle."', 'an equilateral triangle', [tag('a triangle with a 120° angle', 'counterexample-supports'), tag('an obtuse scalene triangle', 'counterexample-supports'), tag('a square', 'counterexample-hypothesis')], 'A counterexample must be a triangle with no obtuse angle.', 'An equilateral triangle has three 60° angles, none of them obtuse.'],
+      ] as [string, string, ReturnType<typeof tag>[], string, string][]);
+      return mc(`Which is a counterexample to ${c[0]}`, c[1], c[2], {
+        hint: 'A counterexample fits the "if" part of the claim but breaks the "then" part.',
+        explain: steps(c[3], c[4]),
+      });
     },
   }),
 
@@ -66,15 +82,31 @@ const concepts: Concept[] = [
     realWorld: ['Truss bridges and roofs', 'Manufacturing identical parts', 'Surveying land'],
     explore: [W('transform', { mode: 'congruent' })],
     gen: (r, L) => {
-      const sets: [string, string][] = [
-        ['three pairs of sides are equal', 'SSS'],
-        ['two sides and the included angle are equal', 'SAS'],
-        ['two angles and the included side are equal', 'ASA'],
-        ['two angles and a non-included side are equal', 'AAS'],
+      const sets: [string, string, string, string][] = [
+        ['three pairs of sides are equal', 'SSS', 'All three pairs of sides match.', 'Side-Side-Side'],
+        ['two sides and the included angle are equal', 'SAS', 'Two sides match, and so does the angle between them.', 'Side-Angle-Side'],
+        ['two angles and the included side are equal', 'ASA', 'Two angles match, and so does the side between them.', 'Angle-Side-Angle'],
+        ['two angles and a non-included side are equal', 'AAS', 'Two angles match, and so does a side that is not between them.', 'Angle-Angle-Side'],
       ];
-      const [desc, ans] = r.pick(sets);
-      if (L <= 2) return mc(`Two triangles where ${desc} are congruent by…`, ans, ['SSS', 'SAS', 'ASA', 'AAS', 'SSA'].filter((x) => x !== ans), { keep: true });
-      return mc('Which information does **NOT** guarantee congruence?', 'AAA', ['SSS', 'SAS', 'ASA'], { explain: 'Equal angles only guarantee similarity: the triangles can be different sizes.' });
+      const [desc, ans, why, name] = r.pick(sets);
+      if (L <= 2) {
+        // The answer, two other valid criteria and the tempting SSA, in the usual order.
+        const others = r.sample(['SSS', 'SAS', 'ASA', 'AAS'].filter((x) => x !== ans), 2);
+        const shown = ['SSS', 'SAS', 'ASA', 'AAS', 'SSA'].filter((x) => x === ans || x === 'SSA' || others.includes(x));
+        return mc(`Two triangles where ${desc} are congruent by…`, ans, shown.map((x) => (x === ans ? x : tag(x, x === 'SSA' ? 'ssa-aaa' : 'congruence-criteria'))), {
+          keep: true,
+          hint: 'List what is given in order around the triangle: S for a pair of equal sides, A for a pair of equal angles. Is the angle (or side) between the other two parts?',
+          explain: steps(why, `That is ${name}: **${ans}**.`),
+        });
+      }
+      const bad = r.pick(['AAA', 'SSA']);
+      return mc('Which information does **NOT** guarantee congruence?', bad, tags('ssa-aaa', ...r.sample(['SSS', 'SAS', 'ASA', 'AAS'], 3)), {
+        hint: 'Four letter patterns always prove congruence. Which pattern can fit two different triangles?',
+        explain:
+          bad === 'AAA'
+            ? steps('AAA fixes only the shape: a small and a large equilateral triangle have the same three angles.', 'So **AAA** does not guarantee congruence, only similarity.')
+            : steps('With SSA, the side opposite the given angle can swing into two different positions.', 'So **SSA** can fit two different triangles and does not guarantee congruence.'),
+      });
     },
   }),
 
@@ -98,11 +130,24 @@ const concepts: Concept[] = [
     explore: [W('construct', { mode: 'centroid' })],
     gen: (r, L) => {
       const s = r.int(4, 30);
-      if (L === 1) return num(`A midsegment of a triangle is parallel to a side of length ${2 * s}. How long is the midsegment?`, s);
+      if (L === 1)
+        return num(`A midsegment of a triangle is parallel to a side of length ${2 * s}. How long is the midsegment?`, s, {
+          hint: 'The Midsegment Theorem: a segment joining two midpoints is parallel to the third side and half as long.',
+          explain: steps(`Midsegment = $\\tfrac12 \\times ${2 * s}$.`, `$= ${s}$.`),
+        });
       const base = r.int(30, 80);
-      if (L === 2) return num(`An isosceles triangle has a vertex angle of ${180 - 2 * base}°. Each base angle measures?`, base, { unit: '°' });
+      if (L === 2)
+        return num(`An isosceles triangle has a vertex angle of ${180 - 2 * base}°. Each base angle measures?`, base, {
+          unit: '°',
+          hint: 'The base angles of an isosceles triangle are equal, and all three angles add to 180°.',
+          explain: steps(`The two base angles share $180° - ${180 - 2 * base}° = ${2 * base}°$.`, `They are equal, so each is $${2 * base}° \\div 2 = ${base}°$.`),
+        });
       const m = r.int(3, 15) * 3;
-      return num(`A median is ${m} cm long. How far is the centroid from the vertex along it?`, (2 * m) / 3, { unit: 'cm' });
+      return num(`A median is ${m} cm long. How far is the centroid from the vertex along it?`, (2 * m) / 3, {
+        unit: 'cm',
+        hint: 'The centroid lies two thirds of the way from each vertex to the midpoint of the opposite side.',
+        explain: steps(`$\\frac23 \\times ${m} = ${(2 * m) / 3}$ cm from the vertex.`, `The other third, ${m / 3} cm, lies between the centroid and the side.`),
+      });
     },
   }),
 
@@ -126,12 +171,28 @@ const concepts: Concept[] = [
     explore: [W('shapes', { mode: 'quad' })],
     gen: (r, L) => {
       const a = r.int(50, 130);
-      if (L === 1) return num(`One angle of a parallelogram is ${a}°. What is a consecutive (neighboring) angle?`, 180 - a, { unit: '°' });
+      if (L === 1)
+        return num(`One angle of a parallelogram is ${a}°. What is a consecutive (neighboring) angle?`, 180 - a, {
+          unit: '°',
+          hint: 'Consecutive angles are same-side interior angles between a pair of parallel sides.',
+          explain: steps('Same-side interior angles between parallel lines are supplementary.', `$180° - ${a}° = ${180 - a}°$.`),
+        });
       if (L === 2) {
         const d = r.int(4, 20);
-        return num(`Diagonals of a parallelogram meet at M. If AM = ${d}, what is AC?`, 2 * d);
+        return num(`Diagonals of a parallelogram meet at M. If AM = ${d}, what is AC?`, 2 * d, {
+          hint: 'The diagonals of a parallelogram bisect each other.',
+          explain: steps('M is the midpoint of AC, so AC = 2 × AM.', `$AC = 2 \\times ${d} = ${2 * d}$.`),
+        });
       }
-      return mc('Which quadrilateral always has perpendicular diagonals?', 'rhombus', ['rectangle', 'parallelogram', 'trapezoid']);
+      const q = r.pick([
+        ['Which quadrilateral always has perpendicular diagonals?', 'rhombus', ['rectangle', 'parallelogram', 'trapezoid'], 'All four sides of a rhombus are equal, so each diagonal is the perpendicular bisector of the other.', 'Rectangles and other parallelograms have perpendicular diagonals only when they are also rhombuses.'],
+        ['Which quadrilateral always has congruent diagonals?', 'rectangle', ['rhombus', 'parallelogram', 'kite'], 'The diagonals of a rectangle form congruent right triangles with the sides (SAS), so the diagonals are equal.', 'A rhombus, kite or general parallelogram usually has one long and one short diagonal.'],
+        ['Which is the most general quadrilateral whose diagonals always bisect each other?', 'parallelogram', ['trapezoid', 'kite', 'isosceles trapezoid'], 'A diagonal splits a parallelogram into two congruent triangles, and their matching parts show the diagonals cut each other in half.', 'Trapezoids and kites that are not parallelograms do not have this property.'],
+      ] as [string, string, string[], string, string][]);
+      return mc(q[0], q[1], tags('quad-diagonals', ...q[2]), {
+        hint: 'Sketch each shape with its two diagonals. Which property does that type always have?',
+        explain: steps(q[3], q[4]),
+      });
     },
   }),
 
@@ -155,12 +216,15 @@ const concepts: Concept[] = [
     explore: [W('construct', { mode: 'bisect' }), W('construct', { mode: 'equilateral' }, '🔺 Equilateral'), W('construct', { mode: 'anglebisector' }, '📐 Angle Bisector')],
     gen: (r) => {
       const q = r.pick([
-        ['The perpendicular bisector of AB contains every point that is…', 'equidistant from A and B', ['on segment AB', 'closer to A', 'twice as far from B']],
-        ['Stepping a compass set to the radius around a circle gives a regular…', 'hexagon', ['pentagon', 'octagon', 'square']],
-        ['Which tool may NOT be used for measuring in classical constructions?', 'a ruler’s markings', ['a compass', 'an unmarked straightedge', 'a pencil']],
-        ['Angle bisector construction relies on which congruence?', 'SSS', ['AAA', 'SSA', 'AAS']],
-      ] as [string, string, string[]][]);
-      return mc(q[0], q[1], q[2]);
+        ['The perpendicular bisector of AB contains every point that is…', 'equidistant from A and B', tags('perp-bisector', 'on segment AB', 'closer to A', 'twice as far from B'), 'The perpendicular bisector of AB is exactly the set of points the same distance from A and from B.', 'That is why the construction uses equal arcs from both endpoints: their crossings are equidistant from A and B.'],
+        ['Stepping a compass set to the radius around a circle gives a regular…', 'hexagon', tags('hexagon-construction', 'pentagon', 'octagon', 'square'), 'Each chord equals the radius, so it forms an equilateral triangle with the center: a 60° angle.', '360° ÷ 60° = 6 steps, which close up into a regular hexagon.'],
+        ['Which tool may NOT be used for measuring in classical constructions?', 'a ruler’s markings', tags('construction-tools', 'a compass', 'an unmarked straightedge', 'a pencil'), 'Classical constructions allow only a compass, an unmarked straightedge and something to draw with.', 'Measuring with a ruler’s markings is not allowed.'],
+        ['Angle bisector construction relies on which congruence?', 'SSS', [tag('AAA', 'ssa-aaa'), tag('SSA', 'ssa-aaa'), tag('AAS', 'construction-why')], 'The equal arcs make two triangles with three pairs of equal sides: two radii and a shared side.', 'So they are congruent by **SSS**, and the two halves of the angle match.'],
+      ] as [string, string, ReturnType<typeof tag>[], string, string][]);
+      return mc(q[0], q[1], q[2], {
+        hint: 'Think about what a compass guarantees: equal distances.',
+        explain: steps(q[3], q[4]),
+      });
     },
   }),
 
@@ -187,14 +251,27 @@ const concepts: Concept[] = [
       const a = r.int(2, 9);
       const k = r.int(2, 5);
       const b = r.int(3, 11);
-      if (L === 1) return num(`$\\triangle ABC \\sim \\triangle DEF$ with $AB = ${a}$, $DE = ${a * k}$, $BC = ${b}$. Find $EF$.`, b * k);
+      if (L === 1)
+        return num(`$\\triangle ABC \\sim \\triangle DEF$ with $AB = ${a}$, $DE = ${a * k}$, $BC = ${b}$. Find $EF$.`, b * k, {
+          hint: 'Corresponding sides of similar triangles share one scale factor. Find it from AB and DE.',
+          explain: steps(`Scale factor: $\\frac{DE}{AB} = \\frac{${a * k}}{${a}} = ${k}$.`, `$EF = ${k} \\cdot BC = ${k} \\cdot ${b} = ${b * k}$.`),
+        });
       if (L === 2) {
         const stick = r.pick([1, 1.5, 2]);
         const sh = r.pick([0.5, 1, 2, 2.5]);
         const tree = r.pick([6, 9, 12, 15]);
-        return num(`A ${stick} m stick casts a ${sh} m shadow. A tree casts a ${round((tree * sh) / stick, 2)} m shadow. How tall is the tree?`, tree, { unit: 'm', tol: 0.05 });
+        const shadow = round((tree * sh) / stick, 2);
+        return num(`A ${stick} m stick casts a ${sh} m shadow. A tree casts a ${shadow} m shadow. How tall is the tree?`, tree, {
+          unit: 'm',
+          tol: 0.05,
+          hint: 'The sun makes the same angle for both, so the triangles are similar: height ÷ shadow is the same for the stick and the tree.',
+          explain: steps(`$\\frac{\\text{height}}{\\text{shadow}} = \\frac{${stick}}{${sh}}$ for the stick, and the same for the tree.`, `Tree height $= ${shadow} \\times \\frac{${stick}}{${sh}} \\approx ${tree}$ m.`),
+        });
       }
-      return mc('Which is NOT a valid similarity criterion?', 'SSA~', ['AA~', 'SAS~', 'SSS~']);
+      return mc('Which is NOT a valid similarity criterion?', 'SSA~', tags('similarity-criteria', 'AA~', 'SAS~', 'SSS~'), {
+        hint: 'Three of these always force the same shape. Which one lets the third side swing into different positions?',
+        explain: steps('AA~, SAS~ and SSS~ each force the same angles, so the triangles are similar.', 'SSA~ (two sides in proportion and an angle that is not between them) can fit two different shapes, so it is not a valid criterion.'),
+      });
     },
   }),
 
@@ -224,14 +301,32 @@ const concepts: Concept[] = [
       if (L === 1) {
         const fn = r.pick(['sin', 'cos', 'tan']);
         const ans = fn === 'sin' ? new Frac(a, c) : fn === 'cos' ? new Frac(b, c) : new Frac(a, b);
-        return mc(`Right triangle: opposite ${a}, adjacent ${b}, hypotenuse ${c}. $\\${fn}\\theta = \\,?$`, `$${ans.tex()}$`, [`$\\frac{${a}}{${c}}$`, `$\\frac{${b}}{${c}}$`, `$\\frac{${a}}{${b}}$`, `$\\frac{${c}}{${a}}$`].filter((x) => x !== `$${ans.tex()}$`));
+        const [top, bottom] = fn === 'sin' ? ['opp', 'hyp'] : fn === 'cos' ? ['adj', 'hyp'] : ['opp', 'adj'];
+        const wrong = [tag(`$\\frac{${a}}{${c}}$`, 'soh-cah-toa'), tag(`$\\frac{${b}}{${c}}$`, 'soh-cah-toa'), tag(`$\\frac{${a}}{${b}}$`, 'soh-cah-toa'), tag(`$\\frac{${c}}{${a}}$`, 'trig-reciprocal')];
+        return mc(`Right triangle: opposite ${a}, adjacent ${b}, hypotenuse ${c}. $\\${fn}\\theta = \\,?$`, `$${ans.tex()}$`, wrong, {
+          hint: 'SOH CAH TOA: Sine = Opposite/Hypotenuse, Cosine = Adjacent/Hypotenuse, Tangent = Opposite/Adjacent.',
+          explain: steps(`$\\${fn}\\theta = \\frac{\\text{${top}}}{\\text{${bottom}}}$.`, `$\\${fn}\\theta = ${ans.tex()}$.`),
+        });
       }
       const ang = r.pick([20, 30, 35, 40, 50, 60]);
       const hyp = r.int(5, 20);
-      if (L === 2) return num(`Hypotenuse ${hyp}, angle ${ang}°. Opposite side to the nearest tenth?`, round(hyp * Math.sin(ang * D2R), 1), { tol: 0.06 });
+      if (L === 2) {
+        const opp = round(hyp * Math.sin(ang * D2R), 1);
+        return num(`Hypotenuse ${hyp}, angle ${ang}°. Opposite side to the nearest tenth?`, opp, {
+          tol: 0.06,
+          hint: 'Which ratio links the opposite side and the hypotenuse?',
+          explain: steps(`$\\sin ${ang}° = \\frac{\\text{opp}}{${hyp}}$, so opp $= ${hyp} \\sin ${ang}°$.`, `$${hyp} \\times ${n2(round(Math.sin(ang * D2R), 4))} \\approx ${n2(opp)}$.`),
+        });
+      }
       const opp = r.int(3, 12);
       const adj = r.int(3, 12);
-      return num(`Opposite ${opp}, adjacent ${adj}. Angle to the nearest degree?`, Math.round(Math.atan2(opp, adj) / D2R), { unit: '°', tol: 0.6 });
+      const deg = Math.round(Math.atan2(opp, adj) / D2R);
+      return num(`Opposite ${opp}, adjacent ${adj}. Angle to the nearest degree?`, deg, {
+        unit: '°',
+        tol: 0.6,
+        hint: 'Opposite and adjacent are linked by tangent. Use the inverse tangent to get the angle.',
+        explain: steps(`$\\tan\\theta = \\frac{${opp}}{${adj}} \\approx ${n2(round(opp / adj, 3))}$.`, `$\\theta = \\tan^{-1}\\frac{${opp}}{${adj}} \\approx ${deg}°$.`),
+      });
     },
   }),
 
@@ -257,11 +352,31 @@ const concepts: Concept[] = [
       const a = r.int(4, 15);
       const b = r.int(4, 15);
       const C = r.pick([30, 45, 60, 75, 100, 120]);
-      if (L === 1) return num(`Area of a triangle with sides ${a} and ${b} enclosing a ${C}° angle (nearest tenth)?`, round(0.5 * a * b * Math.sin(C * D2R), 1), { tol: 0.06 });
-      if (L === 2) return num(`Sides ${a} and ${b} with included angle ${C}°. Third side (nearest tenth)?`, round(Math.sqrt(a * a + b * b - 2 * a * b * Math.cos(C * D2R)), 1), { tol: 0.06 });
+      if (L === 1) {
+        const area = round(0.5 * a * b * Math.sin(C * D2R), 1);
+        return num(`Area of a triangle with sides ${a} and ${b} enclosing a ${C}° angle (nearest tenth)?`, area, {
+          tol: 0.06,
+          hint: 'Area = ½ab sin C, where C is the angle between the two sides.',
+          explain: steps(`Area $= \\tfrac12 \\cdot ${a} \\cdot ${b} \\cdot \\sin ${C}°$.`, `$\\approx \\tfrac12 \\cdot ${a * b} \\cdot ${n2(round(Math.sin(C * D2R), 4))} \\approx ${n2(area)}$.`),
+        });
+      }
+      if (L === 2) {
+        const c2 = a * a + b * b - 2 * a * b * Math.cos(C * D2R);
+        const side = round(Math.sqrt(c2), 1);
+        return num(`Sides ${a} and ${b} with included angle ${C}°. Third side (nearest tenth)?`, side, {
+          tol: 0.06,
+          hint: 'Two sides and the angle between them: use the Law of Cosines.',
+          explain: steps(`$c^2 = ${a}^2 + ${b}^2 - 2(${a})(${b})\\cos ${C}°$.`, `$c^2 \\approx ${n2(round(c2, 2))}$${C > 90 ? ' (the cosine is negative, so the correction term adds)' : ''}.`, `$c \\approx ${n2(side)}$.`),
+        });
+      }
       const A = r.pick([30, 40, 50]);
       const B = r.pick([60, 70, 80]);
-      return num(`$A = ${A}°$, $B = ${B}°$, $a = ${a}$. Find $b$ (nearest tenth).`, round((a * Math.sin(B * D2R)) / Math.sin(A * D2R), 1), { tol: 0.06 });
+      const side = round((a * Math.sin(B * D2R)) / Math.sin(A * D2R), 1);
+      return num(`$A = ${A}°$, $B = ${B}°$, $a = ${a}$. Find $b$ (nearest tenth).`, side, {
+        tol: 0.06,
+        hint: 'You know two angles and the side opposite one of them: use the Law of Sines.',
+        explain: steps(`$\\frac{b}{\\sin ${B}°} = \\frac{${a}}{\\sin ${A}°}$.`, `$b = \\frac{${a} \\sin ${B}°}{\\sin ${A}°} \\approx \\frac{${a} \\cdot ${n2(round(Math.sin(B * D2R), 4))}}{${n2(round(Math.sin(A * D2R), 4))}} \\approx ${n2(side)}$.`),
+      });
     },
   }),
 
@@ -285,10 +400,23 @@ const concepts: Concept[] = [
     explore: [W('circle', { mode: 'inscribed' }), W('circle', { mode: 'tangent' }, '⟂ Tangents')],
     gen: (r, L) => {
       const c = r.int(20, 170);
-      if (L === 1) return num(`A central angle measures ${2 * c}°. What does an inscribed angle on the same arc measure?`, c, { unit: '°' });
-      if (L === 2) return mc('An angle inscribed in a semicircle measures…', '90°', ['180°', '45°', '60°']);
+      if (L === 1)
+        return num(`A central angle measures ${2 * c}°. What does an inscribed angle on the same arc measure?`, c, {
+          unit: '°',
+          hint: 'The Inscribed Angle Theorem: an inscribed angle is half the central angle on the same arc.',
+          explain: steps(`Inscribed angle $= \\tfrac12 \\times ${2 * c}°$.`, `$= ${c}°$.`),
+        });
+      if (L === 2)
+        return mc('An angle inscribed in a semicircle measures…', '90°', tags('inscribed-half', '180°', '45°', '60°'), {
+          hint: 'A semicircle is an arc of 180°. How does an inscribed angle compare with its arc?',
+          explain: steps('The angle intercepts a semicircle, an arc of 180°.', 'An inscribed angle is half its arc: $\\tfrac12 \\times 180° = 90°$.'),
+        });
       const q = r.int(50, 130);
-      return num(`A quadrilateral is inscribed in a circle. One angle is ${q}°. The opposite angle?`, 180 - q, { unit: '°' });
+      return num(`A quadrilateral is inscribed in a circle. One angle is ${q}°. The opposite angle?`, 180 - q, {
+        unit: '°',
+        hint: 'Opposite angles of a cyclic quadrilateral intercept arcs that together make the whole circle.',
+        explain: steps('The two opposite angles intercept arcs that add to 360°, so the angles add to half of that: 180°.', `$180° - ${q}° = ${180 - q}°$.`),
+      });
     },
   }),
 
@@ -315,9 +443,26 @@ const concepts: Concept[] = [
       const rad = r.int(2, 12);
       const deg = r.pick([30, 45, 60, 90, 120, 135, 180]);
       const piTex = (f: Frac) => (f.n === 1 && f.d === 1 ? '\\pi' : f.d === 1 ? `${f.n}\\pi` : `\\frac{${f.n === 1 ? '' : f.n}\\pi}{${f.d}}`);
-      if (L === 1) return mc(`Convert ${deg}° to radians.`, `$${piTex(new Frac(deg, 180))}$`, [`$${piTex(new Frac(deg, 90))}$`, `$${piTex(new Frac(deg, 360))}$`, `$${deg}\\pi$`]);
-      if (L === 2) return num(`Arc length on a circle of radius ${rad} for a ${deg}° angle (nearest tenth)?`, round((deg / 360) * 2 * Math.PI * rad, 1), { tol: 0.06 });
-      return num(`Sector area: radius ${rad}, angle ${deg}° (nearest tenth)?`, round((deg / 360) * Math.PI * rad * rad, 1), { tol: 0.06 });
+      const part = new Frac(deg, 360);
+      if (L === 1)
+        return mc(`Convert ${deg}° to radians.`, `$${piTex(new Frac(deg, 180))}$`, tags('radian-conversion', `$${piTex(new Frac(deg, 90))}$`, `$${piTex(new Frac(deg, 360))}$`, `$${deg}\\pi$`), {
+          hint: '180° is π radians, so multiply the degrees by $\\frac{\\pi}{180}$.',
+          explain: steps(`$${deg}° \\times \\frac{\\pi}{180°} = \\frac{${deg}\\pi}{180}$.`, `Simplify: $${piTex(new Frac(deg, 180))}$.`),
+        });
+      if (L === 2) {
+        const s = round((deg / 360) * 2 * Math.PI * rad, 1);
+        return num(`Arc length on a circle of radius ${rad} for a ${deg}° angle (nearest tenth)?`, s, {
+          tol: 0.06,
+          hint: 'The arc is the same fraction of the circumference as the angle is of 360°.',
+          explain: steps(`The angle is $\\frac{${deg}}{360} = ${part.tex()}$ of a full turn.`, `Arc $= ${part.tex()} \\times 2\\pi(${rad}) = ${part.tex()} \\times ${2 * rad}\\pi \\approx ${n2(s)}$.`),
+        });
+      }
+      const A = round((deg / 360) * Math.PI * rad * rad, 1);
+      return num(`Sector area: radius ${rad}, angle ${deg}° (nearest tenth)?`, A, {
+        tol: 0.06,
+        hint: 'The sector is the same fraction of the circle’s area as the angle is of 360°.',
+        explain: steps(`The angle is $\\frac{${deg}}{360} = ${part.tex()}$ of a full turn.`, `Area $= ${part.tex()} \\times \\pi(${rad})^2 = ${part.tex()} \\times ${rad * rad}\\pi \\approx ${n2(A)}$.`),
+      });
     },
   }),
 
@@ -344,10 +489,31 @@ const concepts: Concept[] = [
       const y1 = r.int(-8, 8);
       const x2 = x1 + 2 * r.int(-5, 5);
       const y2 = y1 + 2 * r.int(-5, 5);
-      if (L === 1) return mc(`Midpoint of $(${x1}, ${y1})$ and $(${x2}, ${y2})$?`, `(${(x1 + x2) / 2}, ${(y1 + y2) / 2})`, [`(${x2 - x1}, ${y2 - y1})`, `(${(x1 + y1) / 2}, ${(x2 + y2) / 2})`, `(${x1 + x2}, ${y1 + y2})`]);
+      const mx = (x1 + x2) / 2;
+      const my = (y1 + y2) / 2;
+      if (L === 1)
+        return mc(`Midpoint of $(${x1}, ${y1})$ and $(${x2}, ${y2})$?`, `(${mx}, ${my})`, tags('midpoint-average', `(${x2 - x1}, ${y2 - y1})`, `(${(x1 + y1) / 2}, ${(x2 + y2) / 2})`, `(${x1 + x2}, ${y1 + y2})`), {
+          hint: 'Average the two x-coordinates, and average the two y-coordinates.',
+          explain: steps(`x: $\\frac{${x1} + ${P(x2)}}{2} = ${mx}$.`, `y: $\\frac{${y1} + ${P(y2)}}{2} = ${my}$.`, `The midpoint is **(${mx}, ${my})**.`),
+        });
       const m = r.nz(-5, 5);
-      if (L === 2) return mc(`A line has slope ${m}. What is the slope of a perpendicular line?`, `$${new Frac(-1, m).tex()}$`, [`$${m}$`, `$${-m}$`, `$${new Frac(1, m).tex()}$`].filter((x) => x !== `$${new Frac(-1, m).tex()}$`));
-      return mc(`Are $y = ${m}x + 1$ and $y = ${m}x - 4$ parallel, perpendicular or neither?`, 'parallel', ['perpendicular', 'neither'], { keep: true });
+      const perp = new Frac(-1, m);
+      if (L === 2)
+        return mc(`A line has slope ${m}. What is the slope of a perpendicular line?`, `$${perp.tex()}$`, tags('perp-slope', `$${m}$`, `$${-m}$`, `$${new Frac(1, m).tex()}$`), {
+          hint: 'Perpendicular slopes are negative reciprocals: their product is −1.',
+          explain: steps(`Flip $${m}$ to get $${new Frac(1, m).tex()}$, then change the sign: $${perp.tex()}$.`, `Check: $${m} \\times ${perp.n < 0 ? `\\left(${perp.tex()}\\right)` : perp.tex()} = -1$ ✓`),
+        });
+      const kind = r.int(0, 2);
+      let m2 = kind === 0 ? new Frac(m) : kind === 1 ? perp : new Frac(m + r.pick([1, 2, 3]));
+      if (kind === 2 && m * m2.val === -1) m2 = new Frac(m2.n + 1);
+      const slopeTerm = (f: Frac) => (f.n === 0 ? '' : f.eq(1) ? 'x' : f.eq(-1) ? '-x' : `${f.tex()}x`);
+      const line2 = slopeTerm(m2) ? `${slopeTerm(m2)} - 4` : '-4';
+      const ans = kind === 0 ? 'parallel' : kind === 1 ? 'perpendicular' : 'neither';
+      return mc(`Are $y = ${slopeTerm(new Frac(m))} + 1$ and $y = ${line2}$ parallel, perpendicular or neither?`, ans, ['parallel', 'perpendicular', 'neither'].map((v) => (v === ans ? v : tag(v, 'parallel-perp-slopes'))), {
+        keep: true,
+        hint: 'Compare only the slopes: equal, negative reciprocals, or neither?',
+        explain: steps(`The slopes are $${m}$ and $${m2.tex()}$; the intercepts do not matter.`, kind === 0 ? 'They are equal, so the lines are **parallel**.' : kind === 1 ? `Their product is $${m} \\cdot ${m2.n < 0 ? `\\left(${m2.tex()}\\right)` : m2.tex()} = -1$, so the lines are **perpendicular**.` : `They are not equal and their product is $${n2(m * m2.val)}$, not $-1$: **neither**.`),
+      });
     },
   }),
 
@@ -374,13 +540,25 @@ const concepts: Concept[] = [
       const h = r.nz(-6, 6);
       const k = r.nz(-6, 6);
       const rad = r.int(1, 9);
-      const sx =(v: number, s: string) => (v === 0 ? `${s}^2` : `(${s} ${v > 0 ? '-' : '+'} ${Math.abs(v)})^2`);
-      if (L === 1) return mc(`Center of $${sx(h, 'x')} + ${sx(k, 'y')} = ${rad * rad}$?`, `(${h}, ${k})`, [`(${-h}, ${-k})`, `(${k}, ${h})`, `(${h}, ${-k})`].filter((s) => s !== `(${h}, ${k})`));
-      if (L === 2) return num(`Radius of $${sx(h, 'x')} + ${sx(k, 'y')} = ${rad * rad}$?`, rad);
+      const sx = (v: number, s: string) => (v === 0 ? `${s}^2` : `(${s} ${v > 0 ? '-' : '+'} ${Math.abs(v)})^2`);
+      const eq = `${sx(h, 'x')} + ${sx(k, 'y')} = ${rad * rad}`;
+      if (L === 1)
+        return mc(`Center of $${eq}$?`, `(${h}, ${k})`, [tag(`(${-h}, ${-k})`, 'shift-sign'), tag(`(${k}, ${h})`, 'xy-order'), tag(`(${h}, ${-k})`, 'shift-sign')], {
+          hint: 'Compare with $(x - h)^2 + (y - k)^2 = r^2$, whose center is $(h, k)$. Watch the signs.',
+          explain: steps(`$${sx(h, 'x')}$ is zero at $x = ${h}$, so $h = ${h}$; $${sx(k, 'y')}$ is zero at $y = ${k}$, so $k = ${k}$.`, `The center is **(${h}, ${k})**.`),
+        });
+      if (L === 2)
+        return num(`Radius of $${eq}$?`, rad, {
+          hint: 'The number on the right is $r^2$, not r.',
+          explain: steps(`$r^2 = ${rad * rad}$.`, `$r = \\sqrt{${rad * rad}} = ${rad}$.`),
+        });
       const D = -2 * h;
       const E = -2 * k;
       const F = h * h + k * k - rad * rad;
-      return num(`Radius of $x^2 + y^2 ${D < 0 ? '-' : '+'} ${Math.abs(D)}x ${E < 0 ? '-' : '+'} ${Math.abs(E)}y ${F < 0 ? '-' : '+'} ${Math.abs(F)} = 0$?`, rad, { hint: 'Complete the square in x and in y.' });
+      return num(`Radius of $x^2 + y^2 ${D < 0 ? '-' : '+'} ${Math.abs(D)}x ${E < 0 ? '-' : '+'} ${Math.abs(E)}y${plus(F)} = 0$?`, rad, {
+        hint: 'Complete the square in x and in y, then read $r^2$ from the right side.',
+        explain: steps(`Group and move the constant: $(x^2 ${D < 0 ? '-' : '+'} ${Math.abs(D)}x) + (y^2 ${E < 0 ? '-' : '+'} ${Math.abs(E)}y) = ${-F}$.`, `Add $${h * h}$ and $${k * k}$ to both sides to complete the squares: $${sx(h, 'x')} + ${sx(k, 'y')} = ${-F + h * h + k * k}$.`, `So $r^2 = ${rad * rad}$ and $r = ${rad}$.`),
+      });
     },
   }),
 
@@ -406,10 +584,25 @@ const concepts: Concept[] = [
     gen: (r, L) => {
       const s = r.int(3, 12);
       const h = r.int(3, 15);
-      if (L === 1) return num(`Volume of a square pyramid with base edge ${s} and height ${h}?`, (s * s * h) / 3);
-      if (L === 2) return mc('An oblique cylinder and a right cylinder have the same radius and height. Their volumes are…', 'equal', ['oblique is larger', 'oblique is smaller', 'impossible to compare'], { explain: 'Cavalieri: equal cross-sections at every height.' });
+      if (L === 1) {
+        const V = new Frac(s * s * h, 3);
+        return num(`Volume of a square pyramid with base edge ${s} and height ${h}?`, (s * s * h) / 3, {
+          hint: 'A pyramid holds one third of the prism with the same base and height: $V = \\tfrac13 Bh$.',
+          explain: steps(`Base area: $B = ${s}^2 = ${s * s}$.`, `$V = \\tfrac13 \\cdot ${s * s} \\cdot ${h} = ${V.tex()}${V.d === 1 ? '' : ` \\approx ${n2(round(V.val, 2))}`}$.`),
+        });
+      }
+      if (L === 2)
+        return mc('An oblique cylinder and a right cylinder have the same radius and height. Their volumes are…', 'equal', tags('cavalieri', 'oblique is larger', 'oblique is smaller', 'impossible to compare'), {
+          hint: 'Slice both cylinders at the same height. Compare the areas of the slices.',
+          explain: steps('Every horizontal slice of either cylinder is a circle with the same radius, so the slices have equal areas at every height.', 'By Cavalieri’s principle the volumes are **equal**: $\\pi r^2 h$ for both.'),
+        });
       const rr = r.int(2, 9);
-      return num(`Volume of a cone with radius ${rr} and height ${h}, nearest whole number?`, Math.round((Math.PI * rr * rr * h) / 3), { tol: 0.6 });
+      const V = Math.round((Math.PI * rr * rr * h) / 3);
+      return num(`Volume of a cone with radius ${rr} and height ${h}, nearest whole number?`, V, {
+        tol: 0.6,
+        hint: 'A cone holds one third of the cylinder with the same base and height: $V = \\tfrac13 \\pi r^2 h$.',
+        explain: steps(`$V = \\tfrac13 \\pi (${rr})^2 (${h}) = ${n2((rr * rr * h) / 3)}\\pi$.`, `$V \\approx ${V}$.`),
+      });
     },
   }),
 
@@ -434,12 +627,15 @@ const concepts: Concept[] = [
     explore: [W('solids', { mode: 'revolve' }), W('solids', { mode: 'cross', shape: 'cylinder' }, '🔪 Cross Section')],
     gen: (r) => {
       const q = r.pick([
-        ['Rotating a rectangle about one side produces a…', 'cylinder', ['cone', 'sphere', 'prism']],
-        ['Rotating a right triangle about a leg produces a…', 'cone', ['cylinder', 'pyramid', 'sphere']],
-        ['Rotating a semicircle about its diameter produces a…', 'sphere', ['cone', 'cylinder', 'torus']],
-        ['Rotating a circle about a line that doesn’t touch it produces a…', 'torus (donut)', ['sphere', 'cylinder', 'cone']],
-      ] as [string, string, string[]][]);
-      return mc(q[0], q[1], q[2]);
+        ['Rotating a rectangle about one side produces a…', 'cylinder', ['cone', 'sphere', 'prism'], 'The side on the axis stays put; the opposite side sweeps a circle of the same size at every height.', 'Equal circles stacked up make a cylinder.'],
+        ['Rotating a right triangle about a leg produces a…', 'cone', ['cylinder', 'pyramid', 'sphere'], 'The leg on the axis stays put; points farther from the axis sweep bigger circles.', 'Circles shrinking to a point at the top make a cone.'],
+        ['Rotating a semicircle about its diameter produces a…', 'sphere', ['cone', 'cylinder', 'torus'], 'Every point of the curved edge is the same distance from the center, and it stays that way as it spins.', 'So the curved edge sweeps out a sphere.'],
+        ['Rotating a circle about a line that doesn’t touch it produces a…', 'torus (donut)', ['sphere', 'cylinder', 'cone'], 'The circle never touches the axis, so a hole is left in the middle.', 'The circle sweeps a ring around the axis: a torus.'],
+      ] as [string, string, string[], string, string][]);
+      return mc(q[0], q[1], tags('revolution-shape', ...q[2]), {
+        hint: 'Each point of the shape traces a circle around the axis. Picture the circles for the points nearest and farthest from the axis.',
+        explain: steps(q[3], q[4]),
+      });
     },
   }),
 
@@ -464,15 +660,30 @@ const concepts: Concept[] = [
     gen: (r, L) => {
       const v = r.int(2, 20);
       const d = r.pick([500, 700, 1000, 2700, 7800]);
-      if (L === 1) return num(`A block has volume ${v} m³ and density ${d} kg/m³. Mass?`, v * d, { unit: 'kg' });
+      if (L === 1)
+        return num(`A block has volume ${v} m³ and density ${d} kg/m³. Mass?`, v * d, {
+          unit: 'kg',
+          hint: 'Density is mass per unit of volume: $\\rho = \\frac{m}{V}$, so $m = \\rho V$.',
+          explain: steps(`$m = \\rho V = ${d} \\times ${v}$.`, `$m = ${v * d}$, so the mass is **${fmt(v * d)}** kg.`),
+        });
       if (L === 2) {
         const pop = r.int(2, 9) * 100000;
         const area = r.int(2, 9) * 100;
-        return num(`A city has ${pop.toLocaleString('en-US')} people on ${area} km². Population density (people per km²)?`, pop / area);
+        const dens = pop / area;
+        return num(`A city has ${pop.toLocaleString('en-US')} people on ${area} km². Population density (people per km²)?`, dens, {
+          hint: 'Density = amount ÷ space: people divided by area.',
+          explain: steps(`$\\frac{${pop}}{${area}}$ people per km².`, `That is about **${fmt(round(dens, 2))}** people per km².`),
+        });
       }
       const rr = r.pick([0.3, 0.4, 0.5]);
       const h = r.pick([10, 15, 20]);
-      return num(`Model a trunk as a cylinder: radius ${rr} m, height ${h} m. Volume to the nearest tenth?`, round(Math.PI * rr * rr * h, 1), { unit: 'm³', tol: 0.06 });
+      const V = round(Math.PI * rr * rr * h, 1);
+      return num(`Model a trunk as a cylinder: radius ${rr} m, height ${h} m. Volume to the nearest tenth?`, V, {
+        unit: 'm³',
+        tol: 0.06,
+        hint: 'Use the cylinder model: $V = \\pi r^2 h$.',
+        explain: steps(`$V = \\pi (${rr})^2 (${h}) = \\pi \\cdot ${n2(rr * rr)} \\cdot ${h} = ${n2(rr * rr * h)}\\pi$.`, `$V \\approx ${n2(V)}$ m³.`),
+      });
     },
   }),
 
@@ -501,16 +712,30 @@ const concepts: Concept[] = [
       const c = r.int(5, 30);
       const d = r.int(5, 30);
       const tbl = `<table class="pv-table"><tr><th></th><th>Likes math</th><th>Doesn’t</th></tr><tr><th>Grade 9</th><td>${a}</td><td>${b}</td></tr><tr><th>Grade 10</th><td>${c}</td><td>${d}</td></tr></table>`;
-      if (L === 1) return mc('P(likes math | grade 9) = ?', `$${new Frac(a, a + b).tex()}$`, [`$${new Frac(a, a + c).tex()}$`, `$${new Frac(a, a + b + c + d).tex()}$`, `$${new Frac(b, a + b).tex()}$`].filter((x) => x !== `$${new Frac(a, a + b).tex()}$`), { visual: tbl });
+      if (L === 1) {
+        const f = new Frac(a, a + b);
+        return mc('P(likes math | grade 9) = ?', `$${f.tex()}$`, [tag(`$${new Frac(a, a + c).tex()}$`, 'conditional-given'), tag(`$${new Frac(a, a + b + c + d).tex()}$`, 'conditional-given'), tag(`$${new Frac(b, a + b).tex()}$`, 'prob-wrong-outcome')], {
+          visual: tbl,
+          hint: 'The condition after the bar shrinks the world to that group. Use only the Grade 9 row.',
+          explain: steps(`Given grade 9: the Grade 9 row has ${a} + ${b} = ${a + b} students.`, `${a} of them like math, so $P = \\frac{${a}}{${a + b}}${f.d === a + b ? '' : ` = ${f.tex()}`}$.`),
+        });
+      }
       if (L === 2) {
         const pa = r.pick([0.2, 0.3, 0.4, 0.5]);
         const pb = r.pick([0.2, 0.5, 0.6]);
-        return num(`$A$ and $B$ are independent, $P(A) = ${pa}$, $P(B) = ${pb}$. Find $P(A \\cap B)$.`, round(pa * pb, 4));
+        return num(`$A$ and $B$ are independent, $P(A) = ${pa}$, $P(B) = ${pb}$. Find $P(A \\cap B)$.`, round(pa * pb, 4), {
+          hint: 'For independent events, $P(A \\cap B) = P(A) \\cdot P(B)$.',
+          explain: steps(`Independent, so multiply: $${pa} \\times ${pb}$.`, `$P(A \\cap B) = ${n2(round(pa * pb, 4))}$.`),
+        });
       }
       const pa = r.pick([0.3, 0.4, 0.5]);
       const pb = r.pick([0.4, 0.5, 0.6]);
       const pab = r.pick([0.1, 0.15, 0.2]);
-      return num(`$P(A) = ${pa}$, $P(B) = ${pb}$, $P(A \\cap B) = ${pab}$. Find $P(A \\cup B)$.`, round(pa + pb - pab, 4));
+      const ans = round(pa + pb - pab, 4);
+      return mc(`$P(A) = ${pa}$, $P(B) = ${pb}$, $P(A \\cap B) = ${pab}$. Find $P(A \\cup B)$.`, ans, [tag(round(pa + pb, 4), 'add-overlap'), tag(round(pa * pb, 4), 'and-or-mixup'), tag(round(pa + pb - 2 * pab, 4), 'add-overlap')], {
+        hint: 'Adding P(A) and P(B) counts the overlap twice. How do you fix that?',
+        explain: steps('Addition rule: $P(A \\cup B) = P(A) + P(B) - P(A \\cap B)$.', `$${pa} + ${pb} - ${pab} = ${n2(ans)}$.`),
+      });
     },
   }),
 
@@ -537,9 +762,31 @@ const concepts: Concept[] = [
       const n = r.int(5, 10);
       const k = r.int(2, 4);
       const fact = (m: number): number => (m <= 1 ? 1 : m * fact(m - 1));
-      if (L === 1) return num(`How many ways can ${n} people line up in a row of ${k}? (order matters)`, fact(n) / fact(n - k));
-      if (L === 2) return num(`How many ways to choose a committee of ${k} from ${n} people?`, fact(n) / (fact(k) * fact(n - k)));
-      return mc(`Choosing ${k} pizza toppings from ${n}: permutation or combination?`, 'combination', ['permutation'], { keep: true, explain: 'The order of toppings does not matter.' });
+      const falling = Array.from({ length: k }, (_, i) => n - i);
+      const perm = fact(n) / fact(n - k);
+      if (L === 1)
+        return num(`How many ways can ${n} people line up in a row of ${k}? (order matters)`, perm, {
+          hint: 'Fill the spots one at a time: how many choices for the first spot, then the second, and so on?',
+          explain: steps(`${falling.map((v, i) => `${v} choice${v > 1 ? 's' : ''} for spot ${i + 1}`).join(', ')}.`, `$_{${n}}P_{${k}} = ${falling.join(' \\times ')} = ${perm}$.`),
+        });
+      if (L === 2) {
+        const comb = perm / fact(k);
+        return num(`How many ways to choose a committee of ${k} from ${n} people?`, comb, {
+          hint: 'Order does not matter in a committee. Count ordered lineups, then divide by the ways to reorder each group.',
+          explain: steps(`Ordered: $${falling.join(' \\times ')} = ${perm}$.`, `Each committee appears $${k}! = ${fact(k)}$ times in that count.`, `$\\binom{${n}}{${k}} = \\frac{${perm}}{${fact(k)}} = ${comb}$.`),
+        });
+      }
+      const q = r.pick([
+        [`Choosing ${k} pizza toppings from ${n}: permutation or combination?`, 'combination', 'The same toppings in a different order make the same pizza, so order does not matter.'],
+        [`Choosing a team of ${k} players from ${n}: permutation or combination?`, 'combination', 'A team is the same group whatever order its members are picked in.'],
+        [`Awarding gold, silver and bronze to 3 of ${n} runners: permutation or combination?`, 'permutation', 'Swapping two medalists gives a different result, so order matters.'],
+        [`Making a ${k}-digit lock code from ${n} different digits: permutation or combination?`, 'permutation', 'The same digits in a different order open a different lock, so order matters.'],
+      ] as [string, string, string][]);
+      return mc(q[0], q[1], ['permutation', 'combination'].map((v) => (v === q[1] ? v : tag(v, 'order-matters'))), {
+        keep: true,
+        hint: 'Does rearranging the same choices give something new?',
+        explain: steps(q[2], `So it is a **${q[1]}**.`),
+      });
     },
   }),
 ];

@@ -7,7 +7,7 @@ npm install
 npm run dev      # http://localhost:5199
 npm run build    # type-check + production build into dist/
 npm run qa       # validate graph and misconceptions, fuzz every generator, check feedback, compile all TeX
-npm test         # unit tests (Vitest): graph rules, progression, K–5 feedback, problem builder
+npm test         # unit tests (Vitest): graph rules, progression, K–12 feedback, problem builder
 npm run e2e      # end-to-end tests (Playwright) at phone, tablet and desktop sizes
 npm run ci       # type-check + QA (RUNS=150) + unit tests + build
 npm run map      # regenerate docs/CURRICULUM_MAP.md
@@ -30,7 +30,7 @@ The first `npm run e2e` needs Playwright's browser: `npx playwright install chro
 
 ```
 src/data/curriculum/*.ts   203 concepts (content + problem generators), one file per grade/course
-src/data/misconceptions.ts misconception catalog (K–5) behind tagged wrong answers
+src/data/misconceptions.ts misconception catalog (K–12) behind tagged wrong answers
 src/data/threads.ts        big-idea threads
 src/data/meta.ts           strands, learner stages, lenses, realms & bosses
 src/graph/graph.ts         dependency graph: unlocks, paths, recommendations, validation

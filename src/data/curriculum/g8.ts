@@ -1,8 +1,12 @@
 /** Grade 8 — Slope Summit. Stage 3 (Strategist), transitioning to formal reasoning. */
 import { def, W, story, hands, visual, symbol, pattern, model, proof } from '../builder';
-import { mc, num, near } from '../../challenges/problem';
-import { Frac, round, expr, gcd } from '../../core/frac';
+import { mc, num, tag, tags, steps } from '../../challenges/problem';
+import { Frac, round, expr, fmt, num as n2 } from '../../core/frac';
+import { P, plus, solveSteps } from './explain';
 import type { Concept } from '../types';
+
+/** x raised to e in TeX: "x", "x^{3}". */
+const xp = (e: number) => (e === 1 ? 'x' : `x^{${e}}`);
 
 const concepts: Concept[] = [
   def({
@@ -25,15 +29,25 @@ const concepts: Concept[] = [
     explore: [W('area', { mode: 'rect', w: 12, h: 12 }), W('solids', { mode: 'cubes', l: 3, w: 3, h: 3 }, '🧊 Cubes')],
     gen: (r, L) => {
       const n = r.int(2, 15);
-      if (L === 1) return num(`$\\sqrt{${n * n}} = \\,?$`, n);
+      const sq = (v: number) => ({
+        hint: 'Which whole number times itself gives this?',
+        explain: steps(`$${v} \\times ${v} = ${v * v}$.`, `So $\\sqrt{${v * v}} = ${v}$: a square of area ${v * v} has side ${v}.`),
+      });
+      if (L === 1) return num(`$\\sqrt{${n * n}} = \\,?$`, n, sq(n));
       if (L === 2) {
         const c = r.int(-6, 6) || 3;
-        return num(`$\\sqrt[3]{${c ** 3}} = \\,?$`, c);
+        return num(`$\\sqrt[3]{${c ** 3}} = \\,?$`, c, {
+          hint: 'Which number used three times as a factor gives this? A negative number cubed stays negative.',
+          explain: steps(`$${P(c)} \\times ${P(c)} \\times ${P(c)} = ${c ** 3}$.`, `So $\\sqrt[3]{${c ** 3}} = ${c}$.`),
+        });
       }
       const m = r.int(10, 140);
       const lo = Math.floor(Math.sqrt(m));
-      if (lo * lo === m) return num(`$\\sqrt{${m}} = \\,?$`, lo);
-      return mc(`$\\sqrt{${m}}$ is between which two whole numbers?`, `${lo} and ${lo + 1}`, [`${lo - 1} and ${lo}`, `${lo + 1} and ${lo + 2}`, `${Math.floor(m / 2)} and ${Math.floor(m / 2) + 1}`]);
+      if (lo * lo === m) return num(`$\\sqrt{${m}} = \\,?$`, lo, sq(lo));
+      return mc(`$\\sqrt{${m}}$ is between which two whole numbers?`, `${lo} and ${lo + 1}`, [tag(`${lo - 1} and ${lo}`, 'root-bounds'), tag(`${lo + 1} and ${lo + 2}`, 'root-bounds'), tag(`${Math.floor(m / 2)} and ${Math.floor(m / 2) + 1}`, 'root-as-half')], {
+        hint: 'Find the perfect squares just below and just above the number.',
+        explain: steps(`$${lo}^2 = ${lo * lo}$ and $${lo + 1}^2 = ${(lo + 1) ** 2}$.`, `$${lo * lo} < ${m} < ${(lo + 1) ** 2}$, so $\\sqrt{${m}}$ is between **${lo} and ${lo + 1}**.`),
+      });
     },
   }),
 
@@ -59,14 +73,39 @@ const concepts: Concept[] = [
     gen: (r, L) => {
       if (L === 1) {
         const irr = r.pick(['$\\sqrt{2}$', '$\\pi$', '$\\sqrt{7}$', '$\\sqrt{15}$']);
-        return mc('Which number is **irrational**?', irr, r.sample(['$\\sqrt{16}$', '$0.75$', '$\\frac{2}{3}$', '$-5$', '$0.\\overline{3}$', '$\\sqrt{81}$'], 3));
+        const pool: [string, string, 'root-always-irrational' | 'rational-definition'][] = [
+          ['$\\sqrt{16}$', '$\\sqrt{16} = 4$', 'root-always-irrational'],
+          ['$0.75$', '$0.75 = \\frac34$', 'rational-definition'],
+          ['$\\frac{2}{3}$', '$\\frac23$ is already a fraction', 'rational-definition'],
+          ['$-5$', '$-5 = \\frac{-5}{1}$', 'rational-definition'],
+          ['$0.\\overline{3}$', '$0.\\overline{3} = \\frac13$', 'rational-definition'],
+          ['$\\sqrt{81}$', '$\\sqrt{81} = 9$', 'root-always-irrational'],
+        ];
+        const shown = r.sample(pool, 3);
+        return mc('Which number is **irrational**?', irr, shown.map(([v, , m]) => tag(v, m)), {
+          hint: 'A rational number can be written as a fraction of integers. Check each choice: a perfect square root, a fraction, or a decimal that ends or repeats?',
+          explain: steps(`${irr} cannot be written as a fraction of integers: its decimal never ends and never repeats.`, `The others are rational: ${shown.map(([, why]) => why).join('; ')}.`),
+        });
       }
       if (L === 2) {
         const m = r.pick([2, 3, 5, 6, 7, 8, 10, 11, 12, 13, 15, 17, 20]);
-        return num(`Estimate $\\sqrt{${m}}$ to one decimal place.`, round(Math.sqrt(m), 1), { tol: 0.11 });
+        const lo = Math.floor(Math.sqrt(m));
+        const est = round(Math.sqrt(m), 1);
+        return num(`Estimate $\\sqrt{${m}}$ to one decimal place.`, est, {
+          tol: 0.11,
+          hint: 'Find the perfect squares on either side, then test decimals by squaring them.',
+          explain: steps(`$${lo}^2 = ${lo * lo}$ and $${lo + 1}^2 = ${(lo + 1) ** 2}$, so $\\sqrt{${m}}$ is between ${lo} and ${lo + 1}.`, `Try $${est}^2 = ${n2(round(est * est, 2))}$, which is close to ${m}.`, `So $\\sqrt{${m}} \\approx ${est}$.`),
+        });
       }
-      const opts = ['$\\sqrt{10}$', '$3.1$', '$\\pi$', '$\\frac{19}{6}$'];
-      return mc('Which is the **largest**?', '$\\frac{19}{6}$', opts.filter((o) => o !== '$\\frac{19}{6}$'), { explain: '√10 ≈ 3.162, π ≈ 3.1416, 19/6 ≈ 3.1667, 3.1.' });
+      const set = r.pick([
+        { ask: 'largest', ans: '$\\frac{19}{6}$', others: ['$\\sqrt{10}$', '$3.1$', '$\\pi$'], dec: '$\\sqrt{10} \\approx 3.162$, $\\pi \\approx 3.142$, $\\frac{19}{6} \\approx 3.167$ and $3.1 = 3.100$' },
+        { ask: 'largest', ans: '$\\frac{17}{12}$', others: ['$\\sqrt{2}$', '$1.41$', '$1.4$'], dec: '$\\sqrt{2} \\approx 1.414$, $\\frac{17}{12} \\approx 1.417$, $1.41 = 1.410$ and $1.4 = 1.400$' },
+        { ask: 'smallest', ans: '$2.\\overline{2}$', others: ['$\\sqrt{5}$', '$2.24$', '$\\frac{9}{4}$'], dec: '$\\sqrt{5} \\approx 2.236$, $2.24 = 2.240$, $\\frac94 = 2.250$ and $2.\\overline{2} \\approx 2.222$' },
+      ]);
+      return mc(`Which is the **${set.ask}**?`, set.ans, tags('compare-approximations', ...set.others), {
+        hint: 'Write each number as a decimal to three places, then compare.',
+        explain: steps(`As decimals: ${set.dec}.`, `Comparing place by place, ${set.ans} is the ${set.ask}.`),
+      });
     },
   }),
 
@@ -93,10 +132,23 @@ const concepts: Concept[] = [
       const m = r.int(2, 9);
       const n = r.int(2, 9);
       const b = r.pick([2, 3, 5, 10]);
-      if (L === 1) return mc(`$x^{${m}} \\cdot x^{${n}} = \\,?$`, `$x^{${m + n}}$`, [`$x^{${m * n}}$`, `$x^{${Math.abs(m - n) || 1}}$`, `$${2}x^{${m + n}}$`]);
-      if (L === 2) return mc(`$(x^{${m}})^{${n}} = \\,?$`, `$x^{${m * n}}$`, [`$x^{${m + n}}$`, `$x^{${m}}$`, `$${n}x^{${m}}$`]);
+      if (L === 1)
+        return mc(`$x^{${m}} \\cdot x^{${n}} = \\,?$`, `$x^{${m + n}}$`, [tag(`$x^{${m * n}}$`, 'exponent-rule-mixup'), tag(`$${xp(Math.abs(m - n) || 1)}$`, 'exponent-rule-mixup'), tag(`$2x^{${m + n}}$`, 'exp-coefficient')], {
+          hint: `Write out the factors: $x^{${m}}$ is ${m} x's multiplied together. How many x's are there in all?`,
+          explain: steps(`$x^{${m}} \\cdot x^{${n}}$ has ${m} + ${n} factors of x.`, `So $x^{${m}} \\cdot x^{${n}} = x^{${m + n}}$: multiplying powers of the same base adds the exponents.`),
+        });
+      if (L === 2)
+        return mc(`$(x^{${m}})^{${n}} = \\,?$`, `$x^{${m * n}}$`, [tag(`$x^{${m + n}}$`, 'exponent-rule-mixup'), tag(`$x^{${m}}$`, 'exponent-rule-mixup'), tag(`$${n}x^{${m}}$`, 'exp-coefficient')], {
+          hint: `$(x^{${m}})^{${n}}$ means ${n} copies of $x^{${m}}$ multiplied together.`,
+          explain: steps(n <= 4 ? `$(x^{${m}})^{${n}} = ${Array(n).fill(`x^{${m}}`).join(' \\cdot ')}$.` : `$(x^{${m}})^{${n}}$ is ${n} copies of $x^{${m}}$ multiplied together.`, `That is ${n} groups of ${m} factors: ${m} × ${n} = ${m * n} factors of x.`, `So $(x^{${m}})^{${n}} = x^{${m * n}}$: a power of a power multiplies the exponents.`),
+        });
       const e = r.int(1, 3);
-      return num(`$${b}^{-${e}} = \\,?$ (fraction or decimal)`, 1 / b ** e, { tol: 1e-6 });
+      const dec = b === 3 ? '' : ` = ${n2(1 / b ** e, 6)}`;
+      return num(`$${b}^{-${e}} = \\,?$ (fraction or decimal)`, 1 / b ** e, {
+        tol: 1e-6,
+        hint: 'A negative exponent means one over the positive power: $a^{-n} = \\frac{1}{a^n}$.',
+        explain: steps(`$${b}^{-${e}} = \\frac{1}{${b}^{${e}}}$.`, `$${b}^{${e}} = ${b ** e}$, so $${b}^{-${e}} = \\frac{1}{${b ** e}}${dec}$.`),
+      });
     },
   }),
 
@@ -120,17 +172,38 @@ const concepts: Concept[] = [
     realWorld: ['Astronomy distances', 'Sizes of cells and atoms', 'National budgets and populations'],
     explore: [W('powers10', { mode: 'scinot' })],
     gen: (r, L) => {
-      const a = r.int(11, 99) / 10;
+      const a10 = r.int(11, 99);
+      const a = a10 / 10;
       const e = r.int(3, 9);
-      if (L === 1) return mc(`Write ${Math.round(a * 10 ** e).toLocaleString('en-US')} in scientific notation.`, `$${a} \\times 10^{${e}}$`, [`$${a} \\times 10^{${e + 1}}$`, `$${a * 10} \\times 10^{${e - 1}}$`, `$${a} \\times 10^{${e - 1}}$`]);
+      if (L === 1) {
+        const N = (a10 * 10 ** (e - 1)).toLocaleString('en-US');
+        return mc(`Write ${N} in scientific notation.`, `$${a} \\times 10^{${e}}$`, [tag(`$${a} \\times 10^{${e + 1}}$`, 'sci-exponent-count'), tag(`$${a10} \\times 10^{${e - 1}}$`, 'sci-coefficient-range'), tag(`$${a} \\times 10^{${e - 1}}$`, 'sci-exponent-count')], {
+          hint: 'Move the decimal point until the number is between 1 and 10. Count how many places it moves.',
+          explain: steps(`Put the point after the first digit: ${a}.`, `From ${N} to ${a} the point moves ${e} places to the left.`, `So ${N} = $${a} \\times 10^{${e}}$.`),
+        });
+      }
       if (L === 2) {
         const neg = r.int(2, 7);
-        return mc(`Write ${(a * 10 ** -neg).toFixed(neg + 1)} in scientific notation.`, `$${a} \\times 10^{-${neg}}$`, [`$${a} \\times 10^{${neg}}$`, `$${a} \\times 10^{-${neg + 1}}$`, `$${a * 10} \\times 10^{-${neg}}$`]);
+        const shown = (a10 / 10 ** (neg + 1)).toFixed(a10 % 10 === 0 ? neg : neg + 1);
+        return mc(`Write ${shown} in scientific notation.`, `$${a} \\times 10^{-${neg}}$`, [tag(`$${a} \\times 10^{${neg}}$`, 'sci-negative-exponent'), tag(`$${a} \\times 10^{-${neg + 1}}$`, 'sci-exponent-count'), tag(`$${a10} \\times 10^{-${neg}}$`, 'sci-coefficient-range')], {
+          hint: 'Move the point right until the number is between 1 and 10. Moving right means a negative exponent.',
+          explain: steps(`The first nonzero digit is ${Math.floor(a)}: put the point after it to get ${a}.`, `The point moves ${neg} places to the right, so the exponent is $-${neg}$.`, `${shown} = $${a} \\times 10^{-${neg}}$.`),
+        });
       }
       const b = r.int(2, 4);
       const c = r.int(2, 4);
       const e2 = r.int(2, 6);
-      return mc(`$(${b} \\times 10^{${e}}) \\times (${c} \\times 10^{${e2}}) = \\,?$`, `$${b * c >= 10 ? (b * c) / 10 : b * c} \\times 10^{${b * c >= 10 ? e + e2 + 1 : e + e2}}$`, [`$${b * c} \\times 10^{${e * e2}}$`, `$${b + c} \\times 10^{${e + e2}}$`, `$${b * c} \\times 10^{${e + e2 + 2}}$`]);
+      const bc = b * c;
+      const E = e + e2;
+      const big = bc >= 10;
+      const ans = big ? `$${bc / 10} \\times 10^{${E + 1}}$` : `$${bc} \\times 10^{${E}}$`;
+      const wrong = [tag(`$${bc} \\times 10^{${e * e2}}$`, 'exponent-rule-mixup'), tag(`$${b + c} \\times 10^{${E}}$`, 'sci-add-coefficients')];
+      if (big) wrong.push(tag(`$${bc} \\times 10^{${E}}$`, 'sci-coefficient-range'), tag(`$${bc / 10} \\times 10^{${E}}$`, 'sci-normalize'));
+      else wrong.push(tag(`$${bc / 10} \\times 10^{${E + 1}}$`, 'sci-coefficient-range'));
+      return mc(`$(${b} \\times 10^{${e}}) \\times (${c} \\times 10^{${e2}}) = \\,?$`, ans, wrong, {
+        hint: 'Multiply the front numbers and add the exponents. Then make sure the front number is from 1 up to 10.',
+        explain: steps(`Front numbers: $${b} \\times ${c} = ${bc}$.`, `Powers of ten: $10^{${e}} \\times 10^{${e2}} = 10^{${E}}$.`, big ? `$${bc} \\times 10^{${E}}$ is not in scientific notation yet: $${bc} = ${bc / 10} \\times 10$, so the answer is $${bc / 10} \\times 10^{${E + 1}}$.` : `The answer is $${bc} \\times 10^{${E}}$.`),
+      });
     },
   }),
 
@@ -160,9 +233,24 @@ const concepts: Concept[] = [
       const run = r.nz(-5, 6);
       const rise = r.nz(-8, 8);
       const m = new Frac(rise, run);
-      if (L === 1) return num(`A line rises ${Math.abs(rise)} for every ${Math.abs(run)} it runs to the right${rise < 0 ? ' (going **down**)' : ''}. Slope?`, (rise < 0 ? -1 : 1) * Math.abs(rise) / Math.abs(run), { tol: 0.01 });
-      if (L === 2) return mc(`Slope through $(${x1}, ${y1})$ and $(${x1 + run}, ${y1 + rise})$?`, `$${m.tex()}$`, [`$${new Frac(run, rise).tex()}$`, `$${m.mul(-1).tex()}$`, `$${new Frac(rise + 1, run).tex()}$`].filter((x) => x !== `$${m.tex()}$`));
-      return num(`Slope through $(${x1}, ${y1})$ and $(${x1 + run}, ${y1 + rise})$? (fraction or decimal)`, rise / run, { tol: 0.01 });
+      if (L === 1) {
+        const s = new Frac(rise, Math.abs(run));
+        return num(`A line rises ${Math.abs(rise)} for every ${Math.abs(run)} it runs to the right${rise < 0 ? ' (going **down**)' : ''}. Slope?`, s.val, {
+          tol: 0.01,
+          hint: `Slope = rise ÷ run.${rise < 0 ? ' Going down means the rise is negative.' : ''}`,
+          explain: steps(`Rise = ${rise}, run = ${Math.abs(run)}.`, `$m = \\frac{${rise}}{${Math.abs(run)}}${s.d === Math.abs(run) ? '' : ` = ${s.tex()}`}${s.d === 1 ? '' : ` \\approx ${n2(round(s.val, 2))}`}$.`),
+        });
+      }
+      const X2 = x1 + run;
+      const Y2 = y1 + rise;
+      const how = steps(`Change in y: $${Y2} - ${P(y1)} = ${rise}$.`, `Change in x: $${X2} - ${P(x1)} = ${run}$.`, `$m = \\frac{${rise}}{${run}}${m.n === rise && m.d === run ? '' : ` = ${m.tex()}`}$.`);
+      if (L === 2) {
+        const wrong = [tag(`$${new Frac(run, rise).tex()}$`, 'slope-rise-run-swap'), tag(`$${m.mul(-1).tex()}$`, 'slope-sign')];
+        if (X2 !== 0) wrong.push(tag(`$${new Frac(Y2, X2).tex()}$`, 'slope-one-point'));
+        if (x1 !== 0) wrong.push(tag(`$${new Frac(y1, x1).tex()}$`, 'slope-one-point'));
+        return mc(`Slope through $(${x1}, ${y1})$ and $(${X2}, ${Y2})$?`, `$${m.tex()}$`, wrong, { hint: 'Slope = change in y ÷ change in x. Subtract in the same order on top and bottom.', explain: how });
+      }
+      return num(`Slope through $(${x1}, ${y1})$ and $(${X2}, ${Y2})$? (fraction or decimal)`, rise / run, { tol: 0.01, hint: 'Slope = change in y ÷ change in x. Subtract in the same order on top and bottom.', explain: how });
     },
   }),
 
@@ -192,13 +280,25 @@ const concepts: Concept[] = [
       if (a === c) c = a + 2;
       const b = r.int(-12, 12);
       const d = a * x + b - c * x;
-      if (L <= 2) return num(`Solve: $${expr([a, 'x'], [b, ''])} = ${expr([c, 'x'], [d, ''])}$`, x);
+      if (L <= 2)
+        return num(`Solve: $${expr([a, 'x'], [b, ''])} = ${expr([c, 'x'], [d, ''])}$`, x, {
+          hint: 'Collect the x-terms on one side by subtracting one of them from both sides. Then solve the two-step equation.',
+          explain: steps(`Subtract $${expr([c, 'x'])}$ from both sides: $${expr([a - c, 'x'], [b, ''])} = ${d}$.`, ...solveSteps(a - c, b, d), `Check: both sides equal ${a * x + b} when $x = ${x}$ ✓`),
+        });
       const k = r.int(2, 5);
       const m = r.int(1, 6);
       const kind = r.int(0, 2);
-      if (kind === 0) return mc(`How many solutions: $${k}(x + ${m}) = ${k}x + ${k * m}$?`, 'infinitely many', ['one', 'none'], { keep: true, explain: 'Both sides are identical expressions.' });
-      if (kind === 1) return mc(`How many solutions: $${k}(x + ${m}) = ${k}x + ${k * m + 1}$?`, 'none', ['one', 'infinitely many'], { keep: true, explain: `Simplifies to ${k * m} = ${k * m + 1}, which is never true.` });
-      return mc(`How many solutions: $${k}x + ${m} = ${k + 1}x - ${m}$?`, 'one', ['none', 'infinitely many'], { keep: true });
+      const [q, ans, ex] =
+        kind === 0
+          ? [`${k}(x + ${m}) = ${k}x + ${k * m}`, 'infinitely many', steps(`Distribute: $${k}x + ${k * m} = ${k}x + ${k * m}$.`, 'Both sides are the same expression, so every x makes it true: **infinitely many** solutions.')]
+          : kind === 1
+            ? [`${k}(x + ${m}) = ${k}x + ${k * m + 1}`, 'none', steps(`Distribute: $${k}x + ${k * m} = ${k}x + ${k * m + 1}$.`, `Subtract $${k}x$: $${k * m} = ${k * m + 1}$, which is never true: **no** solution.`)]
+            : [`${k}x + ${m} = ${k + 1}x - ${m}`, 'one', steps(`Subtract $${k}x$ from both sides: $${m} = x - ${m}$.`, `So $x = ${2 * m}$: exactly **one** solution.`)];
+      return mc(`How many solutions: $${q}$?`, ans, ['one', 'none', 'infinitely many'].map((v) => (v === ans ? v : tag(v, 'solution-count'))), {
+        keep: true,
+        hint: 'Simplify both sides. Do the x-terms match? Do the constants match?',
+        explain: ex,
+      });
     },
   }),
 
@@ -227,13 +327,22 @@ const concepts: Concept[] = [
         const xs = r.sample([1, 2, 3, 4, 5, 6], 4);
         const pairs = xs.map((x) => [x, r.int(-5, 9)]);
         if (!ok) pairs[3] = [pairs[0][0], pairs[0][1] + r.int(1, 4)];
-        return mc(`Is $\\{${pairs.map(([a, b]) => `(${a}, ${b})`).join(', ')}\\}$ a function?`, ok ? 'Yes' : 'No', [ok ? 'No' : 'Yes'], { keep: true, explain: ok ? 'Every input has one output.' : `Input ${pairs[0][0]} has two different outputs.` });
+        const ans = ok ? 'Yes' : 'No';
+        const outs = pairs.map((p) => p[1]);
+        const shared = ok && new Set(outs).size < outs.length;
+        return mc(`Is $\\{${pairs.map(([a, b]) => `(${a}, ${b})`).join(', ')}\\}$ a function?`, ans, ['Yes', 'No'].map((v) => (v === ans ? v : tag(v, ok ? 'function-output-repeat' : 'function-one-output'))), {
+          keep: true,
+          hint: 'Look for an input (first number) that appears twice with different outputs.',
+          explain: ok
+            ? steps(`The inputs are ${pairs.map((p) => p[0]).join(', ')}: no input appears twice.`, `Each input has exactly one output${shared ? ' (two inputs may share an output; that is allowed)' : ''}, so **yes**, it is a function.`)
+            : steps(`Input ${pairs[0][0]} appears twice: with output ${pairs[0][1]} and with output ${pairs[3][1]}.`, 'One input with two different outputs means **no**, it is not a function.'),
+        });
       }
       const q = r.pick([
-        ['Which graph is NOT a function?', 'a circle', ['a line', 'a parabola opening up', 'a horizontal line']],
-        ['Which relation is a function?', 'Each student → their birthday', ['Each birthday → students born that day', 'Each city → its streets', 'Each number → its square roots']],
-      ] as [string, string, string[]][]);
-      return mc(q[0], q[1], q[2]);
+        ['Which graph is NOT a function?', 'a circle', tags('vertical-line-test', 'a slanted line', 'a parabola opening up', 'a horizontal line'), 'Imagine sliding a vertical line across each graph. Does it ever hit the graph twice?', 'A vertical line through a circle hits it twice (top and bottom), so one input has two outputs.', 'Slanted and horizontal lines and parabolas opening up pass the vertical line test: they are functions.'],
+        ['Which relation is a function?', 'Each student → their birthday', tags('function-one-output', 'Each birthday → students born that day', 'Each city → its streets', 'Each positive number → its square roots'), 'For each relation, ask: can one input have more than one output?', 'Each student has exactly one birthday, so every input has one output.', 'A birthday can match many students, a city has many streets, and a positive number has two square roots.'],
+      ] as [string, string, ReturnType<typeof tag>[], string, string, string][]);
+      return mc(q[0], q[1], q[2], { hint: q[3], explain: steps(q[4], q[5]) });
     },
   }),
 
@@ -259,11 +368,29 @@ const concepts: Concept[] = [
     gen: (r, L) => {
       const m = r.nz(-5, 6);
       const b = r.int(-8, 8);
-      if (L === 1) return mc(`What is the slope and $y$-intercept of $y = ${expr([m, 'x'], [b, ''])}$?`, `slope ${m}, intercept ${b}`, [`slope ${b}, intercept ${m}`, `slope ${-m}, intercept ${b}`, `slope ${m}, intercept ${-b}`]);
+      const sl = (s: number, i: number) => `slope $${s}$, intercept $${i}$`;
+      if (L === 1)
+        return mc(`What is the slope and $y$-intercept of $y = ${expr([m, 'x'], [b, ''])}$?`, sl(m, b), [tag(sl(b, m), 'slope-intercept-swap'), tag(sl(-m, b), 'sign-slip'), tag(sl(m, -b), 'sign-slip')], {
+          hint: 'In $y = mx + b$ the number multiplying x is the slope, and the number standing alone is the intercept. Keep their signs.',
+          explain: steps(`$y = ${expr([m, 'x'], [b, ''])}$ matches $y = mx + b$ with $m = ${m}$ and $b = ${b}$.`, `So the slope is $${m}$ and the y-intercept is $${b}$.`),
+        });
       const x1 = r.int(-3, 3);
       const x2 = x1 + r.int(1, 4);
-      if (L === 2) return num(`A line passes through $(${x1}, ${m * x1 + b})$ and $(${x2}, ${m * x2 + b})$. What is its $y$-intercept?`, b);
-      return mc(`Which equation goes through $(${x1}, ${m * x1 + b})$ and $(${x2}, ${m * x2 + b})$?`, `$y = ${expr([m, 'x'], [b, ''])}$`, [`$y = ${expr([-m, 'x'], [b, ''])}$`, `$y = ${expr([m, 'x'], [-b || 1, ''])}$`, `$y = ${expr([b || 1, 'x'], [m, ''])}$`]);
+      const y1 = m * x1 + b;
+      const y2 = m * x2 + b;
+      const how = [`Slope: $\\frac{${y2} - ${P(y1)}}{${x2} - ${P(x1)}} = \\frac{${y2 - y1}}{${x2 - x1}} = ${m}$.`, `Work back to $x = 0$: $b = y_1 - m x_1 = ${y1} - ${P(m)} \\cdot ${P(x1)} = ${b}$.`];
+      if (L === 2)
+        return num(`A line passes through $(${x1}, ${y1})$ and $(${x2}, ${y2})$. What is its $y$-intercept?`, b, {
+          hint: 'Find the slope first, then use it to work back from one point to x = 0.',
+          explain: steps(...how, `The y-intercept is **${b}**.`),
+        });
+      const [xq, yq] = x1 !== 0 ? [x1, y1] : [x2, y2];
+      const wrong = [tag(`$y = ${expr([-m, 'x'], [b, ''])}$`, 'slope-sign'), tag(`$y = ${expr([m, 'x'], [yq, ''])}$`, 'intercept-first-value')];
+      if (b !== 0 && b !== m) wrong.push(tag(`$y = ${expr([b, 'x'], [m, ''])}$`, 'slope-intercept-swap'));
+      return mc(`Which equation goes through $(${x1}, ${y1})$ and $(${x2}, ${y2})$?`, `$y = ${expr([m, 'x'], [b, ''])}$`, wrong, {
+        hint: 'Find the slope from the two points, then use one point to find the intercept (y when x = 0).',
+        explain: steps(...how, `So $y = ${expr([m, 'x'], [b, ''])}$. The point (${xq}, ${yq}) is not where the line crosses the y-axis unless its x is 0.`),
+      });
     },
   }),
 
@@ -288,12 +415,16 @@ const concepts: Concept[] = [
     explore: [W('graph', { fn: 'qualitative' })],
     gen: (r) => {
       const q = r.pick([
-        ['On a distance-from-home graph, a flat segment means…', 'you stopped moving', ['you went home', 'you sped up', 'you moved fastest']],
-        ['A bathtub drains steadily. Its water level graph is…', 'a straight line going down', ['a straight line going up', 'a flat line', 'a curve going up']],
-        ['A steeper upward segment on a distance-time graph means…', 'moving faster away', ['moving slower', 'stopped', 'moving back home']],
-        ['A ball is thrown up and falls back. Height vs time looks like…', 'an upside-down U', ['a straight line up', 'a U shape', 'a flat line']],
-      ] as [string, string, string[]][]);
-      return mc(q[0], q[1], q[2]);
+        ['On a distance-from-home graph, a flat segment means…', 'you stopped moving', tags('distance-time-reading', 'you went home', 'you sped up', 'you moved fastest'), 'Flat means the distance from home is not changing.', 'If the distance stays the same, you are not moving: you stopped.'],
+        ['A bathtub drains steadily. Its water level graph is…', 'a straight line going down', tags('graph-shape-rate', 'a straight line going up', 'a flat line', 'a curve going up'), 'Draining makes the water level go down.', 'A steady rate lowers the level by the same amount each minute, so the graph is a straight line.'],
+        ['A steeper upward segment on a distance-time graph means…', 'moving faster away', tags('distance-time-reading', 'moving slower', 'stopped', 'moving back home'), 'Upward means the distance from home is growing: you are moving away.', 'Steeper means more distance each minute: you are moving faster.'],
+        ['A ball is thrown up and falls back. Height vs time looks like…', 'an upside-down U', tags('graph-shape-rate', 'a straight line up', 'a U shape', 'a flat line'), 'The height rises, reaches a peak, then falls back down.', 'The ball slows near the top, so the graph curves: an upside-down U.'],
+        ['A plant grows quickly at first, then more and more slowly. Its height graph…', 'rises steeply, then levels off', tags('graph-shape-rate', 'rises slowly, then steeply', 'is a straight line going up', 'goes down over time'), 'The height keeps increasing, so the graph goes up.', 'Fast growth first means steep at the start; slower growth later means it flattens out.'],
+      ] as [string, string, ReturnType<typeof tag>[], string, string][]);
+      return mc(q[0], q[1], q[2], {
+        hint: 'Read the story one piece at a time: is the quantity going up, going down or staying the same, and how fast?',
+        explain: steps(q[3], q[4]),
+      });
     },
   }),
 
@@ -324,10 +455,34 @@ const concepts: Concept[] = [
       if (m1 === m2) m2 = -m1 || 2;
       const b1 = y - m1 * x;
       const b2 = y - m2 * x;
-      if (L === 1) return mc(`Where do $y = ${expr([m1, 'x'], [b1, ''])}$ and $y = ${expr([m2, 'x'], [b2, ''])}$ meet?`, `(${x}, ${y})`, [`(${y}, ${x})`, `(${x + 1}, ${y})`, `(${x}, ${y + 1})`].filter((s) => s !== `(${x}, ${y})`));
-      if (L === 2) return num(`Solve for $x$: $y = ${expr([m1, 'x'], [b1, ''])}$ and $y = ${expr([m2, 'x'], [b2, ''])}$`, x);
+      const l1 = expr([m1, 'x'], [b1, '']);
+      const l2 = expr([m2, 'x'], [b2, '']);
+      const how = [`Both equal y, so set them equal: $${l1} = ${l2}$.`, `Collect terms: $${expr([m1 - m2, 'x'])} = ${b2 - b1}$, so $x = ${x}$.`, `Substitute into the first: $y = ${P(m1)} \\cdot ${P(x)}${plus(b1)} = ${y}$.`];
+      if (L === 1)
+        return mc(`Where do $y = ${l1}$ and $y = ${l2}$ meet?`, `(${x}, ${y})`, [tag(`(${y}, ${x})`, 'xy-order'), tag(`(${x + 1}, ${y + m1})`, 'system-one-equation'), tag(`(${x + 1}, ${y + m2})`, 'system-one-equation')], {
+          hint: 'The meeting point is on both lines. Set the two expressions for y equal, or test each choice in both equations.',
+          explain: steps(...how, `The lines meet at **(${x}, ${y})**, which checks in both equations.`),
+        });
+      if (L === 2)
+        return num(`Solve for $x$: $y = ${l1}$ and $y = ${l2}$`, x, {
+          hint: 'Both expressions equal y, so they equal each other. Solve that equation for x.',
+          explain: steps(how[0], how[1], `So x = **${x}** (and then $y = ${y}$).`),
+        });
       const m = r.nz(-4, 4);
-      return mc(`How many solutions: $y = ${expr([m, 'x'], [2, ''])}$ and $y = ${expr([m, 'x'], [-3, ''])}$?`, 'none', ['one', 'infinitely many'], { keep: true, explain: 'Same slope, different intercepts: parallel lines.' });
+      const kind = r.int(0, 2);
+      let m2b = m + r.pick([1, 2, -1, -2]);
+      if (m2b === 0) m2b = m + 3;
+      const [q, ans, ex] =
+        kind === 0
+          ? [`$y = ${expr([m, 'x'], [2, ''])}$ and $y = ${expr([m, 'x'], [-3, ''])}$`, 'none', steps(`Both lines have slope ${m}, but the intercepts differ (2 and −3).`, 'Parallel lines never meet: **no** solution.')]
+          : kind === 1
+            ? [`$y = ${expr([m, 'x'], [2, ''])}$ and $2y = ${expr([2 * m, 'x'], [4, ''])}$`, 'infinitely many', steps(`Divide the second equation by 2: $y = ${expr([m, 'x'], [2, ''])}$.`, 'It is the same line, so every point on it works: **infinitely many** solutions.')]
+            : [`$y = ${expr([m, 'x'], [2, ''])}$ and $y = ${expr([m2b, 'x'], [-3, ''])}$`, 'one', steps(`The slopes are different (${m} and ${m2b}).`, 'Lines with different slopes cross exactly once: **one** solution.')];
+      return mc(`How many solutions: ${q}?`, ans, ['one', 'none', 'infinitely many'].map((v) => (v === ans ? v : tag(v, 'system-count'))), {
+        keep: true,
+        hint: 'Compare the slopes and the intercepts of the two lines. Rewrite an equation in $y = mx + b$ form first if needed.',
+        explain: ex,
+      });
     },
   }),
 
@@ -356,10 +511,20 @@ const concepts: Concept[] = [
       if (L === 1) {
         const a = r.nz(-5, 5);
         const b = r.nz(-5, 5);
-        return mc(`Translate $(${x}, ${y})$ by $(${a}, ${b})$.`, `(${x + a}, ${y + b})`, [`(${x - a}, ${y - b})`, `(${x + b}, ${y + a})`, `(${x * a}, ${y * b})`]);
+        return mc(`Translate $(${x}, ${y})$ by $(${a}, ${b})$.`, `(${x + a}, ${y + b})`, [tag(`(${x - a}, ${y - b})`, 'translate-direction'), tag(`(${x + b}, ${y + a})`, 'translate-swap'), tag(`(${x * a}, ${y * b})`, 'translate-multiply')], {
+          hint: 'Slide the point: the first number moves it left or right, the second moves it up or down.',
+          explain: steps(`x: $${x} + ${P(a)} = ${x + a}$ (${a > 0 ? 'right' : 'left'} ${Math.abs(a)}).`, `y: $${y} + ${P(b)} = ${y + b}$ (${b > 0 ? 'up' : 'down'} ${Math.abs(b)}).`, `The image is **(${x + a}, ${y + b})**.`),
+        });
       }
-      if (L === 2) return mc(`Reflect $(${x}, ${y})$ over the **y-axis**.`, `(${-x}, ${y})`, [`(${x}, ${-y})`, `(${-x}, ${-y})`, `(${y}, ${x})`]);
-      return mc(`Rotate $(${x}, ${y})$ by 90° counterclockwise about the origin.`, `(${-y}, ${x})`, [`(${y}, ${-x})`, `(${-x}, ${-y})`, `(${x}, ${-y})`]);
+      if (L === 2)
+        return mc(`Reflect $(${x}, ${y})$ over the **y-axis**.`, `(${-x}, ${y})`, [tag(`(${x}, ${-y})`, 'reflect-wrong-axis'), tag(`(${-x}, ${-y})`, 'reflect-both-signs'), tag(`(${y}, ${x})`, 'reflect-swap')], {
+          hint: 'A reflection over the y-axis flips the point left to right. Which coordinate changes sign?',
+          explain: steps('Reflecting over the y-axis keeps the height (y) and moves the point to the other side of the axis.', `So $x = ${x}$ becomes $${-x}$: the image is **(${-x}, ${y})**.`),
+        });
+      return mc(`Rotate $(${x}, ${y})$ by 90° counterclockwise about the origin.`, `(${-y}, ${x})`, [tag(`(${y}, ${-x})`, 'rotate-direction'), tag(`(${-x}, ${-y})`, 'rotate-180'), tag(`(${x}, ${-y})`, 'rotate-as-reflect')], {
+        hint: 'Picture a quarter turn to the left around the origin. Test the rule on (1, 0): it should land on (0, 1).',
+        explain: steps('A 90° counterclockwise rotation sends $(x, y)$ to $(-y, x)$.', `For $(${x}, ${y})$: the new x is $-(${y}) = ${-y}$ and the new y is ${x}.`, `The image is **(${-y}, ${x})**.`),
+      });
     },
   }),
 
@@ -383,14 +548,32 @@ const concepts: Concept[] = [
     realWorld: ['Projectors and zoom', 'Photo enlargement', 'Model airplanes and maps'],
     explore: [W('transform', { mode: 'dilate' }), W('transform', { mode: 'similar' }, '🔺 Similar')],
     gen: (r, L) => {
-      const x = r.int(-6, 6);
-      const y = r.int(-6, 6);
+      const x = r.nz(-6, 6);
+      const y = r.nz(-6, 6);
       const k = r.pick([2, 3, 0.5]);
-      if (L === 1) return mc(`Dilate $(${x}, ${y})$ by scale factor ${k} about the origin.`, `(${x * k}, ${y * k})`, [`(${x + k}, ${y + k})`, `(${x / k}, ${y / k})`, `(${x * k}, ${y})`].filter((s) => s !== `(${x * k}, ${y * k})`));
+      if (L === 1)
+        return mc(`Dilate $(${x}, ${y})$ by scale factor ${k} about the origin.`, `(${x * k}, ${y * k})`, [tag(`(${x + k}, ${y + k})`, 'dilate-multiply'), tag(`(${n2(round(x / k, 2))}, ${n2(round(y / k, 2))})`, 'dilate-multiply'), tag(`(${x * k}, ${y})`, 'dilate-one-coordinate')], {
+          hint: 'A dilation about the origin multiplies each distance from the origin by the scale factor, in both directions.',
+          explain: steps(`Multiply both coordinates by ${k}.`, `$${x} \\times ${k} = ${n2(x * k)}$ and $${y} \\times ${k} = ${n2(y * k)}$.`, `The image is **(${x * k}, ${y * k})**.`),
+        });
       const s = r.int(3, 9);
       const f = r.int(2, 4);
-      if (L === 2) return num(`Two similar triangles: a side of ${s} cm matches a side of ${s * f} cm. Another side is ${s + 2} cm in the small one. In the big one?`, (s + 2) * f, { unit: 'cm' });
-      return mc('Which is preserved by a dilation?', 'angle measures', ['side lengths', 'area', 'perimeter']);
+      if (L === 2)
+        return num(`Two similar triangles: a side of ${s} cm matches a side of ${s * f} cm. Another side is ${s + 2} cm in the small one. In the big one?`, (s + 2) * f, {
+          unit: 'cm',
+          hint: 'Find the scale factor: the big side ÷ the matching small side. Every side grows by it.',
+          explain: steps(`Scale factor: $${s * f} \\div ${s} = ${f}$.`, `$${s + 2} \\times ${f} = ${(s + 2) * f}$ cm.`),
+        });
+      if (r.chance(0.5))
+        return mc('Which is preserved by a dilation?', 'angle measures', tags('dilation-preserves', 'side lengths', 'area', 'perimeter'), {
+          hint: 'A dilation makes a figure bigger or smaller but keeps its shape. What stays the same when only the size changes?',
+          explain: steps('A dilation multiplies every length by the scale factor, so side lengths, perimeter and area all change.', 'The shape stays the same, so **angle measures** are preserved.'),
+        });
+      const kk = r.pick([2, 3, 4]);
+      return mc(`A figure is dilated by a scale factor of ${kk}. Its area is multiplied by…`, kk * kk, [tag(kk, 'area-scale-linear'), tag(2 * kk, 'area-scale-linear'), tag(kk ** 3, 'area-scale-linear')], {
+        hint: 'Both the length and the width are multiplied by the scale factor.',
+        explain: steps(`Length × ${kk} and width × ${kk}.`, `Area × $${kk} \\times ${kk} = ${kk * kk}$.`),
+      });
     },
   }),
 
@@ -415,11 +598,25 @@ const concepts: Concept[] = [
     explore: [W('angle', { mode: 'parallel' }), W('angle', { mode: 'triangle' }, '🔺 Triangle Sum')],
     gen: (r, L) => {
       const a = r.int(35, 145);
-      if (L === 1) return num(`Two parallel lines are cut by a transversal. A corresponding angle is ${a}°. Its partner is?`, a, { unit: '°' });
-      if (L === 2) return num(`Same-side interior angles: one is ${a}°. The other?`, 180 - a, { unit: '°' });
+      if (L === 1)
+        return num(`Two parallel lines are cut by a transversal. A corresponding angle is ${a}°. Its partner is?`, a, {
+          unit: '°',
+          hint: 'Corresponding angles sit in the same position at each crossing. Slide one crossing onto the other.',
+          explain: steps('Parallel lines cross the transversal at the same angle, so corresponding angles are equal.', `The partner is also **${a}**°.`),
+        });
+      if (L === 2)
+        return num(`Same-side interior angles: one is ${a}°. The other?`, 180 - a, {
+          unit: '°',
+          hint: 'Same-side interior angles lie between the parallel lines on the same side of the transversal. They add to 180°.',
+          explain: steps('Same-side interior angles are supplementary.', `$180° - ${a}° = ${180 - a}°$.`),
+        });
       const p = r.int(30, 80);
       const q = r.int(30, 80);
-      return num(`A triangle has interior angles ${p}° and ${q}°. What is the exterior angle at the third vertex?`, p + q, { unit: '°' });
+      return num(`A triangle has interior angles ${p}° and ${q}°. What is the exterior angle at the third vertex?`, p + q, {
+        unit: '°',
+        hint: 'Find the third interior angle first. The exterior angle makes a straight line with it.',
+        explain: steps(`Third interior angle: $180° - ${p}° - ${q}° = ${180 - p - q}°$.`, `Exterior angle: $180° - ${180 - p - q}° = ${p + q}°$.`, `Shortcut: an exterior angle equals the sum of the two remote interior angles, $${p}° + ${q}°$.`),
+      });
     },
   }),
 
@@ -445,11 +642,24 @@ const concepts: Concept[] = [
     gen: (r, L) => {
       const triples = [[3, 4, 5], [5, 12, 13], [8, 15, 17], [7, 24, 25], [6, 8, 10], [9, 12, 15], [20, 21, 29]];
       const [a, b, c] = r.pick(triples);
-      if (L === 1) return num(`Legs ${a} and ${b}. Hypotenuse?`, c);
-      if (L === 2) return num(`Hypotenuse ${c}, one leg ${a}. Other leg?`, b);
+      if (L === 1)
+        return num(`Legs ${a} and ${b}. Hypotenuse?`, c, {
+          hint: 'Square each leg, add, then take the square root.',
+          explain: steps(`$${a}^2 + ${b}^2 = ${a * a} + ${b * b} = ${c * c}$.`, `$c = \\sqrt{${c * c}} = ${c}$.`),
+        });
+      if (L === 2)
+        return num(`Hypotenuse ${c}, one leg ${a}. Other leg?`, b, {
+          hint: 'The hypotenuse is the longest side. Subtract the known leg’s square from the hypotenuse’s square.',
+          explain: steps(`$b^2 = ${c}^2 - ${a}^2 = ${c * c} - ${a * a} = ${b * b}$.`, `$b = \\sqrt{${b * b}} = ${b}$.`),
+        });
       const x = r.int(2, 9);
       const y = r.int(2, 9);
-      return num(`Legs ${x} and ${y}. Hypotenuse to the nearest tenth?`, round(Math.hypot(x, y), 1), { tol: 0.06 });
+      const h = round(Math.hypot(x, y), 1);
+      return num(`Legs ${x} and ${y}. Hypotenuse to the nearest tenth?`, h, {
+        tol: 0.06,
+        hint: 'Square the legs and add. The square root may not be whole: estimate it to a tenth.',
+        explain: steps(`$${x}^2 + ${y}^2 = ${x * x} + ${y * y} = ${x * x + y * y}$.`, `$c = \\sqrt{${x * x + y * y}} \\approx ${n2(h)}$.`),
+      });
     },
   }),
 
@@ -479,10 +689,19 @@ const concepts: Concept[] = [
       const y = r.int(-5, 5);
       const sx = r.sign();
       const sy = r.sign();
-      if (L <= 2) return num(`Distance between $(${x}, ${y})$ and $(${x + sx * dx}, ${y + sy * dy})$?`, d);
+      if (L <= 2)
+        return num(`Distance between $(${x}, ${y})$ and $(${x + sx * dx}, ${y + sy * dy})$?`, d, {
+          hint: 'Draw the right triangle: its legs are the change in x and the change in y.',
+          explain: steps(`Change in x: ${dx}; change in y: ${dy} (distances, so no signs).`, `$d = \\sqrt{${dx}^2 + ${dy}^2} = \\sqrt{${dx * dx + dy * dy}} = ${d}$.`),
+        });
       const a = r.int(1, 7);
       const b = r.int(1, 7);
-      return num(`Distance between $(0, 0)$ and $(${a}, ${b})$ to the nearest tenth?`, round(Math.hypot(a, b), 1), { tol: 0.06 });
+      const h = round(Math.hypot(a, b), 1);
+      return num(`Distance between $(0, 0)$ and $(${a}, ${b})$ to the nearest tenth?`, h, {
+        tol: 0.06,
+        hint: 'The legs of the hidden right triangle are the two coordinates.',
+        explain: steps(`$d = \\sqrt{${a}^2 + ${b}^2} = \\sqrt{${a * a + b * b}}$.`, `$d \\approx ${n2(h)}$.`),
+      });
     },
   }),
 
@@ -508,11 +727,26 @@ const concepts: Concept[] = [
     gen: (r, L) => {
       const rad = r.int(1, 6);
       const h = r.int(2, 12);
-      if (L === 1) return num(`Volume of a cylinder with $r = ${rad}$, $h = ${h}$? (leave as a multiple of π: type the number only)`, rad * rad * h, { explain: `$V = \\pi(${rad})^2(${h}) = ${rad * rad * h}\\pi$` });
-      if (L === 2) return num(`Volume of a cone with $r = ${rad}$, $h = ${3 * h}$, as a multiple of π (type the number only)?`, rad * rad * h);
+      if (L === 1)
+        return num(`Volume of a cylinder with $r = ${rad}$, $h = ${h}$? (leave as a multiple of π: type the number only)`, rad * rad * h, {
+          hint: 'A cylinder is a stack of circles: base area $\\pi r^2$ times the height.',
+          explain: steps(`$V = \\pi r^2 h = \\pi \\cdot ${rad}^2 \\cdot ${h}$.`, `$V = ${rad * rad * h}\\pi$, so type **${rad * rad * h}**.`),
+        });
+      if (L === 2)
+        return num(`Volume of a cone with $r = ${rad}$, $h = ${3 * h}$, as a multiple of π (type the number only)?`, rad * rad * h, {
+          hint: 'A cone holds one third of the cylinder with the same base and height.',
+          explain: steps(`$V = \\tfrac13 \\pi r^2 h = \\tfrac13 \\pi \\cdot ${rad}^2 \\cdot ${3 * h}$.`, `$V = \\tfrac13 \\cdot ${3 * rad * rad * h}\\pi = ${rad * rad * h}\\pi$, so type **${rad * rad * h}**.`),
+        });
       const s = r.pick([3, 6, 9, 12]);
-      if (r.chance(0.5)) return num(`Volume of a sphere with radius ${s}, as a multiple of π (number only)?`, (4 / 3) * s ** 3);
-      return num(`A hemisphere (half sphere) has radius ${s}. Volume as a multiple of π (number only)?`, (2 / 3) * s ** 3);
+      if (r.chance(0.5))
+        return num(`Volume of a sphere with radius ${s}, as a multiple of π (number only)?`, (4 / 3) * s ** 3, {
+          hint: 'Use $V = \\tfrac43 \\pi r^3$. Cube the radius first.',
+          explain: steps(`$${s}^3 = ${s ** 3}$.`, `$V = \\tfrac43 \\cdot ${s ** 3}\\pi = ${(4 * s ** 3) / 3}\\pi$, so type **${(4 * s ** 3) / 3}**.`),
+        });
+      return num(`A hemisphere (half sphere) has radius ${s}. Volume as a multiple of π (number only)?`, (2 / 3) * s ** 3, {
+        hint: 'A hemisphere is half a sphere: half of $\\tfrac43 \\pi r^3$.',
+        explain: steps(`Whole sphere: $\\tfrac43 \\pi \\cdot ${s}^3 = ${(4 * s ** 3) / 3}\\pi$.`, `Half of it: $${(2 * s ** 3) / 3}\\pi$, so type **${(2 * s ** 3) / 3}**.`),
+      });
     },
   }),
 
@@ -538,18 +772,30 @@ const concepts: Concept[] = [
     gen: (r, L) => {
       if (L === 1) {
         const q = r.pick([
-          ['Hours studied vs. test score', 'positive'],
-          ['Car age vs. its value', 'negative'],
-          ['Shoe size vs. favorite color', 'no association'],
-          ['Outside temperature vs. heating bill', 'negative'],
-          ['Height vs. arm span', 'positive'],
+          ['Hours studied vs. test score', 'positive', 'More study time tends to go with higher scores: both rise together.'],
+          ['Car age vs. its value', 'negative', 'Older cars tend to be worth less: as one rises, the other falls.'],
+          ['Shoe size vs. favorite color', 'no association', 'Shoe size tells you nothing about someone’s favorite color.'],
+          ['Outside temperature vs. heating bill', 'negative', 'Warmer days need less heating: as temperature rises, the bill falls.'],
+          ['Height vs. arm span', 'positive', 'Taller people tend to have longer arm spans.'],
         ]);
-        return mc(`What association would you expect? **${q[0]}**`, q[1], ['positive', 'negative', 'no association'].filter((x) => x !== q[1]), { keep: true });
+        return mc(`What association would you expect? **${q[0]}**`, q[1], ['positive', 'negative', 'no association'].map((v) => (v === q[1] ? v : tag(v, 'association-direction'))), {
+          keep: true,
+          hint: 'As the first quantity gets bigger, what tends to happen to the second?',
+          explain: steps(q[2], `So the association is **${q[1]}**.`),
+        });
       }
       const m = r.int(2, 9);
       const b = r.int(10, 50);
       const x = r.int(3, 12);
-      return num(`A line of fit is $y = ${m}x + ${b}$. Predict $y$ when $x = ${x}$.`, m * x + b);
+      if (L === 2)
+        return num(`A line of fit is $y = ${m}x + ${b}$. Predict $y$ when $x = ${x}$.`, m * x + b, {
+          hint: `Substitute x = ${x} into the equation of the line.`,
+          explain: steps(`$y = ${m}(${x}) + ${b}$.`, `$y = ${m * x} + ${b} = ${m * x + b}$.`),
+        });
+      return num(`A line of fit for test scores is $y = ${m}x + ${b}$, where x is hours studied. By how many points does the predicted score rise for each extra hour?`, m, {
+        hint: 'Which part of $y = mx + b$ tells how much y changes when x goes up by 1?',
+        explain: steps(`Going from x to x + 1 adds ${m} to ${m}x, and the ${b} stays the same.`, `The slope says the predicted score rises **${m}** points per hour.`),
+      });
     },
   }),
 
@@ -578,9 +824,29 @@ const concepts: Concept[] = [
       const c = r.int(10, 40);
       const d = r.int(10, 40);
       const table = `<table class="pv-table"><tr><th></th><th>Sports</th><th>No sports</th><th>Total</th></tr><tr><th>Music</th><td>${a}</td><td>${b}</td><td>${a + b}</td></tr><tr><th>No music</th><td>${c}</td><td>${d}</td><td>${c + d}</td></tr><tr><th>Total</th><td>${a + c}</td><td>${b + d}</td><td>${a + b + c + d}</td></tr></table>`;
-      if (L === 1) return num('How many students were surveyed in total?', a + b + c + d, { visual: table });
-      if (L === 2) return num('What percent of music students play sports? (nearest whole %)', Math.round((a / (a + b)) * 100), { visual: table, unit: '%', tol: 0.6 });
-      return num('What fraction of all students play both music and sports? (decimal, 2 places)', round(a / (a + b + c + d), 2), { visual: table, tol: 0.006 });
+      const tot = a + b + c + d;
+      if (L === 1)
+        return num('How many students were surveyed in total?', tot, {
+          visual: table,
+          hint: 'The bottom-right cell holds the grand total. You can also add the four inner cells.',
+          explain: steps(`Add the inner cells: ${a} + ${b} + ${c} + ${d}.`, `That is **${tot}** students, the same as the grand total.`),
+        });
+      if (L === 2) {
+        const pct = Math.round((a / (a + b)) * 100);
+        return num('What percent of music students play sports? (nearest whole %)', pct, {
+          visual: table,
+          unit: '%',
+          tol: 0.6,
+          hint: 'Use only the Music row: students who play sports ÷ the row total.',
+          explain: steps(`Music row: ${a} of the ${a + b} music students play sports.`, `$\\frac{${a}}{${a + b}} \\approx ${n2(round(a / (a + b), 3))}$, which is about **${pct}**%.`),
+        });
+      }
+      return num('What fraction of all students play both music and sports? (decimal, 2 places)', round(a / tot, 2), {
+        visual: table,
+        tol: 0.006,
+        hint: 'Use the cell for music AND sports, divided by the grand total.',
+        explain: steps(`Music and sports: ${a} students out of ${tot}.`, `$\\frac{${a}}{${tot}} \\approx ${n2(round(a / tot, 2))}$.`),
+      });
     },
   }),
 ];

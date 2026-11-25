@@ -32,6 +32,8 @@ In a sample of 12,180 generated problems, **32% had a worked explanation and 4% 
 
 **Done when:** 100% of sampled problems carry a hint and an explanation, ≥ 80% of distractors are tagged, and QA enforces both.
 
+**Status (November 2026):** the feedback pass is done for every grade: K–5 in M1, grades 6–12 in M2. 100% of problems carry a hint and a step-by-step explanation and 100% of distractors are tagged, from a catalog of 294 misconceptions, and QA fails on any gap. Still open: the profile's "patterns to watch" and the teacher view.
+
 ## 3. Start in the right place, remember what was learned · P0
 
 Mastery is binary (one star) and there is no placement. A Grade 3 learner's path to *Volume* currently starts at *Counting to 10*. Nothing fades or comes back for review.
@@ -113,8 +115,16 @@ Progress lives in one browser's localStorage.
 Still open from §1:
 - CI on a hosted runner (the repository has no remote yet).
 - Visual regression.
-- The performance budget. The entry chunk grew to about 366 KB gzip with the new feedback text, so splitting the curriculum by grade matters more now.
+- The performance budget. The entry chunk grew to about 366 KB gzip with the K–5 feedback text and to about 418 KB with the grade 6–12 pass, so splitting the curriculum by grade matters more now.
 - Schema validation and the concept preview page.
+
+**M2 status (November 2026), §2 feedback pass for grades 6–12.** Done:
+- Every grade 6–12 generator gives a hint and a step-by-step explanation at all three levels, worded for Strategists (grades 6–8) or Theorists (grades 9–12).
+- 189 new misconceptions, for 294 in all. Every grade 6–12 multiple-choice distractor is tagged with one of them.
+- QA now enforces the feedback rules in every grade. Missing hints, missing explanations and untagged distractors are errors. At RUNS=600 it reports 0 errors and 0 warnings on 365,400 problems.
+- `npm run ci` runs 1,290 unit tests, including the feedback sample for all 203 concepts.
+
+Still open from §2: the profile's "patterns to watch", the teacher view, and targeted notes for typed answers.
 
 ## Risks
 

@@ -5,10 +5,13 @@
  *   npm run qa            (RUNS=150 problems per level by default)
  *   RUNS=600 npm run qa
  *
- * Feedback rules (enforced for Kindergarten–Grade 5, reported for all grades):
+ * Feedback rules (every grade, Kindergarten–Grade 12):
  *   error   a problem without a hint or a worked explanation
- *   warning a multiple-choice distractor without a misconception tag
- *   warning a one-step explanation, or a hint that gives the answer away
+ *   error   a multiple-choice distractor without a misconception tag, or with
+ *           a tag that is unknown or not linked to the concept
+ *   warning a one-step explanation, a hint that gives the answer away, or the
+ *           right answer in the same position in more than 80% of a level's
+ *           multiple-choice problems
  */
 import katex from 'katex';
 import { CONCEPTS } from '../src/data/curriculum';
@@ -22,8 +25,6 @@ import type { Problem, Level, Concept } from '../src/data/types';
 declare const process: { env: Record<string, string | undefined>; exit(code: number): never };
 
 const RUNS = Number(process.env.RUNS ?? 150);
-/** Highest grade where full feedback (hint + explanation + tagged distractors) is required. */
-const FEEDBACK_MAX_GRADE = 5;
 let errors = 0;
 let warnings = 0;
 const err = (m: string) => {
@@ -141,12 +142,11 @@ function tally(t: Tally, p: Problem) {
 
 function report(c: Concept, L: Level, t: Tally) {
   const w = `${c.id} L${L}`;
-  if (c.grade > FEEDBACK_MAX_GRADE) return;
   if (t.hint < t.n) err(`${w}: ${t.n - t.hint} of ${t.n} problems have no hint (e.g. "${t.example.noHint!.slice(0, 60)}")`);
   if (t.explain < t.n) err(`${w}: ${t.n - t.explain} of ${t.n} problems have no worked explanation (e.g. "${t.example.noExplain!.slice(0, 60)}")`);
+  if (t.tagged < t.distractors) err(`${w}: ${t.distractors - t.tagged} of ${t.distractors} distractors have no misconception tag (e.g. ${t.example.untagged})`);
   if (t.oneStep) warn(`${w}: ${t.oneStep} explanations have a single step (e.g. "${t.example.oneStep!.slice(0, 70)}")`);
   if (t.giveaway) warn(`${w}: ${t.giveaway} hints contain the answer (e.g. "${t.example.giveaway!.slice(0, 70)}")`);
-  if (t.tagged < t.distractors) warn(`${w}: ${t.distractors - t.tagged} of ${t.distractors} distractors have no misconception tag (e.g. ${t.example.untagged})`);
   // The right answer should not sit in the same place almost every time.
   if (t.mcN >= 30) {
     const top = Math.max(...t.pos.map((x) => x ?? 0));
