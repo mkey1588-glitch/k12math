@@ -9,7 +9,10 @@ import { test as base, expect, type Page } from '@playwright/test';
 export { expect };
 export type { Page } from '@playwright/test';
 
+/** The single save from before profiles: tests seed old saves here, and the app moves them into the book. */
 export const SAVE_KEY = 'axiom-atlas-save-v1';
+/** Every explorer on the device (src/core/storage.ts). */
+export const BOOK_KEY = 'axiom-atlas-explorers-v1';
 
 /** The parts of a live problem the tests need. */
 interface LiveProblem {
@@ -153,10 +156,17 @@ export async function seed(page: Page, o: Seed) {
   );
 }
 
-export async function readSave(page: Page): Promise<any> {
+/** Every explorer stored on the device (the book), or null. */
+export async function readBook(page: Page): Promise<any> {
   // The app writes 150 ms after a change.
   await page.waitForTimeout(300);
-  return page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? 'null'), SAVE_KEY);
+  return page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? 'null'), BOOK_KEY);
+}
+
+/** The save of the explorer who played last on the device, or null. */
+export async function readSave(page: Page): Promise<any> {
+  const book = await readBook(page);
+  return book?.explorers?.[book.active]?.save ?? null;
 }
 
 /** The page never scrolls sideways at this viewport size. */

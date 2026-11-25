@@ -74,7 +74,7 @@ Each concept carries a **hook** (opening scenario, read aloud for Explorers), a 
 
   Each question goes to the concept whose answer is expected to remove the most uncertainty across the graph. The check stops after 10 questions once no question would add much, and always by 15; it ends sooner only when nothing is left uncertain (a Kindergartner who misses the very first ideas). Concepts that are likely known (80% or more) become **assumed known**, together with everything they build on, minus anything that rests on a missed question; the outer fringe of that set is the starting frontier. Explorers hear every question and have no clock, and neither do Builders (no timers in K–5); Strategists and Theorists get 45 seconds per question, and running out counts as "I don't know yet". On 390 simulated learners across all grades, the check classified 91–94% of the concepts near their grade correctly (the roadmap asks for 80%), and of the concepts it assumed known, at most 4% were wrong in Grades 2–12 (7–9% in K–1, where two- and three-choice questions are easy to guess). A learner who knows exactly Kindergarten–Grade 2 is placed at Grade 3, and their path to *Volume* drops from 28 steps starting at *Counting to 10* to 6 steps starting at *Multiplication: Equal Groups*.
 - **Spaced review.** Earned stars are permanent, but they fade. Each star has a review schedule; retention on the forgetting curve is $0.6^{t/I}$ for time $t$ since the last practice and interval $I$, so a star is at 60% brightness when its review falls due and dims further (to a floor of 35%) after that. Intervals step through **1, 3, 7, 14 and 30 days**; the first one depends on the quest (1★ one day, 2★ three, 3★ seven). The daily **Review Orbit**, first in the atlas's recommendations whenever stars are fading (and on the profile), asks about 5 interleaved questions from the most-faded stars: a different concept each time, neighbors from different strands where possible, and one or two fading stars each come up twice. It is capped at **10 review questions a day**. A right answer restores the star and moves it up an interval; a miss brings it back tomorrow. Replaying a quest counts as a review too. While a star fades its estimate decays with it, to at most half, so a long-unpracticed prerequisite becomes a likely "weakest prerequisite".
-- **Saves from version 1** (stars only) load with everything intact: stars, XP, badges and bosses. Stars and accuracy seed the estimate (1★ 0.80, 2★ 0.88, 3★ 0.95), and each star's review clock starts from the last time its quest was played, so stars earned long ago come back in the Review Orbit.
+- **Saves from version 1** (stars only) load with everything intact: stars, XP, badges and bosses (they become the device's first explorer, §5.4). Stars and accuracy seed the estimate (1★ 0.80, 2★ 0.88, 3★ 0.95), and each star's review clock starts from the last time its quest was played, so stars earned long ago come back in the Review Orbit.
 
 ### 2.5 Accessibility and comfort
 
@@ -156,7 +156,7 @@ Deep-space glass UI with one neon colour per strand; rounded friendly type (Fred
 
 ### 5.1 Stack
 
-Vite + TypeScript (strict), Three.js for the galaxy, bosses and 3D models (with UnrealBloom post-processing), KaTeX for math, self-hosted fonts. No backend: the build is static files and progress lives in `localStorage` (`axiom-atlas-save-v1`), wrapped in try/catch so private windows still work. The save format is version 2 (the mastery estimate, review schedules, the daily review count and the last placement check); `migrate()` in `src/core/state.ts` upgrades version 1 saves on load and keeps the key so they are found.
+Vite + TypeScript (strict), Three.js for the galaxy, bosses and 3D models (with UnrealBloom post-processing), KaTeX for math, self-hosted fonts. No backend: the build is static files. Progress is kept in the browser's `localStorage` (in memory when the browser blocks storage) and, when the game runs as a claude.ai artifact, in each viewer's own Claude account through the artifact runtime (§5.4). One explorer's save is format version 2 (the mastery estimate, review schedules, the daily review count and the last placement check); `migrate()` in `src/core/save.ts` brings older saves up to date.
 
 ### 5.2 Layout
 
@@ -172,15 +172,22 @@ src/game/progression.ts     stars, XP, badges, run and boss recording
 src/game/memory.ts          mastery model as pure functions: BKT update, guess and slip rates, forgetting curve, review schedule
 src/game/mastery.ts         estimate updates on every answer, fading stars, review queue, daily cap, Review Orbit plan
 src/game/placement.ts       placement check engine (level + knowledge-space evidence, question choice) and applying its result
-src/core/                   state/save, RNG, fractions, markup + KaTeX, audio, speech, DOM helpers, effects
+src/core/save.ts            one explorer's save: format, fresh save, migration from version 1, XP levels
+src/core/book.ts            every explorer kept in one place (the "book"), legacy import, merge rules, summaries
+src/core/storage.ts         where saves are kept: the Claude account (artifact runtime), localStorage, memory
+src/core/savecode.ts        save codes: one explorer as compact, checksummed text
+src/core/state.ts           the live save, adding, switching and deleting explorers, imports, syncing with the account, event bus
+src/core/                   also RNG, fractions, markup + KaTeX, audio, speech, DOM helpers, effects
 src/challenges/             problem builders and tags (problem.ts), rendering (choice, numeric + number pad, number-line placement), misconception feedback
-src/screens/                title, onboarding, placement check, atlas, lesson, challenge, results, boss, Review Orbit, chart, profile
+src/screens/                title (explorer picker), onboarding, placement check, atlas, lesson, challenge, results, boss, Review Orbit, chart, profile
+src/ui/explorers.ts         save-code dialogs (copy out, bring in with a preview), deleting an explorer, where progress is saved
 src/scenes/                 galaxy.ts (3D atlas) and boss3d.ts (procedural bosses)
 src/widgets/                registry, 2D kit (Surface, Plot, UI controls), 3D kit, 36 widgets in w/
 src/dev/playtest.ts         dev-only playtest bot and widget gallery
 scripts/qa.ts, gen-map.ts   curriculum QA and the generated curriculum map
-tests/                      unit tests (Vitest): graph rules, progression, mastery model, placement, review queue, save migration, K–12 feedback, problem builder
-e2e/                        end-to-end tests (Playwright): onboarding and placement, quests, Blitz, bosses, Review Orbit at three sizes
+tests/                      unit tests (Vitest): graph rules, progression, mastery model, placement, review queue, save migration, explorers and merging, storage adapters, save codes, K–12 feedback, problem builder
+tests/mock-claude.ts        a stand-in for the artifact runtime that follows its documented db/user contract (unit and e2e tests)
+e2e/                        end-to-end tests (Playwright): onboarding and placement, quests, Blitz, bosses, Review Orbit, explorers, save codes, old saves, the Claude account, at three sizes
 ```
 
 ### 5.3 Key mechanisms
@@ -191,6 +198,41 @@ e2e/                        end-to-end tests (Playwright): onboarding and placem
 - **Markup.** Content uses a small markup (`**bold**`, `$TeX$`, paragraphs, bullets); a literal dollar sign is written `\$`.
 - **Determinism for testing.** Problem generators take a seeded RNG, so QA runs are reproducible.
 
+### 5.4 Saves, explorers and the Claude account
+
+**Explorers.** A device can hold several explorers (siblings sharing a tablet, a class set). Each has a random id and their own save: profile, settings, XP, stars and the rest of the progress, placement, mastery estimates and review data. The title screen lists them, the one who played last first ("Continue as …"), with ✦ Add an explorer and 🔑 Use a save code. The profile offers ⇄ Switch explorer, 🗑 Delete, and the save codes. Deleting always asks first, in the page: `window.confirm` does nothing inside an artifact. Adding an explorer runs onboarding on a scratch save. Nothing is stored until the grade step, so cancelling leaves the device as it was. A new explorer keeps the device's sound and motion settings.
+
+**State.** `state.ts` keeps the book (every explorer) and the live save. `save()` is the explorer playing now, or a scratch save while nobody is, and every screen keeps using it as before. `persist()` stamps the explorer's last change (`at`), writes the device copy 150 ms later and the account copy 4 s later (at most 20 s after the first change), so about once a quest rather than once an answer. The bus has two new events: `explorers` (added, switched, deleted, imported or merged in) and `storage` (where progress is kept changed).
+
+**Storage layer** (`storage.ts`). Three stores share one small interface (`read`, `write`, `clear`) and are picked by feature detection:
+- **The Claude account.** As a claude.ai artifact, `window.claude.use('user')` gives the viewer's opaque id and `use('db')` the artifact's store. The book lives in the viewer's private subtree: an index document `data/users/<id>/book` (who played last, deletions) and one document `data/users/<id>/x-<explorer>` per explorer, whose save is JSON text (far below the runtime's 256 KiB limit). A write sends only the documents that changed, one call at a time. A deletion goes into the index before the explorer's document is removed. The account stays off outside an artifact (no `window.claude`), and when `use()` resolves null: the capabilities are not declared or not granted, the viewer is signed out, or no viewer answers within 10 s. The game then runs on the device store alone. See [PUBLISHING.md](PUBLISHING.md) for the declaration and who gets it.
+- **localStorage** (`axiom-atlas-explorers-v1`), after a probe write proves the browser allows it.
+- **Memory**, the last resort when storage is blocked (a sandboxed frame, some private windows). The footer then says progress lasts until the page closes and suggests a save code.
+
+**Starting and reconciling.** The game starts from the device copy at once and never waits for the account. Its copy is read in the background and merged in when it answers. Nothing is written to the account before that first read, so nothing stored there is overwritten unseen. Explorers are matched by id, never by nickname. For two copies of one explorer:
+- fields that only grow take the larger value or the union: stars, best accuracy, plays, lenses seen, visits, badges, boss wins and best scores, XP, answer counters, best combo and Blitz score, days played. A merge never loses a star, a badge or a boss win.
+- fields that move both ways come from the later evidence: the mastery estimate and the placement's assumption from the later `knowAt`, the review schedule from the later review, smoothed accuracy from the later quest, the placement record from the later check, the day's review count from the later day. The profile and settings come from the copy changed last.
+- a copy that was replaced from a save code carries a later epoch and wins whole, so a merge never undoes a deliberate replacement.
+- a deletion (a dated tombstone) removes copies last changed before it, but not progress made after it. An explorer being played on this device is kept even if another device deleted them.
+
+The explorer playing keeps the same save object: merged values are copied into it, so screens holding it stay correct. The merge also runs when another tab of the game saves (the `storage` event), so two tabs no longer undo each other's progress. It runs again when the page returns to view after a minute away, to pick up progress made on other devices. Account errors follow the runtime's codes:
+- `unavailable` retries after a few seconds, then less often;
+- `resource_exhausted` backs off;
+- `invalid_argument` on the viewer's own documents means view-only access: the account copy is read but not written;
+- `quota_exceeded` reports the account's storage as full;
+- `revoked` or `not_granted` turns the account off for the visit.
+
+A call that has not answered after 30 s stops holding up the ones behind it.
+
+**Old saves.** A save from before profiles (`axiom-atlas-save-v1`, format 1 or 2) becomes the first explorer, with everything intact. The old key is removed once the book holds exactly what it read. A tab may still be running the old version and save that key again. Its save is then merged into the same explorer, at once through the `storage` event or on the next load, and is removed only after that merge.
+
+**Save codes** (`savecode.ts`) move one explorer anywhere, with or without an account: `AXIOM-` + base64url of a frame `[format 1][method][body][CRC-32]`. The body is the explorer as JSON, deflated with the browser's `CompressionStream` when available. Probabilities are kept to four decimal places. A typical code is under 3,000 characters; a learner who has played all 203 concepts needs about 13,000. Reading a code ignores spaces, line breaks and wrapping quotes, and tells apart nothing pasted, not a code, damaged (checksum or data), from a newer version, and unreadable in this browser. Copy uses `navigator.clipboard.writeText`; when the frame blocks it, the code is selected so Ctrl+C works. Bringing a code in shows who it brings and what will change first:
+- add them as a new explorer;
+- combine with the same explorer already on the device (merged as above);
+- or replace an explorer's progress. The preview shows that explorer's level, stars and badges, warns that this can't be undone, and warns when the code has fewer stars or badges.
+
+**Privacy.** An explorer is a nickname (at most 18 characters; onboarding asks for a nickname, not a full name), a companion shape and a grade. The game stores no other personal data. It asks the runtime for no names or e-mail addresses, and it never stores the viewer's account id: the id is only the path of their own documents. A save code holds the nickname and progress, nothing else.
+
 ---
 
 ## 6. Quality
@@ -198,8 +240,8 @@ e2e/                        end-to-end tests (Playwright): onboarding and placem
 | Check | What it covers |
 |---|---|
 | `npm run qa` | Graph validity (ids, missing or later-grade prerequisites, cycles, thread steps, ≥ 3 lenses, ≥ 1 interactive, lens→widget links) and the misconception catalog (unique ids, existing concepts); runs every generator at all three levels (`RUNS` per level, default 150; 600 = about 365k problems); checks answer ranges, duplicate choices, non-finite answers, unbalanced or unescaped `$`, leaked `undefined`/`NaN`, and compiles every TeX snippet with KaTeX. **Feedback rules for every grade:** error when a problem has no hint or no worked explanation, or when a distractor is untagged or its tag is unknown or not linked to its concept; warning when an explanation has a single step, a hint contains the answer, or the right answer sits in the same position in more than 80% of a level's problems. Ends with a coverage table (hint, explanation, tagged distractors) for K–5, 6–8 and 9–12. |
-| `npm test` | Vitest unit tests: graph rules (`isAvailable`, `pathTo`, `recommendations`, `newlyUnlockedBy`, assumed-known status, `weakestPrereq`, repair steps), progression (stars, XP, badges, bosses), the mastery model (BKT updates, guess rates, forgetting curve, review intervals), estimate updates from every source, the review queue (order, daily cap, interleaved orbits), version 1 save migration, the placement check (question count, knowledge-space evidence, a closed assumed set and frontier, agreement with 72 simulated learners, a Grade 3 learner's path to *Volume*), the multiple-choice builder and tags, and a 20-problems-per-level feedback sample for every concept in every grade (hint, step-by-step explanation, no giveaway hint, linked tags). |
-| `npm run e2e` | Playwright end-to-end tests at 375×812, 768×1024 and 1440×900 against a dev server of their own (port 5299, hot reload off): onboarding with the placement check skipped and completed (a Grade 3 learner's path to *Volume*; an Explorer read aloud with no clock), the placement check from the profile with a clock, quest win and loss (with targeted misconception notes), Blitz, boss win and loss, a Review Orbit on an old save with stars last played days to weeks ago, plus a no-sideways-scroll check on each screen. |
+| `npm test` | Vitest unit tests: graph rules (`isAvailable`, `pathTo`, `recommendations`, `newlyUnlockedBy`, assumed-known status, `weakestPrereq`, repair steps), progression (stars, XP, badges, bosses), the mastery model (BKT updates, guess rates, forgetting curve, review intervals), estimate updates from every source, the review queue (order, daily cap, interleaved orbits), version 1 save migration, explorers and storage (adding, switching and deleting explorers without mixing progress, every merge rule, old saves, save-code format, checksum and errors, the localStorage and memory stores, and the Claude-account store and its reconciliation against a mock of the artifact runtime's documented `db`/`user` contract, including slow, silent, failing and view-only runtimes), the placement check (question count, knowledge-space evidence, a closed assumed set and frontier, agreement with 72 simulated learners, a Grade 3 learner's path to *Volume*), the multiple-choice builder and tags, and a 20-problems-per-level feedback sample for every concept in every grade (hint, step-by-step explanation, no giveaway hint, linked tags). |
+| `npm run e2e` | Playwright end-to-end tests at 375×812, 768×1024 and 1440×900 against a dev server of their own (port 5299, hot reload off): onboarding with the placement check skipped and completed (a Grade 3 learner's path to *Volume*; an Explorer read aloud with no clock), the placement check from the profile with a clock, quest win and loss (with targeted misconception notes), Blitz, boss win and loss, a Review Orbit on an old save with stars last played days to weeks ago, adding, switching and deleting explorers without mixing progress, a save code moving an explorer to a fresh browser (and a replacement with its preview), version 1 and 2 saves loading intact, and the Claude account through the runtime mock (merging on load without holding up the title, a new browser on the same account, signed-out and unanswering runtimes), plus a no-sideways-scroll check on each screen. |
 | `npm run ci` | Type check, QA at RUNS=150, unit tests and the production build. |
 | `npm run build` | Strict type-check and production build. |
 | `npm run map` | Regenerates the curriculum map from the data. |
@@ -211,11 +253,15 @@ Status after v2 milestone 1 (November 2026): QA reports 0 errors and 0 warnings 
 
 Status after v2 milestone 2 (November 2026), with both parts merged: QA reports 0 errors and 0 warnings at RUNS=600 with the feedback rules applied to every grade. All 365,400 generated problems carry a hint and a worked explanation, and all 491,757 distractors are tagged. 1,377 unit tests and 39 e2e tests pass at phone, tablet and desktop sizes.
 
+Status after v2 milestone 3, part 2 (November 2026: cloud save, save codes and explorers): `npm run ci` passes, with 1,464 unit tests, and all 72 e2e tests pass at phone, tablet and desktop sizes. The entry chunk is 436 KB gzip, about 9 KB more than before.
+
 ---
 
 ## 7. Known limitations
 
-- Progress is stored only in the browser on one device; there are no accounts, classes or teacher view.
+- Progress follows a viewer's Claude account only when the game runs as a claude.ai artifact published with the `db` and `user` capabilities, and only for viewers who may write there (Contributor or above; see PUBLISHING.md). Everyone else keeps progress in the browser and moves it with save codes. There is no backend for other hosts, and no classes or teacher view yet (roadmap §6, M4).
+- When two devices play the same explorer at the same time, merging loses no star, badge or boss win, but XP and answer counters keep the larger of the two totals rather than the sum.
+- A device brings in progress made elsewhere when the page opens, when another tab saves, and when the page comes back into view after a minute away. A page that stays open and in view does not see it before then.
 - English only. Read-aloud quality depends on the voices the browser provides.
 - The content and difficulty levels were written by design, not yet tuned with real learners; there are no learning analytics.
 - Every generated problem has a hint and a worked explanation, and every distractor is tagged, but QA can only check that they exist, have at least two steps and do not give the answer away. A math teacher has not reviewed the wording yet.

@@ -4,6 +4,8 @@
  * (doctype, html, head and body tags). A claude.ai Artifact host adds its own
  * skeleton, so the published page is this fragment plus the files in dist/assets.
  *   npm run build && npm run artifact
+ * Publish it with the runtime capabilities that keep progress in each
+ * viewer's Claude account (see docs/PUBLISHING.md).
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 
@@ -27,3 +29,4 @@ const out = [
 
 writeFileSync('dist/artifact.html', out + '\n');
 console.log(`Wrote dist/artifact.html (${out.length} bytes)`);
+console.log('Publish it with capabilities {"db":{},"user":{}} so progress is kept in each viewer\'s Claude account (docs/PUBLISHING.md).');

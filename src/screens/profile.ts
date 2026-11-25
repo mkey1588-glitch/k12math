@@ -1,10 +1,11 @@
 import { h } from '../core/dom';
 import { route, go } from '../app';
 import { sfx } from '../core/audio';
-import { save, persist, levelInfo, learnerStage, resetAll } from '../core/state';
+import { save, persist, levelInfo, learnerStage, activeExplorer, bus } from '../core/state';
 import { hud } from '../ui/hud';
 import { avatarSvg, AVATARS } from '../ui/art';
 import { confirmBox } from '../ui/overlay';
+import { confirmDeleteExplorer, openImport, openSaveCode, storageText } from '../ui/explorers';
 import { ALL, assumed, domainProgress, gradeProgress, mastered } from '../graph/graph';
 import { DOMAINS, DOMAIN_ORDER, REALMS, STAGES, gradeLabel } from '../data/meta';
 import { BADGES } from '../game/progression';
@@ -44,6 +45,7 @@ function radar(): string {
 route('profile', 'dim', (root) => {
   const s = save();
   const p = s.profile!;
+  const me = activeExplorer()!;
   const L = levelInfo();
   const top = hud({ back: { label: 'Atlas', onClick: () => go('atlas') } });
   const st = STAGES[learnerStage()];
@@ -125,6 +127,30 @@ route('profile', 'dim', (root) => {
     plan ? h('button', { class: 'btn btn-sm btn-gold', style: { marginTop: '10px' }, onclick: () => (sfx.select(), go('review')) }, `🪐 Start a review (${plan} questions)`) : null,
   );
 
+  // Where progress is kept, save codes, and the other explorers on this device.
+  const where = h('div', { class: 'store-status muted', role: 'status' });
+  const showWhere = () => (where.textContent = storageText());
+  showWhere();
+  const offStorage = bus.on('storage', showWhere);
+  const savesPanel = h(
+    'div',
+    { class: 'panel saves-panel' },
+    h('div', { class: 'sec-title' }, '💾 Saves & explorers'),
+    where,
+    h(
+      'div',
+      { class: 'row wrap', style: { gap: '8px', marginTop: '10px' } },
+      h('button', { class: 'btn btn-sm btn-primary', onclick: () => (sfx.click(), openSaveCode(me)) }, '🔑 Get my save code'),
+      h('button', { class: 'btn btn-sm', onclick: () => (sfx.click(), openImport({ onDone: () => go('atlas') })) }, '📥 Use a save code'),
+    ),
+    h(
+      'div',
+      { class: 'row wrap', style: { gap: '8px', marginTop: '8px' } },
+      h('button', { class: 'btn btn-sm', onclick: () => (sfx.click(), go('title')) }, '⇄ Switch explorer'),
+      h('button', { class: 'btn btn-sm btn-danger', onclick: () => (sfx.click(), confirmDeleteExplorer(me, () => go('title'))) }, `🗑 Delete ${p.name}`),
+    ),
+  );
+
   const left = h(
     'div',
     { class: 'col' },
@@ -175,8 +201,8 @@ route('profile', 'dim', (root) => {
       toggleRow('voice', 'Read aloud', 'Narrates stories and questions (great for pre-readers)'),
       toggleRow('freeRoam', 'Free roam', 'Unlock every concept regardless of prerequisites'),
       toggleRow('motion', 'Effects & motion', 'Confetti, sparks and screen shake'),
-      h('button', { class: 'btn btn-danger btn-sm', style: { marginTop: '10px' }, onclick: () => confirmBox('Reset all progress?', 'Stars, XP, badges and your profile on this device will be erased. This cannot be undone.', 'Reset everything', () => (resetAll(), go('title'))) }, 'Reset progress'),
     ),
+    savesPanel,
   );
 
   const right = h(
@@ -204,5 +230,8 @@ route('profile', 'dim', (root) => {
   );
   root.classList.add('profile');
   root.append(top, h('div', { class: 'col scroll', style: { minHeight: 0 } }, left), right);
-  return () => top.destroy();
+  return () => {
+    top.destroy();
+    offStorage();
+  };
 });

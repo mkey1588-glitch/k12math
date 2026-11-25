@@ -76,16 +76,23 @@ Some controls are clickable `div`s; the onboarding grade picker, for example, is
 
 **Done when:** axe-core reports no serious or critical issues on any screen, a full quest can be played by keyboard alone and with VoiceOver, and the Lighthouse accessibility score is ≥ 95.
 
-## 6. Progress that lasts, adults in the loop · P1
+## 6. Progress that lasts, adults in the loop · P1 · cloud save, save codes and profiles ✅ done in M3; teacher view in M4
 
 Progress lives in one browser's localStorage.
 
-- Cloud save: per-viewer storage through the artifact runtime when published there, or a small backend when hosted elsewhere. A save code to export and import works as a fallback everywhere.
-- Several learner profiles on one device.
+- ✅ Cloud save: per-viewer storage through the artifact runtime when published there, or a small backend when hosted elsewhere. A save code to export and import works as a fallback everywhere. *(The artifact runtime part and save codes are done; there is no backend for other hosts.)*
+- ✅ Several learner profiles on one device.
 - Parent and teacher view: a mastery heat map on the scope-and-sequence chart, time on task, misconceptions seen, suggested next steps, and a CSV export.
-- Privacy: nickname only, no other personal data. Get a COPPA / GDPR-K review before any account or analytics feature ships.
+- ✅ Privacy: nickname only, no other personal data. Get a COPPA / GDPR-K review before any account or analytics feature ships.
 
 **Done when:** progress survives clearing the browser and moves between devices, and a 30-learner class view loads in under 2 seconds.
+
+**Status (M3, November 2026): cloud save, save codes and profiles are done.** See DESIGN.md §5.4 and [PUBLISHING.md](PUBLISHING.md). The teacher view is M4.
+- **Cloud save.** As a claude.ai artifact published with the `db` and `user` capabilities, every explorer is also kept in the viewer's own Claude account. The runtime keeps those documents private to the viewer. The game starts from the browser's copy at once. When the account answers, its copy is merged in without losing stars, badges or boss wins. Viewers who may not write there (outside visitors on a public link, signed-out visitors) keep progress in the browser. Hosted elsewhere there is no backend yet, so save codes are the way to move progress.
+- **Save codes.** One explorer as compact, versioned text with a CRC-32 checksum, usually under 3,000 characters. Copy uses the clipboard, or selects the code when the frame blocks it. Importing shows who the code brings and what will change, then asks for an in-page confirmation. The code can add a new explorer, combine with the same explorer, or replace one.
+- **Profiles.** The title screen lists every explorer on the device ("Continue as …", "Add an explorer"). Explorers can be switched, and deleted after an in-page confirmation. Each keeps their own progress, placement, mastery and review data. Single-profile saves become the first explorer with nothing lost.
+- **Privacy.** A nickname, a companion and a grade; nothing else is stored, and the viewer's account id is used only as the path of their own documents. The COPPA / GDPR-K review is still needed before any analytics, or any storage beyond the viewer's own Claude account.
+- **Done when.** Progress survives clearing the browser and moves between devices for viewers whose Claude account can store it, and through save codes for everyone. The 30-learner class view is part of M4.
 
 ## 7. A world worth returning to · P2
 
@@ -137,6 +144,12 @@ Still open from §1:
 Still open from §2: the profile's "patterns to watch", the teacher view, and targeted notes for typed answers.
 
 **M2 status (November 2026), §3 placement, mastery estimate and spaced review.** Done; see the status note under §3. Both M2 parts are merged into `main` and pass together: QA at RUNS=600 with 0 errors and 0 warnings, 1,377 unit tests, the build, and 39 e2e tests at phone, tablet and desktop sizes.
+
+**M3 status (November 2026), §6 cloud save, save codes and profiles.** Done on its own branch; see the status note under §6. `npm run ci` passes with 1,464 unit tests, and all 72 e2e tests pass at phone, tablet and desktop sizes. New tests:
+- unit tests for the save-code format, migration, every merge rule, and the Claude-account store against a mock of the runtime's documented `db`/`user` contract;
+- e2e tests for a save code moving an explorer between two fresh browsers, for adding, switching and deleting explorers, for old saves, and for the account sync.
+
+Publishing now needs the `db` and `user` capabilities ([PUBLISHING.md](PUBLISHING.md)). The other M3 work is separate: the new answer types (§4) and the accessibility pass (§5).
 
 ## Risks
 

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { load, migrate, persist, prog, save } from '../src/core/state';
+import { load, migrate, persist, prog, resetAll, save } from '../src/core/state';
+import { BOOK_KEY } from '../src/core/storage';
 import { byId, estimate } from '../src/graph/graph';
 import { DAY, INTERVALS, dayKey } from '../src/game/memory';
 import {
@@ -206,6 +207,8 @@ describe('review queue', () => {
 
 describe('save migration', () => {
   const KEY = 'axiom-atlas-save-v1';
+  // Nothing stored on the device: the old save is all there is.
+  beforeEach(() => resetAll());
   const v1 = {
     v: 1,
     profile: { name: 'Old Timer', avatar: 3, grade: 4 },
@@ -274,13 +277,18 @@ describe('save migration', () => {
     expect(s.settings.sfx).toBe(true);
   });
 
-  it('writes the new format back', async () => {
+  it('moves the old save into the explorers book and removes it', async () => {
     localStorage.setItem(KEY, JSON.stringify(v1));
     load();
     persist();
     await new Promise((r) => setTimeout(r, 200));
-    const back = JSON.parse(localStorage.getItem(KEY)!);
+    expect(localStorage.getItem(KEY)).toBeNull();
+    const book = JSON.parse(localStorage.getItem(BOOK_KEY)!);
+    expect(book.v).toBe(1);
+    expect(Object.keys(book.explorers)).toEqual([book.active]);
+    const back = book.explorers[book.active].save;
     expect(back.v).toBe(2);
+    expect(back.profile).toEqual(v1.profile);
     expect(back.progress['k-add'].stars).toBe(3);
     expect(back.progress['k-add'].rv.n).toBe(2);
   });
