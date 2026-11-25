@@ -465,6 +465,49 @@ body[data-stage='1'] .choice .k { display: none; }
 .unlocks h4 { margin: 0 0 8px; font-family: var(--font-display); }
 .res-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 18px; }
 
+/* ---------------- knowledge marks: earned ★, fading ★, assumed known ☆ ---------------- */
+:root { --assumed: #bae6fd; --fading: #9a8540; }
+.mark-star { color: var(--gold); }
+.mark-star.fading, .stars-fading .on { color: var(--fading); text-shadow: none; }
+.mark-assumed, .assumed-stars { color: var(--assumed); }
+.assumed-stars { font-size: 1.05rem; letter-spacing: 0; }
+.chip.assumed { border-style: dashed; border-color: color-mix(in srgb, var(--assumed) 55%, transparent); }
+.node-label.fading { opacity: .72; border-color: color-mix(in srgb, var(--fading) 60%, transparent); }
+.node-label.assumed { border-style: dashed; border-color: color-mix(in srgb, var(--assumed) 45%, transparent); }
+.map-chip.assumed { border-style: dashed; border-color: color-mix(in srgb, var(--assumed) 60%, transparent); background: color-mix(in srgb, var(--c) 7%, #0b1130); }
+.map-chip.assumed::after { content: ' ☆'; color: var(--assumed); }
+.map-chip.done.fading::after { content: ' ★'; color: var(--fading); }
+.map-key-fading { color: var(--fading); }
+.tag-assumed { border-style: dashed; }
+.path-skip { color: var(--assumed); }
+
+/* ------------------------------ placement check ------------------------------ */
+.plc h2 { font-family: var(--font-display); font-size: 1.8rem; margin: 0 0 6px; }
+.plc-points { margin: 16px 0 0; padding-left: 22px; color: var(--text-2); display: grid; gap: 4px; }
+.plc-run { display: flex; flex-direction: column; gap: 12px; }
+.plc-top { display: flex; align-items: center; gap: 12px; }
+.plc-top .bar { flex: 1 1 40px; min-width: 24px; }
+.plc-count { font-size: .8rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
+.plc .timer-bar { margin-top: 0; }
+.plc-top .tag { flex: none; white-space: nowrap; }
+/* Room at the top for the strand label and the read-aloud button. */
+.plc .prob-card { width: 100%; flex: none; background: transparent; border: 0; box-shadow: none; padding: 44px 4px 8px; backdrop-filter: none; }
+.plc .prob-card .prob-num { left: 4px; top: 12px; }
+.plc .prob-card .prob-say { right: 0; top: 4px; }
+.plc .prob-card::before, .plc .prob-card::after { display: none; }
+.plc-actions { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+.plc-done { text-align: center; }
+.plc-done .chips { justify-content: center; margin-bottom: 8px; }
+.plc-done .onb-foot { justify-content: center; }
+.plc-screen { padding-top: 76px; }
+.plc-screen .onb-card { max-height: calc(100vh - 96px); }
+
+/* ------------------------------ review orbit ------------------------------ */
+.rev-area { width: min(980px, 100%); flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; align-items: center; }
+.rev .res-card { margin: auto; }
+.review-rec { background: linear-gradient(135deg, rgba(252, 211, 77, .16), rgba(12, 18, 44, .84)); border-color: rgba(252, 211, 77, .45); }
+.repair-rec .s { color: #fde68a; }
+
 /* ------------------------------ profile ------------------------------ */
 .profile { padding: 76px 18px 18px; display: grid; grid-template-columns: 340px 1fr; gap: 14px; }
 .profile .panel:not(.hud-top .panel) { padding: 20px; }
@@ -561,6 +604,8 @@ body[data-stage='1'] .choice .k { display: none; }
   .recs { left: 18px; }
   .recs-label { left: 22px; }
   .profile { grid-template-columns: 1fr; overflow-y: auto; }
+  /* One column: the whole page scrolls instead of two short nested scroll boxes. */
+  .profile > .col { overflow: visible; min-height: auto !important; }
   .ccard { left: 18px; right: 18px; width: auto; top: auto; bottom: 18px; max-height: 60vh; }
 }
 @media (max-width: 640px) {

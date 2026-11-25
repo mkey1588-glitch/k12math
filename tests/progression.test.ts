@@ -5,7 +5,7 @@ import { THREADS } from '../src/data/threads';
 import { DOMAINS } from '../src/data/meta';
 import type { DomainId } from '../src/data/types';
 import { bossReady, noteLens, noteVisit, recordBoss, recordRun, starsFor, type RunResult } from '../src/game/progression';
-import { freshSave, learner, master } from './helpers';
+import { assume, freshSave, learner, master } from './helpers';
 
 const quest = (over: Partial<RunResult> = {}): RunResult => ({ id: 'k-count', mode: 'quest', correct: 5, total: 5, failed: false, bestCombo: 5, level: 1, ...over });
 
@@ -221,5 +221,15 @@ describe('bosses', () => {
     expect(bossReady(1)).toBe(false);
     master([g1[need - 1].id]);
     expect(bossReady(1)).toBe(true);
+  });
+
+  it('counts concepts assumed known by placement toward a boss', () => {
+    const g2 = byGrade(2);
+    const need = Math.ceil(g2.length * 0.6);
+    master(g2.slice(0, 2).map((c) => c.id));
+    assume(g2.slice(2, need - 1).map((c) => c.id));
+    expect(bossReady(2)).toBe(false);
+    assume([g2[need - 1].id]);
+    expect(bossReady(2)).toBe(true);
   });
 });

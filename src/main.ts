@@ -23,6 +23,8 @@ import './screens/results';
 import './screens/profile';
 import './screens/map2d';
 import './screens/boss';
+import './screens/placement';
+import './screens/review';
 
 load();
 touchDay();

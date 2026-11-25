@@ -1,7 +1,28 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { save } from '../src/core/state';
-import { ALL, DEPTH, ancestors, byId, dependents, isAvailable, mastered, newlyUnlockedBy, pathTo, recommendations } from '../src/graph/graph';
-import { freshSave, learner, master } from './helpers';
+import { prog, save } from '../src/core/state';
+import {
+  ALL,
+  DEPTH,
+  ancestors,
+  assumed,
+  byId,
+  dependents,
+  estimate,
+  gradeProgress,
+  isAvailable,
+  known,
+  mastered,
+  missingPrereqs,
+  newlyUnlockedBy,
+  pathTo,
+  recommendations,
+  repairSteps,
+  status,
+  weakestPrereq,
+} from '../src/graph/graph';
+import { recordRun } from '../src/game/progression';
+import { DAY } from '../src/game/memory';
+import { assume, freshSave, learner, master, masterAt } from './helpers';
 
 const deepest = [...DEPTH.entries()].sort((a, b) => b[1] - a[1])[0][0];
 
@@ -155,5 +176,118 @@ describe('newlyUnlockedBy', () => {
     const leaf = ALL.find((c) => (dependents.get(c.id) ?? []).length === 0)!;
     master([leaf.id]);
     expect(newlyUnlockedBy(leaf.id)).toEqual([]);
+  });
+});
+
+describe('assumed known (placement)', () => {
+  it('is a status of its own: known, but not mastered', () => {
+    assume(['k-add']);
+    expect(status('k-add')).toBe('assumed');
+    expect(assumed('k-add')).toBe(true);
+    expect(known('k-add')).toBe(true);
+    expect(mastered('k-add')).toBe(false);
+    // Earning a star takes over from the assumption.
+    master(['k-add']);
+    expect(status('k-add')).toBe('mastered');
+    expect(assumed('k-add')).toBe(false);
+  });
+
+  it('counts as a met prerequisite for availability and unlocks', () => {
+    expect(isAvailable('k-decompose')).toBe(false);
+    assume(['k-add', 'k-sub']);
+    expect(isAvailable('k-decompose')).toBe(true);
+    expect(missingPrereqs('k-decompose')).toEqual([]);
+    master(['k-count']);
+    assume(['k-count-20']);
+    expect(newlyUnlockedBy('k-count').map((c) => c.id)).not.toContain('k-count-20');
+  });
+
+  it('is skipped by learning paths, like mastered concepts', () => {
+    const before = pathTo('g5-volume');
+    const kg = before.filter((id) => byId.get(id)!.grade === 0);
+    assume(kg);
+    const after = pathTo('g5-volume');
+    for (const id of kg) expect(after).not.toContain(id);
+    expect(after.length).toBe(before.length - kg.length);
+    assume(['g5-volume']);
+    expect(pathTo('g5-volume')).not.toContain('g5-volume');
+  });
+
+  it('is never recommended', () => {
+    learner(2);
+    const first = recommendations(3).map((c) => c.id);
+    assume(first);
+    const recs = recommendations(40).map((c) => c.id);
+    for (const id of first) expect(recs).not.toContain(id);
+  });
+
+  it('is counted per grade next to mastery', () => {
+    master(['k-count']);
+    assume(['k-add', 'k-sub']);
+    expect(gradeProgress(0)).toMatchObject({ done: 1, assumed: 2 });
+  });
+});
+
+describe('estimate', () => {
+  it('starts from the learner’s grade for a concept never answered', () => {
+    learner(4);
+    expect(estimate('k-count')).toBeGreaterThan(estimate('g4-fracadd'));
+    expect(estimate('g4-fracadd')).toBeGreaterThan(estimate('g7-volume'));
+  });
+
+  it('uses stars for a concept with no estimate stored, and assumes 0.85 for an assumed one', () => {
+    master(['k-count'], 3);
+    expect(estimate('k-count')).toBe(0.95);
+    assume(['k-add']);
+    expect(estimate('k-add')).toBe(0.85);
+  });
+
+  it('drops while an earned star fades', () => {
+    const t = Date.now();
+    masterAt(['k-count'], t);
+    prog('k-count').know = 0.9;
+    prog('k-count').knowAt = t;
+    expect(estimate('k-count', t)).toBeCloseTo(0.9);
+    expect(estimate('k-count', t + 2 * DAY)).toBeLessThan(0.5);
+  });
+});
+
+describe('weakest prerequisite', () => {
+  it('is the direct prerequisite with the lowest estimate', () => {
+    learner(3);
+    // g3-area builds on g3-mult and g2-shapes.
+    prog('g3-mult').know = 0.4;
+    prog('g2-shapes').know = 0.7;
+    expect(weakestPrereq('g3-area')!.id).toBe('g3-mult');
+    prog('g3-mult').know = 0.95;
+    expect(weakestPrereq('g3-area')!.id).toBe('g2-shapes');
+  });
+
+  it('is none when every prerequisite is solid, or the concept has none', () => {
+    prog('g3-mult').know = 0.95;
+    prog('g2-shapes').know = 0.92;
+    expect(weakestPrereq('g3-area')).toBeUndefined();
+    expect(weakestPrereq('k-count')).toBeUndefined();
+  });
+
+  it('comes first in the recommendations after a failed quest', () => {
+    learner(3);
+    const before = recommendations(1)[0].id;
+    recordRun({ id: 'g3-area', mode: 'quest', correct: 1, total: 6, failed: true, bestCombo: 1, level: 1 });
+    const weak = weakestPrereq('g3-area')!;
+    expect(weak.id).toBe('g3-mult'); // a Grade 3 learner is least sure of the Grade 3 prerequisite
+    expect(repairSteps()).toEqual([{ id: 'g3-mult', for: 'g3-area' }]);
+    expect(recommendations(1)[0].id).toBe('g3-mult');
+    expect(before).not.toBe('g3-mult');
+    // Once the quest is passed, the repair step goes away.
+    recordRun({ id: 'g3-area', mode: 'quest', correct: 6, total: 6, failed: false, bestCombo: 6, level: 1 });
+    expect(repairSteps()).toEqual([]);
+  });
+
+  it('does not repeat a repair step that two failed quests share', () => {
+    learner(3);
+    prog('g3-mult').know = 0.2;
+    for (const id of ['g3-div', 'g3-multprops']) recordRun({ id, mode: 'quest', correct: 0, total: 6, failed: true, bestCombo: 0, level: 1 });
+    expect(repairSteps().map((r) => r.id)).toEqual(['g3-mult']);
   });
 });

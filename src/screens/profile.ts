@@ -5,9 +5,11 @@ import { save, persist, levelInfo, learnerStage, resetAll } from '../core/state'
 import { hud } from '../ui/hud';
 import { avatarSvg, AVATARS } from '../ui/art';
 import { confirmBox } from '../ui/overlay';
-import { ALL, domainProgress, gradeProgress, mastered } from '../graph/graph';
-import { DOMAINS, DOMAIN_ORDER, REALMS, STAGES } from '../data/meta';
+import { ALL, assumed, domainProgress, gradeProgress, mastered } from '../graph/graph';
+import { DOMAINS, DOMAIN_ORDER, REALMS, STAGES, gradeLabel } from '../data/meta';
 import { BADGES } from '../game/progression';
+import { clearPlacement } from '../game/placement';
+import { DAILY_CAP, fadingStars, orbitPlan, reviewBudget } from '../game/mastery';
 import { world } from '../world';
 import type { StageId } from '../data/types';
 
@@ -83,6 +85,46 @@ route('profile', 'dim', (root) => {
     ),
   );
 
+  const pl = s.placement;
+  const assumedN = ALL.filter((c) => assumed(c.id)).length;
+  const placementPanel = h(
+    'div',
+    { class: 'panel placement-panel' },
+    h('div', { class: 'sec-title' }, '🧭 Starting point'),
+    pl
+      ? h(
+          'div',
+          { style: { fontSize: '.9rem' } },
+          `Placement check on ${new Date(pl.at).toLocaleDateString()}: ${pl.asked} questions, working around ${gradeLabel(Math.max(0, Math.min(12, Math.round(pl.level))))}. `,
+          h('b', null, `${assumedN} idea${assumedN === 1 ? '' : 's'} assumed known ☆`),
+          ' (earn their stars any time).',
+        )
+      : h('div', { class: 'muted', style: { fontSize: '.9rem' } }, 'Answer 10–15 quick questions and the Atlas will skip what you already know.'),
+    h(
+      'div',
+      { class: 'row wrap', style: { gap: '8px', marginTop: '10px' } },
+      h('button', { class: 'btn btn-sm btn-primary', onclick: () => (sfx.click(), go('placement', { from: 'profile' })) }, pl ? '🧭 Retake the placement check' : '🧭 Take the placement check'),
+      pl
+        ? h('button', { class: 'btn btn-sm', onclick: () => confirmBox('Clear the placement?', 'Ideas marked as assumed known go back to not learned yet. Earned stars stay.', 'Clear', () => (clearPlacement(), world.galaxy?.refreshStatus(), go('profile'))) }, 'Clear')
+        : null,
+    ),
+  );
+  const fading = fadingStars().length;
+  const plan = orbitPlan().length;
+  const reviewPanel = h(
+    'div',
+    { class: 'panel review-panel' },
+    h('div', { class: 'sec-title' }, '🪐 Review Orbit'),
+    h(
+      'div',
+      { class: 'muted', style: { fontSize: '.9rem' } },
+      fading
+        ? `${fading} star${fading === 1 ? ' is' : 's are'} fading. ${reviewBudget()} of ${DAILY_CAP} review questions left today.`
+        : 'Every star is bright. Stars start to fade a day after you earn them; reviews spread out to 3, 7, 14 and 30 days.',
+    ),
+    plan ? h('button', { class: 'btn btn-sm btn-gold', style: { marginTop: '10px' }, onclick: () => (sfx.select(), go('review')) }, `🪐 Start a review (${plan} questions)`) : null,
+  );
+
   const left = h(
     'div',
     { class: 'col' },
@@ -122,6 +164,8 @@ route('profile', 'dim', (root) => {
         ),
       ),
     ),
+    placementPanel,
+    reviewPanel,
     h(
       'div',
       { class: 'panel settings-list' },

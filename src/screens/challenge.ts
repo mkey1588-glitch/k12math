@@ -16,6 +16,7 @@ import { useRng } from '../challenges/problem';
 import { renderProblem, answerText, answerHtml, type ProblemView } from '../challenges/render';
 import { misconceptionFor, misNote, explainBlock } from '../challenges/feedback';
 import { recordRun } from '../game/progression';
+import { recordProblem } from '../game/mastery';
 import { orderedLenses } from './lesson';
 import type { Level, Problem, Concept } from '../data/types';
 
@@ -76,6 +77,8 @@ route('challenge', 'dim', (root, arg: { id: string; mode: 'quest' | 'blitz' }) =
   let blitzEnd = 0;
   let timer = 0;
   let over = false;
+  /** The hint was opened for the problem on screen (a right answer then counts as weaker evidence). */
+  let hinted = false;
   const rng = new Rng();
   const seen = new Set<string>();
   const usedLenses = new Set<string>();
@@ -126,6 +129,7 @@ route('challenge', 'dim', (root, arg: { id: string; mode: 'quest' | 'blitz' }) =
     if (!blitz && (idx >= total || hearts <= 0)) return end();
     clear(stageArea);
     view?.destroy();
+    hinted = false;
     const p = makeProblem(c, rng, level, seen);
     const label = blitz ? `Blitz · ${correct} correct` : `Question ${idx + 1} of ${total}`;
     view = renderProblem(p, { onAnswer: (ok, choice) => answered(ok, p, choice), stage: stageId, label, color: dom.color, onSay: () => say(p.q, true) });
@@ -135,6 +139,7 @@ route('challenge', 'dim', (root, arg: { id: string; mode: 'quest' | 'blitz' }) =
       hint.onclick = () => {
         sfx.click();
         hint.replaceWith(h('div', { class: 'hint-text', role: 'status', html: md('💡 ' + p.hint!) }));
+        hinted = true;
         combo = Math.max(0, combo - 1);
         renderTop();
         if (st.voice) say(p.hint!);
@@ -148,6 +153,7 @@ route('challenge', 'dim', (root, arg: { id: string; mode: 'quest' | 'blitz' }) =
 
   function answered(ok: boolean, p: Problem, choice?: number) {
     hush();
+    recordProblem(c.id, p, ok, { level, source: blitz ? 'blitz' : 'quest', hinted });
     const mis = ok ? null : misconceptionFor(p, choice);
     const secs = (performance.now() - qStart) / 1000;
     results[idx] = ok;

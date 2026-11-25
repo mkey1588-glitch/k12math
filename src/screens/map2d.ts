@@ -3,8 +3,15 @@ import { h } from '../core/dom';
 import { route, go } from '../app';
 import { sfx } from '../core/audio';
 import { hud } from '../ui/hud';
-import { ALL, ancestors, descendants, get, mastered, dependents } from '../graph/graph';
+import { ALL, ancestors, descendants, get, mastered, assumed, dependents } from '../graph/graph';
+import { isFading } from '../game/mastery';
 import { DOMAINS, DOMAIN_ORDER, REALMS } from '../data/meta';
+
+/** Chip state classes: `done` earned (plus `fading` when due for review), `assumed` from placement. */
+function chipState(id: string): string {
+  if (mastered(id)) return isFading(id) ? ' done fading' : ' done';
+  return assumed(id) ? ' assumed' : '';
+}
 
 route('map', 'hidden', (root) => {
   const top = hud({ back: { label: 'Galaxy', onClick: () => go('atlas') } });
@@ -18,6 +25,9 @@ route('map', 'hidden', (root) => {
     h('span', null, touch ? 'Tap a concept to trace its wiring:' : 'Hover a concept to trace its wiring:'),
     h('span', { style: { color: '#22d3ee' } }, '■ builds on'),
     h('span', { style: { color: '#fb923c' } }, '■ leads to'),
+    h('span', { class: 'map-key' }, h('span', { style: { color: 'var(--gold)' } }, '★'), ' mastered'),
+    h('span', { class: 'map-key' }, h('span', { class: 'map-key-fading' }, '★'), ' fading'),
+    h('span', { class: 'map-key' }, h('span', { style: { color: 'var(--assumed)' } }, '☆'), ' assumed known'),
     h('span', null, touch ? 'Tap again to open' : 'Click to open'),
   );
   const cols = REALMS.length;
@@ -31,7 +41,7 @@ route('map', 'hidden', (root) => {
     for (const r of REALMS) {
       const cell = h('div', { class: 'map-cell' });
       for (const c of ALL.filter((x) => x.domain === d && x.grade === r.grade)) {
-        const chip = h('div', { class: 'map-chip' + (mastered(c.id) ? ' done' : ''), style: { '--c': dom.color }, title: c.summary.replace(/\$/g, '') }, c.title);
+        const chip = h('div', { class: 'map-chip' + chipState(c.id), style: { '--c': dom.color }, title: c.summary.replace(/\$/g, ''), dataset: { id: c.id } }, c.title);
         chip.onmouseenter = () => hl(c.id);
         chip.onmouseleave = () => {
           traced = null;

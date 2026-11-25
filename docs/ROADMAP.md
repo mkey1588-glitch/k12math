@@ -32,7 +32,7 @@ In a sample of 12,180 generated problems, **32% had a worked explanation and 4% 
 
 **Done when:** 100% of sampled problems carry a hint and an explanation, ≥ 80% of distractors are tagged, and QA enforces both.
 
-## 3. Start in the right place, remember what was learned · P0
+## 3. Start in the right place, remember what was learned · P0 · ✅ done in M2
 
 Mastery is binary (one star) and there is no placement. A Grade 3 learner's path to *Volume* currently starts at *Counting to 10*. Nothing fades or comes back for review.
 
@@ -42,6 +42,16 @@ Mastery is binary (one star) and there is no placement. A Grade 3 learner's path
 - Paths and recommendations use the estimate: they skip assumed-known concepts and, after a failed quest, point to the weakest prerequisite.
 
 **Done when:** placement sets a starting frontier in ≤ 15 questions, with ≥ 80% agreement against a longer reference quiz in the pilot (§8). The review queue stays at ≤ 10 items a day.
+
+**Status (M2, November 2026): done.** See DESIGN.md §2.4 and §3.2.
+- **Mastery estimate.** A BKT probability per concept is stored in the save. Every answer in quests, Blitz, bosses, the Review Orbit and the placement check updates it. Version 1 saves migrate on load with their stars intact; stars seed the estimate.
+- **Placement check.** It comes after the grade choice in onboarding (skippable) and is offered from the profile. It asks 10–15 questions and always stops by 15, combining a working level with knowledge-space evidence on the prerequisite graph. Assumed-known concepts are drawn as outlines (☆, a dashed ring) in the galaxy, the scope chart, concept cards and lessons. Explorers hear every question and get no clock.
+  - On 390 simulated learners it classified 91–94% of the concepts near their grade correctly.
+  - A Grade 3 learner placed at grade level gets a 6-step path to *Volume* starting at *Multiplication: Equal Groups*, instead of 28 steps from *Counting to 10*.
+  - Still to do in the pilot (§8): agreement against a longer reference quiz with real learners.
+- **Smarter paths.** Paths, availability, recommendations and boss readiness count assumed-known concepts as known. After a quest without a star, the results screen and the recommendations point to the weakest prerequisite.
+- **Spaced review.** Stars dim along a forgetting curve with reviews after 1, 3, 7, 14 and 30 days. The daily Review Orbit (about 5 interleaved questions, at most 10 a day) restores them.
+- **Tests.** New unit tests cover estimate updates, placement inference, the forgetting curve, the review queue, path skipping and migration. New e2e tests cover skipping and completing placement in onboarding, placement from the profile, and a review session on an old save.
 
 ## 4. Answer by doing · P1
 
