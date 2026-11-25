@@ -1,0 +1,562 @@
+/** Algebra I — Variable Vale. Stage 4 (Theorist): symbol → visual → proof → model. */
+import { def, W, story, hands, visual, symbol, pattern, model, proof } from '../builder';
+import { mc, num } from '../../challenges/problem';
+import { Frac, round, expr } from '../../core/frac';
+import type { Concept } from '../types';
+
+const concepts: Concept[] = [
+  def({
+    id: 'a1-structure',
+    title: 'Seeing Structure in Expressions',
+    grade: 9,
+    domain: 'alg',
+    std: ['A.SSE.A.1', 'A.SSE.A.2'],
+    prereqs: ['g7-expressions', 'g8-exponents'],
+    related: ['g6-expressions'],
+    summary: 'Read expressions as objects: terms, factors, coefficients, and chunks like $(x+1)$ treated as a single quantity.',
+    bigIdea: 'Experts see **chunks**: $x^4 - y^4$ is $(x^2)^2 - (y^2)^2$, a difference of squares in disguise.',
+    hook: '🔍 $P(1 + r)^n$ looks like alphabet soup, until you notice it says "start with $P$, then multiply by the growth factor $n$ times." Structure turns symbols into stories.',
+    lenses: [
+      symbol('Anatomy of an Expression', 'In $3x^2 - 5x + 7$: terms $3x^2, -5x, 7$; coefficients $3, -5$; constant $7$. In $P(1 + r)^n$: $P$ is a factor, $(1 + r)$ is a single base.'),
+      visual('Chunking', 'Cover $(x + 1)$ with your hand and call it $u$: $(x + 1)^2 - 4(x + 1) + 3$ becomes $u^2 - 4u + 3$, which you already know how to factor.', 0),
+      proof('Rewrite to Reveal', '$x^4 - y^4 = (x^2 - y^2)(x^2 + y^2) = (x - y)(x + y)(x^2 + y^2)$. Each rewrite exposes new structure.'),
+      model('Interpret in Context', 'Profit $= 12n - (300 + 4n)$: revenue $12n$ minus costs. Rewritten as $8n - 300$: each item adds \\$8; break even at $n = 37.5$.'),
+    ],
+    realWorld: ['Reading financial formulas', 'Physics formulas like $d = \\tfrac12 at^2$', 'Optimizing code expressions'],
+    explore: [W('tiles', { mode: 'factor', b: 4, c: 3 })],
+    vocab: ['term', 'factor', 'coefficient', 'constant', 'difference of squares'],
+    gen: (r, L) => {
+      const a = r.int(2, 9);
+      const b = r.nz(-9, 9);
+      const c = r.nz(-9, 9);
+      if (L === 1) return mc(`In $${expr([a, 'x^2'], [b, 'x'], [c, ''])}$, what is the coefficient of $x$?`, b, [a, c, -b]);
+      if (L === 2) {
+        const k = r.int(2, 9);
+        return mc(`Which is equivalent to $x^2 - ${k * k}$?`, `$(x - ${k})(x + ${k})$`, [`$(x - ${k})^2$`, `$(x + ${k})^2$`, `$(x - ${k * k})(x + 1)$`]);
+      }
+      const p = r.pick([100, 500, 1000, 2000]);
+      const rate = r.pick([2, 3, 5, 8]);
+      return mc(`In $A = ${p}(1.0${rate})^t$, what does $1.0${rate}$ represent?`, `growth by ${rate}% each period`, [`starting amount`, `${rate} periods`, `growth by ${rate * 10}% each period`]);
+    },
+  }),
+
+  def({
+    id: 'a1-linear-eq',
+    title: 'Linear Equations & Formulas',
+    grade: 9,
+    domain: 'alg',
+    std: ['A.CED.A.1', 'A.CED.A.4', 'A.REI.A.1', 'A.REI.B.3'],
+    prereqs: ['g8-linear-eq'],
+    summary: 'Create and solve linear equations, justify each step, and rearrange formulas to isolate any variable.',
+    bigIdea: 'Each solving step produces an **equivalent equation**: same solutions. Formulas can be solved for any letter.',
+    hook: '🌡️ You know $F = \\tfrac95 C + 32$. Your European friend says it’s 30 °C. Rather than re-solving every time, can you turn the formula inside out?',
+    lenses: [
+      symbol('Justified Steps', '$\\tfrac95 C + 32 = F$\n\n$\\tfrac95 C = F - 32$ (subtraction property)\n\n$C = \\tfrac59 (F - 32)$ (multiplication property)'),
+      visual('Undo Map', '$C \\xrightarrow{\\times \\frac95} \\xrightarrow{+32} F$. Reverse the arrows: $F \\xrightarrow{-32} \\xrightarrow{\\times \\frac59} C$.', 0),
+      proof('Why Steps Are Legal', 'If $a = b$ then $a + c = b + c$ and $ac = bc$. Applying the same operation to equal numbers keeps them equal, so solutions are preserved (except multiplying by 0!).'),
+      model('Formula Rearranging', 'Distance $d = rt \\Rightarrow t = \\tfrac{d}{r}$. Area $A = \\tfrac12 bh \\Rightarrow h = \\tfrac{2A}{b}$.'),
+    ],
+    realWorld: ['Temperature conversion', 'Rearranging physics formulas', 'Budget planning'],
+    explore: [W('balance', { mode: 'bothsides', a: 7, b: -4, c: 3, d: 12 })],
+    gen: (r, L) => {
+      const x = r.int(-10, 12);
+      const a = r.nz(-8, 8);
+      const b = r.int(-20, 20);
+      const c = r.nz(-6, 6) === a ? a + 1 : r.nz(-6, 6);
+      if (L === 1) return num(`Solve: $${expr([a, 'x'], [b, ''])} = ${a * x + b}$`, x);
+      if (L === 2) {
+        const k = r.int(2, 5);
+        const d = r.int(1, 6);
+        return num(`Solve: $${k}(x - ${d}) + ${c}x = ${k * (x - d) + c * x}$`, x);
+      }
+      const q = r.pick([
+        ['Solve $A = \\tfrac12 bh$ for $h$.', '$h = \\frac{2A}{b}$', ['$h = \\frac{A}{2b}$', '$h = 2Ab$', '$h = \\frac{b}{2A}$']],
+        ['Solve $P = 2\\ell + 2w$ for $w$.', '$w = \\frac{P - 2\\ell}{2}$', ['$w = P - 2\\ell$', '$w = \\frac{P}{2} - 2\\ell$', '$w = 2P - \\ell$']],
+        ['Solve $y = mx + b$ for $x$.', '$x = \\frac{y - b}{m}$', ['$x = \\frac{y}{m} - b$', '$x = m(y - b)$', '$x = \\frac{y + b}{m}$']],
+        ['Solve $v = u + at$ for $a$.', '$a = \\frac{v - u}{t}$', ['$a = \\frac{v + u}{t}$', '$a = (v - u)t$', '$a = v - ut$']],
+      ] as [string, string, string[]][]);
+      return mc(q[0], q[1], q[2]);
+    },
+  }),
+
+  def({
+    id: 'a1-inequalities',
+    title: 'Linear Inequalities',
+    grade: 9,
+    domain: 'alg',
+    std: ['A.CED.A.3', 'A.REI.B.3', 'A.REI.D.12'],
+    prereqs: ['g7-inequalities', 'a1-linear-eq'],
+    summary: 'Solve one-variable and compound inequalities; graph two-variable inequalities as half-planes.',
+    bigIdea: 'A line splits the plane in two. $y > mx + b$ is **every point above** the line: a whole region of solutions.',
+    hook: '🍕 You have \\$60 for pizzas (\\$12) and drinks (\\$3). Every combination you can afford is a point in a shaded region. Which combos are possible?',
+    lenses: [
+      symbol('Compound Inequalities', '"and": $-2 < x \\le 5$ (between). "or": $x < -2$ or $x \\ge 5$ (outside). Graph both on one line.'),
+      visual('Half-Planes', 'Graph $12p + 3d \\le 60$: draw the boundary line, then shade the side containing $(0, 0)$ since $0 \\le 60$ is true.', 0),
+      proof('Test Point Method', 'All points on one side of a line give the same truth value (the expression changes sign only when crossing the line). So testing **one** point decides the whole side.'),
+      model('Pizza Budget', 'Points in the shaded region are affordable: $(3, 8)$ costs \\$60 ✓; $(4, 5)$ costs \\$63 ✗.'),
+    ],
+    realWorld: ['Budget constraints', 'Nutrition limits', 'Manufacturing capacity'],
+    explore: [W('graph', { fn: 'inequality', m: -4, b: 20 }), W('numberline', { mode: 'inequality', min: -10, max: 10, a: 2 }, '📏 1D')],
+    gen: (r, L) => {
+      const a = r.int(2, 6);
+      const x = r.int(-6, 8);
+      const b = r.int(-10, 10);
+      if (L === 1) return mc(`Solve: $${a}x + ${b} \\ge ${a * x + b}$`, `$x \\ge ${x}$`, [`$x \\le ${x}$`, `$x > ${x}$`, `$x \\ge ${x + a}$`]);
+      if (L === 2) {
+        const lo = r.int(-8, 0);
+        const hi = r.int(2, 9);
+        return mc(`Solve: $${lo * a + b} < ${a}x + ${b} \\le ${hi * a + b}$`, `$${lo} < x \\le ${hi}$`, [`$${lo} \\le x < ${hi}$`, `$x < ${lo}$ or $x \\ge ${hi}$`, `$${lo * a} < x \\le ${hi * a}$`]);
+      }
+      const m = r.nz(-3, 3);
+      const k = r.int(-4, 4);
+      const px = r.int(-4, 4);
+      const py = r.int(-6, 6);
+      const ok = py > m * px + k;
+      return mc(`Is $(${px}, ${py})$ a solution of $y > ${expr([m, 'x'], [k, ''])}$?`, ok ? 'Yes' : 'No', [ok ? 'No' : 'Yes'], { keep: true, explain: `${py} ${ok ? '>' : '≤'} ${m * px + k}.` });
+    },
+  }),
+
+  def({
+    id: 'a1-functions',
+    title: 'Function Notation, Domain & Range',
+    grade: 9,
+    domain: 'func',
+    std: ['F.IF.A.1', 'F.IF.A.2', 'F.IF.B.5'],
+    prereqs: ['g8-functions'],
+    related: ['g8-functions'],
+    summary: 'Write $f(x)$, evaluate it, and describe the set of valid inputs (domain) and outputs (range).',
+    bigIdea: '$f(x)$ is a **name plus an input**: $f(3)$ means "the output of $f$ when the input is 3", not $f$ times 3.',
+    hook: '🎟️ A theater’s profit is $P(t) = 15t - 2000$ for $t$ tickets. What is $P(200)$? Can $t$ be $-5$ or $2.7$? The function’s domain knows.',
+    lenses: [
+      symbol('Notation', '$f(x) = x^2 + 1$: $f(3) = 10$, $f(-2) = 5$, $f(a + 1) = a^2 + 2a + 2$. Inputs go in the parentheses.'),
+      visual('Domain & Range on a Graph', 'Domain: the shadow of the graph on the $x$-axis. Range: its shadow on the $y$-axis.', 0),
+      proof('Why Domains Restrict', 'Division by zero and square roots of negatives are undefined in the reals, so $f(x) = \\tfrac{1}{x - 2}$ excludes $x = 2$, and $g(x) = \\sqrt{x}$ needs $x \\ge 0$.'),
+      model('Context Domains', 'Tickets sold must be whole numbers from 0 to 500 (seats). The **context** restricts the domain further.'),
+    ],
+    realWorld: ['Pricing functions', 'Spreadsheet formulas as functions', 'Physics: position as a function of time'],
+    explore: [W('graph', { fn: 'sqrt' }), W('machine', { mode: 'square' }, '⚙️ Machine')],
+    vocab: ['function notation', 'domain', 'range', 'input', 'output'],
+    gen: (r, L) => {
+      const a = r.int(1, 5);
+      const b = r.int(-9, 9);
+      const x = r.int(-5, 6);
+      if (L === 1) return num(`If $f(x) = ${expr([a, 'x'], [b, ''])}$, find $f(${x})$.`, a * x + b);
+      if (L === 2) return num(`If $g(x) = x^2 ${b < 0 ? '-' : '+'} ${Math.abs(b)}$, find $g(${x})$.`, x * x + b);
+      const k = r.int(1, 9);
+      return mc(`What is the domain of $h(x) = \\dfrac{1}{x - ${k}}$?`, `all reals except ${k}`, [`all reals except ${-k}`, `$x > ${k}$`, 'all real numbers']);
+    },
+  }),
+
+  def({
+    id: 'a1-linear-models',
+    title: 'Linear Models',
+    grade: 9,
+    domain: 'func',
+    std: ['F.LE.A.1', 'F.LE.A.2', 'F.IF.C.7a', 'F.IF.B.6', 'S.ID.C.7'],
+    prereqs: ['g8-linfunc', 'a1-functions'],
+    related: ['g8-linfunc', 'ca-derivative'],
+    summary: 'Build linear models in slope-intercept, point-slope and standard form; interpret slope and intercept in context.',
+    bigIdea: 'Linear = **equal differences over equal intervals**. Every form of a line highlights a different feature.',
+    hook: '🌳 A tree is 4 m tall and grows 0.6 m per year. A friend’s tree was 7.6 m tall 3 years ago. Will one ever pass the other?',
+    lenses: [
+      symbol('Three Forms', 'Slope-intercept $y = mx + b$ (shows start & rate). Point-slope $y - y_1 = m(x - x_1)$ (from any point). Standard $Ax + By = C$ (intercepts easy).'),
+      visual('Constant Differences', 'In the table, every $+1$ in $x$ adds the same $m$ to $y$. On the graph, every step right climbs the same rise.', 0),
+      proof('Why Point-Slope Works', 'For any point $(x, y)$ on the line, the slope from $(x_1, y_1)$ to $(x, y)$ must equal $m$: $\\tfrac{y - y_1}{x - x_1} = m$. Multiply by $(x - x_1)$.'),
+      model('Interpreting', 'Height $= 0.6t + 4$: slope 0.6 m/year is the growth rate; intercept 4 m is the height at planting ($t = 0$).'),
+    ],
+    realWorld: ['Depreciation of a car', 'Hourly wages plus bonus', 'Conversions between units'],
+    explore: [W('graph', { fn: 'linear', m: 0.6, b: 4 })],
+    gen: (r, L) => {
+      const m = r.nz(-5, 5);
+      const x1 = r.int(-4, 4);
+      const y1 = r.int(-6, 6);
+      const b = y1 - m * x1;
+      if (L === 1) return num(`A line has slope ${m} and passes through $(${x1}, ${y1})$. What is its $y$-intercept?`, b);
+      if (L === 2) {
+        const A = r.int(1, 6);
+        const B = r.int(1, 6);
+        const C = A * B * r.int(1, 4);
+        return num(`What is the $x$-intercept of $${A}x + ${B}y = ${C}$?`, C / A, { tol: 0.01 });
+      }
+      const rate = r.pick([15, 20, 25, 40]);
+      const start = r.pick([50, 100, 150, 200]);
+      return mc(`A gym charges \\$${start} to join plus \\$${rate} per month. Which model gives total cost $C$ after $n$ months?`, `$C = ${rate}n + ${start}$`, [`$C = ${start}n + ${rate}$`, `$C = ${rate + start}n$`, `$C = ${rate}(n + ${start})$`]);
+    },
+  }),
+
+  def({
+    id: 'a1-systems',
+    title: 'Systems: Substitution & Elimination',
+    grade: 9,
+    domain: 'alg',
+    std: ['A.REI.C.5', 'A.REI.C.6', 'A.CED.A.3'],
+    prereqs: ['g8-systems', 'a1-linear-eq'],
+    related: ['pc-matrices'],
+    summary: 'Solve systems algebraically by substitution or by adding multiples of equations to eliminate a variable.',
+    bigIdea: 'Adding two true equations gives another true equation. Choose multiples so a variable **cancels**.',
+    hook: '🎟️ A school sold 200 tickets: adults \\$8, students \\$5, total \\$1,270. How many of each? Two unknowns, two clues.',
+    lenses: [
+      symbol('Elimination', '$a + s = 200$ and $8a + 5s = 1270$. Multiply the first by 5: $5a + 5s = 1000$. Subtract: $3a = 270$, so $a = 90$, $s = 110$.'),
+      visual('Same Answer, Graphically', 'Both lines cross at $(90, 110)$. Algebra finds the exact crossing the graph only suggests.', 0),
+      proof('Why Elimination Is Valid', 'If $(x, y)$ satisfies both equations, it satisfies their sum (and any multiples). The new system has the **same solution set**.'),
+      model('Mixture & Ticket Problems', 'Define variables, write one equation per fact (count, money, concentration), then eliminate.'),
+    ],
+    realWorld: ['Ticket and pricing problems', 'Chemistry mixtures', 'Business break-even analysis'],
+    explore: [W('graph', { fn: 'system', m1: -1, b1: 200, m2: -1.6, b2: 254 })],
+    gen: (r, L) => {
+      const x = r.int(-6, 9);
+      const y = r.int(-6, 9);
+      const a1 = r.nz(-4, 5);
+      const b1 = r.nz(-4, 5);
+      const a2 = r.nz(-4, 5);
+      let b2 = r.nz(-4, 5);
+      if (a1 * b2 === a2 * b1) b2 += 1;
+      if (b2 === 0) b2 = 2;
+      const c1 = a1 * x + b1 * y;
+      const c2 = a2 * x + b2 * y;
+      const eq = (a: number, b: number, c: number) => `${expr([a, 'x'], [b, 'y'])} = ${c}`;
+      if (L === 1) return num(`Solve for $x$: $x + y = ${x + y}$ and $x - y = ${x - y}$`, x);
+      if (L === 2) return num(`Solve for $y$: $${eq(a1, b1, c1)}$ and $${eq(a2, b2, c2)}$`, y);
+      const A = r.int(40, 120);
+      const S = r.int(40, 120);
+      return num(`${A + S} tickets sold: adults \\$9, students \\$6, total \\$${9 * A + 6 * S}. How many adult tickets?`, A);
+    },
+  }),
+
+  def({
+    id: 'a1-polynomials',
+    title: 'Polynomial Arithmetic',
+    grade: 9,
+    domain: 'alg',
+    std: ['A.APR.A.1'],
+    prereqs: ['a1-structure', 'g6-equivexpr'],
+    related: ['g4-multidigit'],
+    summary: 'Add, subtract and multiply polynomials; they are closed under these operations, like the integers.',
+    bigIdea: 'Polynomials behave like **numbers in base $x$**: multiplying them is the same area model you used for $23 \\times 14$.',
+    hook: '🏠 A square garden of side $x$ gets a 3 m strip added to one side and a 2 m strip to the other. What’s the new area? Multiply binomials!',
+    lenses: [
+      symbol('Multiplying', '$(x + 3)(x + 2) = x^2 + 2x + 3x + 6 = x^2 + 5x + 6$. Every term of the first meets every term of the second.'),
+      visual('Algebra Tiles Rectangle', 'Build a rectangle with sides $(x + 3)$ and $(x + 2)$: one $x^2$ tile, five $x$ tiles, six unit tiles.', 0),
+      proof('Closure & Base Ten', '$23 \\times 14 = (2 \\cdot 10 + 3)(10 + 4)$ is $(2x + 3)(x + 4)$ with $x = 10$: $2x^2 + 11x + 12 = 200 + 110 + 12 = 322$ ✓.'),
+      model('Garden Expansion', 'New area $(x + 3)(x + 2) = x^2 + 5x + 6$. Extra area added: $5x + 6$ m².'),
+    ],
+    realWorld: ['Area of expanded spaces', 'Revenue = price × quantity models', 'Computer graphics curves'],
+    explore: [W('tiles', { mode: 'multiply', a: 3, b: 2 }), W('array', { mode: 'partial', a: 23, b: 14 }, '🔳 Number Link')],
+    vocab: ['polynomial', 'binomial', 'trinomial', 'degree', 'like terms'],
+    gen: (r, L) => {
+      const a = r.nz(-7, 7);
+      const b = r.nz(-7, 7);
+      if (L === 1) {
+        const c = r.nz(-6, 6);
+        const d = r.nz(-6, 6);
+        return mc(`$(${expr([1, 'x^2'], [a, 'x'], [b, ''])}) + (${expr([2, 'x^2'], [c, 'x'], [d, ''])}) = \\,?$`, `$${expr([3, 'x^2'], [a + c, 'x'], [b + d, ''])}$`, [`$${expr([3, 'x^2'], [a + c, 'x'], [b - d, ''])}$`, `$${expr([2, 'x^2'], [a + c, 'x'], [b + d, ''])}$`, `$${expr([3, 'x^4'], [a + c, 'x^2'], [b + d, ''])}$`]);
+      }
+      if (L === 2) return mc(`$(x ${a < 0 ? '-' : '+'} ${Math.abs(a)})(x ${b < 0 ? '-' : '+'} ${Math.abs(b)}) = \\,?$`, `$${expr([1, 'x^2'], [a + b, 'x'], [a * b, ''])}$`, [`$${expr([1, 'x^2'], [a * b, 'x'], [a + b, ''])}$`, `$${expr([1, 'x^2'], [a * b, ''])}$`, `$${expr([1, 'x^2'], [a + b, 'x'], [-a * b, ''])}$`]);
+      const p = r.int(2, 4);
+      return mc(`$(${p}x + ${Math.abs(a)})^2 = \\,?$`, `$${expr([p * p, 'x^2'], [2 * p * Math.abs(a), 'x'], [a * a, ''])}$`, [`$${expr([p * p, 'x^2'], [a * a, ''])}$`, `$${expr([p * p, 'x^2'], [p * Math.abs(a), 'x'], [a * a, ''])}$`, `$${expr([2 * p, 'x^2'], [2 * p * Math.abs(a), 'x'], [a * a, ''])}$`]);
+    },
+  }),
+
+  def({
+    id: 'a1-factoring',
+    title: 'Factoring Quadratics',
+    grade: 9,
+    domain: 'alg',
+    std: ['A.SSE.A.2', 'A.SSE.B.3a'],
+    prereqs: ['a1-polynomials', 'g6-gcf'],
+    related: ['g6-gcf'],
+    summary: 'Reverse multiplication: write $x^2 + bx + c$ as $(x + p)(x + q)$ where $pq = c$ and $p + q = b$.',
+    bigIdea: 'Factoring is **un-multiplying**: find the rectangle whose area is the polynomial. The factors reveal the zeros.',
+    hook: '🧩 Someone multiplied two binomials and got $x^2 + 7x + 12$, then lost the original. Can you reverse-engineer them?',
+    lenses: [
+      symbol('Sum-Product Search', '$x^2 + 7x + 12$: find $p, q$ with $pq = 12$ and $p + q = 7$. Try $3 \\cdot 4$: ✓. So $(x + 3)(x + 4)$.'),
+      hands('Tile the Rectangle', 'Arrange one $x^2$ tile, seven $x$ tiles and twelve units into a perfect rectangle. Its side lengths are the factors.', 0),
+      pattern('Special Patterns', '$a^2 - b^2 = (a - b)(a + b)$\n\n$a^2 + 2ab + b^2 = (a + b)^2$\n\n$a^2 - 2ab + b^2 = (a - b)^2$'),
+      proof('Why Factor? Zero Product', 'If $(x + 3)(x + 4) = 0$, then $x + 3 = 0$ or $x + 4 = 0$, because a product of real numbers is zero only if a factor is zero.'),
+    ],
+    realWorld: ['Finding dimensions from an area', 'Projectile landing times', 'Simplifying engineering formulas'],
+    explore: [W('tiles', { mode: 'factor', b: 7, c: 12 })],
+    gen: (r, L) => {
+      const p = r.nz(-8, 8);
+      let q = r.nz(-8, 8);
+      if (L === 1) q = Math.abs(q);
+      const P = L === 1 ? Math.abs(p) : p;
+      const fmtB = (v: number) => `(x ${v < 0 ? '-' : '+'} ${Math.abs(v)})`;
+      if (L <= 2) return mc(`Factor: $${expr([1, 'x^2'], [P + q, 'x'], [P * q, ''])}$`, `$${fmtB(P)}${fmtB(q)}$`, [`$${fmtB(-P)}${fmtB(-q)}$`, `$${fmtB(P)}${fmtB(-q)}$`, `$${fmtB(P * q)}${fmtB(1)}$`].filter((s) => s !== `$${fmtB(P)}${fmtB(q)}$` && s !== `$${fmtB(q)}${fmtB(P)}$`));
+      const k = r.int(2, 12);
+      const a = r.int(1, 3);
+      return mc(`Factor completely: $${a * a}x^2 - ${k * k}$`, `$(${a === 1 ? '' : a}x - ${k})(${a === 1 ? '' : a}x + ${k})$`, [`$(${a === 1 ? '' : a}x - ${k})^2$`, `$(${a * a}x - ${k})(x + ${k})$`, `$(${a === 1 ? '' : a}x + ${k})^2$`]);
+    },
+  }),
+
+  def({
+    id: 'a1-quad-graph',
+    title: 'Quadratic Functions',
+    grade: 9,
+    domain: 'func',
+    std: ['F.IF.B.4', 'F.IF.C.7a', 'F.IF.C.8a'],
+    prereqs: ['a1-functions', 'a1-polynomials'],
+    related: ['pc-conics'],
+    summary: 'Graph $f(x) = ax^2 + bx + c$ as a parabola; find vertex, axis of symmetry, intercepts and max/min.',
+    bigIdea: 'Every parabola is a **stretched, shifted copy** of $y = x^2$. Vertex form $a(x - h)^2 + k$ shows the turning point.',
+    hook: '🏀 A basketball shot follows a perfect parabola. At what point is the ball highest, and will it reach the hoop?',
+    lenses: [
+      symbol('Three Forms', 'Standard $ax^2 + bx + c$ (y-intercept $c$). Vertex $a(x - h)^2 + k$ (vertex $(h, k)$). Factored $a(x - r_1)(x - r_2)$ (zeros $r_1, r_2$).'),
+      hands('Shape the Parabola', 'Slide $a$, $h$ and $k$. $a$ stretches and flips; $h$ shifts right; $k$ shifts up.', 0),
+      proof('Axis of Symmetry', 'Zeros of $ax^2 + bx + c$ are $\\tfrac{-b \\pm \\sqrt{D}}{2a}$, symmetric about their average $x = -\\tfrac{b}{2a}$. That vertical line is the axis; the vertex sits on it.'),
+      model('The Basketball Shot', 'Height $h(t) = -4.9t^2 + 8t + 2$: vertex at $t = \\tfrac{8}{9.8} \\approx 0.82$ s, max height $\\approx 5.3$ m.'),
+    ],
+    realWorld: ['Projectile motion', 'Satellite dishes and headlights', 'Maximizing area or profit'],
+    explore: [W('graph', { fn: 'vertex', a: -1, h: 2, k: 4 }), W('vector', { mode: 'projectile' }, '🏀 Projectile')],
+    vocab: ['parabola', 'vertex', 'axis of symmetry', 'zeros', 'maximum', 'minimum'],
+    gen: (r, L) => {
+      const a = r.pick([-3, -2, -1, 1, 2, 3]);
+      const h = r.nz(-5, 5);
+      const k = r.nz(-8, 8);
+      if (L === 1) return mc(`What is the vertex of $y = ${a === 1 ? '' : a === -1 ? '-' : a}(x ${h < 0 ? '+' : '-'} ${Math.abs(h)})^2 ${k < 0 ? '-' : '+'} ${Math.abs(k)}$?`, `(${h}, ${k})`, [`(${-h}, ${k})`, `(${h}, ${-k})`, `(${k}, ${h})`].filter((s) => s !== `(${h}, ${k})`));
+      const b = -2 * a * h;
+      const c = a * h * h + k;
+      if (L === 2) return num(`Axis of symmetry of $y = ${expr([a, 'x^2'], [b, 'x'], [c, ''])}$: $x = \\,?$`, h);
+      return num(`What is the ${a < 0 ? 'maximum' : 'minimum'} value of $y = ${expr([a, 'x^2'], [b, 'x'], [c, ''])}$?`, k, { hint: 'Find the vertex: x = −b/(2a).' });
+    },
+  }),
+
+  def({
+    id: 'a1-quad-solve',
+    title: 'Solving Quadratic Equations',
+    grade: 9,
+    domain: 'alg',
+    std: ['A.REI.B.4', 'A.SSE.B.3b'],
+    prereqs: ['a1-factoring', 'g8-roots', 'a1-quad-graph'],
+    related: ['a2-complex', 'ge-circle-eq'],
+    summary: 'Solve by factoring, square roots, completing the square, and the quadratic formula; the discriminant counts solutions.',
+    bigIdea: 'Completing the square turns **any** quadratic into $(x - h)^2 = k$, and doing it once in general gives the **quadratic formula**.',
+    hook: '🎆 A firework is launched with height $h = -5t^2 + 40t$. When does it hit the ground? When is it exactly 60 m high?',
+    lenses: [
+      symbol('The Quadratic Formula', '$ax^2 + bx + c = 0 \\Rightarrow x = \\dfrac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}$. Discriminant $D = b^2 - 4ac$: $D > 0$ two solutions, $D = 0$ one, $D < 0$ none (real).'),
+      hands('Complete the Square With Tiles', 'Arrange $x^2 + 6x$ tiles as a square missing a corner. Add 9 unit tiles to complete it: $(x + 3)^2$.', 0),
+      proof('Deriving the Formula', '$ax^2 + bx + c = 0 \\Rightarrow x^2 + \\tfrac{b}{a}x = -\\tfrac{c}{a} \\Rightarrow \\left(x + \\tfrac{b}{2a}\\right)^2 = \\tfrac{b^2 - 4ac}{4a^2} \\Rightarrow x = \\tfrac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}$.'),
+      model('Firework Timing', '$-5t^2 + 40t = 60 \\Rightarrow t^2 - 8t + 12 = 0 \\Rightarrow t = 2$ or $6$ s. Up through 60 m at 2 s, back down at 6 s.', 1),
+    ],
+    realWorld: ['Projectile timing', 'Area design problems', 'Optics and engineering'],
+    explore: [W('tiles', { mode: 'square', b: 6 }), W('graph', { fn: 'quadratic', a: -5, b: 40, c: -60 }, '📈 Roots')],
+    gen: (r, L) => {
+      const p = r.int(-9, 9);
+      let q = r.int(-9, 9);
+      if (p === q) q += 2;
+      const b = -(p + q);
+      const c = p * q;
+      if (L === 1) {
+        const k = r.int(2, 12);
+        return num(`Solve $x^2 = ${k * k}$. Enter the **positive** solution.`, k);
+      }
+      if (L === 2) return num(`Solve $${expr([1, 'x^2'], [b, 'x'], [c, ''])} = 0$. Enter the **larger** solution.`, Math.max(p, q));
+      const A = r.int(1, 3);
+      const B = r.int(-9, 9);
+      const C = r.int(-9, 9);
+      const D = B * B - 4 * A * C;
+      const ans = D > 0 ? 2 : D === 0 ? 1 : 0;
+      return mc(`How many real solutions does $${expr([A, 'x^2'], [B, 'x'], [C, ''])} = 0$ have?`, ans, [0, 1, 2].filter((v) => v !== ans), { explain: `Discriminant $b^2 - 4ac = ${D}$.` });
+    },
+  }),
+
+  def({
+    id: 'a1-exponential',
+    title: 'Exponential Growth & Decay',
+    grade: 9,
+    domain: 'func',
+    std: ['F.LE.A.1', 'F.LE.A.2', 'F.LE.A.3', 'F.IF.C.8b'],
+    prereqs: ['a1-functions', 'g8-exponents'],
+    related: ['g6-exponents', 'a2-logs'],
+    summary: '$f(x) = ab^x$ grows (or decays) by equal **factors** over equal intervals; exponentials eventually beat any linear function.',
+    bigIdea: 'Linear adds the same amount; exponential **multiplies** by the same factor. Doubling quickly overtakes everything.',
+    hook: '🍚 A legend: a king offered rice on a chessboard: 1 grain on the first square, 2 on the next, 4, 8… By square 64, how much rice? More than the world has ever grown!',
+    lenses: [
+      symbol('The Model', '$f(x) = a \\cdot b^x$: $a$ = initial value, $b$ = growth factor. $b > 1$: growth; $0 < b < 1$: decay. Percent rate $r$: $b = 1 + r$.'),
+      visual('Linear vs. Exponential', 'Graph $y = 100x$ and $y = 2^x$. The line leads early, but by $x = 10$ the exponential has passed it, forever.', 0),
+      pattern('Equal Ratios', 'Table 3, 6, 12, 24: each ratio is 2. Linear tables have equal **differences**; exponential tables have equal **ratios**.'),
+      model('Chessboard Rice', 'Square $n$ holds $2^{n-1}$ grains. Square 64: $2^{63} \\approx 9.2 \\times 10^{18}$ grains, hundreds of billions of tons.', 1),
+    ],
+    realWorld: ['Compound interest', 'Population growth', 'Radioactive decay and medicine dosage'],
+    explore: [W('graph', { fn: 'compare' }), W('sequence', { mode: 'doubling' }, '🧫 Doubling')],
+    gen: (r, L) => {
+      const a = r.pick([2, 3, 5, 10, 100]);
+      const b = r.pick([2, 3]);
+      const x = r.int(2, 5);
+      if (L === 1) return num(`$f(x) = ${a} \\cdot ${b}^x$. Find $f(${x})$.`, a * b ** x);
+      if (L === 2) {
+        const rate = r.pick([5, 10, 20, 25, 50]);
+        return mc(`A population decreases by ${rate}% per year. What is the decay factor $b$?`, String(1 - rate / 100), [String(1 + rate / 100), String(rate / 100), String(-rate / 100)]);
+      }
+      const t = r.pick([[3, 6, 12, 24], [5, 15, 45, 135], [80, 40, 20, 10], [2, 5, 8, 11]]);
+      const lin = t[1] - t[0] === t[2] - t[1];
+      return mc(`Table: ${t.join(', ')}. Linear or exponential?`, lin ? 'linear' : 'exponential', [lin ? 'exponential' : 'linear', 'neither'], { keep: true });
+    },
+  }),
+
+  def({
+    id: 'a1-radicals',
+    title: 'Rational Exponents & Radicals',
+    grade: 9,
+    domain: 'number',
+    std: ['N.RN.A.1', 'N.RN.A.2', 'N.RN.B.3'],
+    prereqs: ['g8-exponents', 'g8-roots'],
+    related: ['g8-irrational'],
+    summary: 'Define $a^{1/n} = \\sqrt[n]{a}$ and $a^{m/n} = (\\sqrt[n]{a})^m$; simplify radicals; rational + irrational is irrational.',
+    bigIdea: 'Fraction exponents are **forced** by the exponent rules: $(5^{1/2})^2 = 5^1$, so $5^{1/2}$ must be $\\sqrt5$.',
+    hook: '🎵 Each piano key’s frequency is $2^{1/12}$ times the last one. What does a fractional exponent even mean? Your ears already know!',
+    lenses: [
+      symbol('Definitions', '$a^{1/n} = \\sqrt[n]{a}$, $\\;a^{m/n} = \\left(\\sqrt[n]{a}\\right)^m$. Example: $8^{2/3} = (\\sqrt[3]{8})^2 = 4$.'),
+      proof('Why It Must Be So', 'Keep the rule $(a^p)^q = a^{pq}$: $(a^{1/n})^n = a^1 = a$. The number that gives $a$ when raised to the $n$th power is $\\sqrt[n]{a}$.'),
+      visual('Simplifying Radicals', '$\\sqrt{72} = \\sqrt{36 \\cdot 2} = 6\\sqrt2$. Pull out perfect-square factors.', 0),
+      model('Piano Keys', '12 steps of $2^{1/12}$ multiply to $2^{12/12} = 2$: one octave doubles the frequency.'),
+    ],
+    realWorld: ['Musical scales', 'Compound interest per month', 'Scaling laws in biology'],
+    explore: [W('graph', { fn: 'sqrt' })],
+    gen: (r, L) => {
+      if (L === 1) {
+        const opts: [string, number][] = [['16^{1/2}', 4], ['27^{1/3}', 3], ['32^{1/5}', 2], ['81^{1/4}', 3], ['64^{1/3}', 4], ['125^{1/3}', 5]];
+        const [e, v] = r.pick(opts);
+        return num(`$${e} = \\,?$`, v);
+      }
+      if (L === 2) {
+        const opts: [string, number][] = [['8^{2/3}', 4], ['27^{2/3}', 9], ['16^{3/4}', 8], ['4^{3/2}', 8], ['9^{3/2}', 27], ['32^{2/5}', 4]];
+        const [e, v] = r.pick(opts);
+        return num(`$${e} = \\,?$`, v);
+      }
+      const k = r.pick([2, 3, 5, 6, 7]);
+      const s = r.int(2, 6);
+      return mc(`Simplify $\\sqrt{${s * s * k}}$`, `$${s}\\sqrt{${k}}$`, [`$${k}\\sqrt{${s}}$`, `$${s * s}\\sqrt{${k}}$`, `$\\sqrt{${s}}\\sqrt{${k}}$`]);
+    },
+  }),
+
+  def({
+    id: 'a1-stats',
+    title: 'Standard Deviation & Distributions',
+    grade: 9,
+    domain: 'data',
+    std: ['S.ID.A.1', 'S.ID.A.2', 'S.ID.A.3'],
+    prereqs: ['g7-compare'],
+    related: ['a2-normal'],
+    summary: 'Compare data sets by shape, center (mean/median) and spread (IQR/standard deviation); account for outliers.',
+    bigIdea: 'Standard deviation is the **typical distance** from the mean, the "root-mean-square" spread.',
+    hook: '🌡️ Two cities both average 20 °C. One ranges 18–22 all year; the other swings from 0 to 40. Which number captures the difference?',
+    lenses: [
+      symbol('Definition', '$\\sigma = \\sqrt{\\dfrac{\\sum (x_i - \\bar{x})^2}{n}}$. Square the deviations (so they don’t cancel), average, then square-root to return to original units.'),
+      hands('Drag the Data', 'Move points in the data lab and watch the mean and standard deviation respond. Outliers inflate σ dramatically.', 0),
+      proof('Why Square?', 'Deviations $x_i - \\bar x$ always sum to zero, so their plain average is useless. Squaring makes each one count positively and weights big misses more.'),
+      model('Choosing Measures', 'Skewed data (incomes) → median & IQR. Symmetric data (heights) → mean & standard deviation.'),
+    ],
+    realWorld: ['Weather variability', 'Manufacturing tolerances', 'Investment risk (volatility)'],
+    explore: [W('stats', { mode: 'stddev' })],
+    gen: (r, L) => {
+      const m = r.int(5, 20);
+      const d = r.pick([1, 2, 3, 4]);
+      const data = [m - d, m - d, m + d, m + d];
+      if (L === 1) return num(`Data: ${data.join(', ')}. Mean?`, m);
+      if (L === 2) return num(`Data: ${data.join(', ')} (mean ${m}). Population standard deviation?`, d);
+      return mc('Which data set has the **larger** standard deviation?', `${m - 10}, ${m}, ${m + 10}`, [`${m - 1}, ${m}, ${m + 1}`, `${m}, ${m}, ${m}`], { explain: 'Values farther from the mean → larger spread.' });
+    },
+  }),
+
+  def({
+    id: 'a1-regression',
+    title: 'Regression & Correlation',
+    grade: 9,
+    domain: 'data',
+    std: ['S.ID.B.6', 'S.ID.C.7', 'S.ID.C.8', 'S.ID.C.9'],
+    prereqs: ['g8-scatter', 'a1-linear-models'],
+    summary: 'Fit least-squares lines, analyze residuals, compute the correlation coefficient $r$, and separate correlation from causation.',
+    bigIdea: 'The least-squares line minimizes the **sum of squared residuals**. And correlation is **not** causation.',
+    hook: '🍦🦈 Ice cream sales and shark attacks rise together. Do ice creams cause shark attacks? A hidden variable is lurking…',
+    lenses: [
+      symbol('Correlation Coefficient', '$-1 \\le r \\le 1$. $|r|$ near 1: strong linear relationship. Sign: direction. $r \\approx 0$: no linear pattern.'),
+      hands('Minimize the Squares', 'Drag your line in the scatter lab. The squares on the residuals shrink or grow; the best line has the smallest total.', 0),
+      proof('Lurking Variables', 'Summer heat increases both ice cream sales and beach swimming. The correlation is real, but the cause is a third variable.'),
+      model('Residual Plots', 'Residual = actual − predicted. A random scatter of residuals means a linear model fits; a curve means try another model.', 1),
+    ],
+    realWorld: ['Predicting sales from ads', 'Medical research claims', 'Sports analytics'],
+    explore: [W('scatter', { mode: 'fit' }), W('scatter', { mode: 'residual' }, '📉 Residuals')],
+    gen: (r, L) => {
+      if (L === 1) {
+        const rv = r.pick([-0.95, -0.6, -0.1, 0.05, 0.4, 0.92]);
+        const desc = Math.abs(rv) > 0.8 ? `strong ${rv > 0 ? 'positive' : 'negative'}` : Math.abs(rv) > 0.3 ? `moderate ${rv > 0 ? 'positive' : 'negative'}` : 'little or no linear';
+        return mc(`A correlation coefficient of $r = ${rv}$ indicates…`, `${desc} correlation`, ['strong positive correlation', 'strong negative correlation', 'moderate positive correlation', 'little or no linear correlation'].filter((x) => x !== `${desc} correlation`));
+      }
+      if (L === 2) {
+        const m = r.int(2, 6);
+        const b = r.int(5, 30);
+        const x = r.int(2, 10);
+        const actual = m * x + b + r.nz(-6, 6);
+        return num(`Model $\\hat{y} = ${m}x + ${b}$. At $x = ${x}$ the actual value is ${actual}. Residual?`, actual - (m * x + b));
+      }
+      return mc('Cities with more firefighters have more fire damage. Most likely explanation?', 'Bigger fires bring more firefighters (a lurking variable)', ['Firefighters cause damage', 'The data must be wrong', 'Fire damage causes firefighters to exist']);
+    },
+  }),
+
+  def({
+    id: 'a1-sequences',
+    title: 'Arithmetic & Geometric Sequences',
+    grade: 9,
+    domain: 'func',
+    std: ['F.IF.A.3', 'F.BF.A.2', 'F.LE.A.2'],
+    prereqs: ['a1-functions', 'g4-patterns'],
+    related: ['g4-patterns', 'a2-series'],
+    summary: 'Sequences are functions on the counting numbers: arithmetic add $d$, geometric multiply by $r$; write recursive and explicit rules.',
+    bigIdea: 'Arithmetic sequences are **linear** functions; geometric sequences are **exponential**, sampled at whole numbers.',
+    hook: '🏛️ Seats in a theater: 20 in row 1, 23 in row 2, 26 in row 3… How many in row 40? A formula beats counting forty rows!',
+    lenses: [
+      symbol('Two Kinds of Rules', 'Arithmetic: $a_n = a_1 + (n - 1)d$; recursive $a_n = a_{n-1} + d$. Geometric: $a_n = a_1 r^{n-1}$; recursive $a_n = a_{n-1} \\cdot r$.'),
+      hands('Sequence Builder', 'Switch between arithmetic and geometric. Watch the bars: one grows by steps, the other explodes by factors.', 0),
+      proof('Explicit From Recursive', 'Each step adds $d$; to reach term $n$ from term 1 you take $n - 1$ steps: $a_n = a_1 + (n - 1)d$.'),
+      model('Theater Seats', '$a_n = 20 + 3(n - 1)$. Row 40: $20 + 117 = 137$ seats.'),
+    ],
+    realWorld: ['Seating arrangements', 'Savings with fixed deposits', 'Bouncing ball heights (geometric)'],
+    explore: [W('sequence', { mode: 'arithmetic', a: 20, d: 3 }), W('sequence', { mode: 'geometric', a: 1, r: 2 }, '✖️ Geometric')],
+    gen: (r, L) => {
+      const a = r.int(-10, 20);
+      const d = r.nz(-7, 9);
+      const n = r.int(10, 40);
+      if (L === 1) return num(`Arithmetic: ${a}, ${a + d}, ${a + 2 * d}, … Find term ${n}.`, a + (n - 1) * d);
+      const g = r.pick([2, 3]);
+      const a1 = r.int(1, 5);
+      const k = r.int(5, 8);
+      if (L === 2) return num(`Geometric: ${a1}, ${a1 * g}, ${a1 * g * g}, … Find term ${k}.`, a1 * g ** (k - 1));
+      return mc(`Which rule describes ${a}, ${a + d}, ${a + 2 * d}, …?`, `$a_n = ${a} + ${d < 0 ? `(${d})` : d}(n - 1)$`, [`$a_n = ${a}\\cdot ${d < 0 ? `(${d})` : d}^{n-1}$`, `$a_n = ${d} + ${a}(n - 1)$`, `$a_n = ${a} + ${d < 0 ? `(${d})` : d}n$`]);
+    },
+  }),
+
+  def({
+    id: 'a1-piecewise',
+    title: 'Piecewise & Absolute Value Functions',
+    grade: 9,
+    domain: 'func',
+    std: ['F.IF.C.7b'],
+    prereqs: ['a1-linear-models', 'g6-absval'],
+    related: ['g6-absval', 'a2-transform'],
+    summary: 'Functions defined by different rules on different intervals, including $|x|$, step and tax-bracket functions.',
+    bigIdea: '$|x|$ is itself piecewise: $x$ when $x \\ge 0$, $-x$ when $x < 0$. Real rules often change at **breakpoints**.',
+    hook: '📮 Postage costs \\$0.73 up to 1 oz, then jumps to \\$0.97 up to 2 oz… Prices that jump at thresholds are piecewise functions.',
+    lenses: [
+      symbol('Notation', '$f(x) = \\begin{cases} 2x + 1 & x < 1 \\\\ 5 - x & x \\ge 1 \\end{cases}$. To evaluate, first find which piece owns the input.'),
+      visual('Graph Pieces', 'Each piece draws only on its interval. Closed dots include the endpoint; open dots exclude it.', 0),
+      proof('Absolute Value V-Shape', '$|x - h| + k$ has vertex $(h, k)$: the two pieces $\\pm(x - h) + k$ meet there with slopes $\\pm 1$.'),
+      model('Tax Brackets', 'Income taxed at 10% up to \\$11,000, then 12% on the amount above. The tax function is piecewise linear, continuous with a kink.'),
+    ],
+    realWorld: ['Postage and shipping rates', 'Income tax brackets', 'Parking garage fees'],
+    explore: [W('graph', { fn: 'piecewise' }), W('graph', { fn: 'abs', a: 1, h: 2, k: -1 }, '✔️ Absolute Value')],
+    gen: (r, L) => {
+      const k = r.int(-2, 3);
+      const x = r.int(-5, 6);
+      const f = (v: number) => (v < k ? 2 * v + 1 : 5 - v);
+      if (L === 1) return num(`$f(x) = \\begin{cases} 2x + 1 & x < ${k} \\\\ 5 - x & x \\ge ${k} \\end{cases}$. Find $f(${x})$.`, f(x));
+      const h = r.nz(-5, 5);
+      const kk = r.nz(-5, 5);
+      if (L === 2) return mc(`Vertex of $y = |x ${h < 0 ? '+' : '-'} ${Math.abs(h)}| ${kk < 0 ? '-' : '+'} ${Math.abs(kk)}$?`, `(${h}, ${kk})`, [`(${-h}, ${kk})`, `(${h}, ${-kk})`, `(${kk}, ${h})`].filter((s) => s !== `(${h}, ${kk})`));
+      const v = r.int(1, 9);
+      return mc(`Solve $|x - ${h}| = ${v}$.`, `$x = ${h - v}$ or $x = ${h + v}$`, [`$x = ${h + v}$ only`, `$x = ${-h - v}$ or $x = ${-h + v}$`, `$x = ${v - h}$ only`]);
+    },
+  }),
+];
+
+export default concepts;

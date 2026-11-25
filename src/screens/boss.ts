@@ -1,0 +1,205 @@
+/** Realm boss battle: mixed questions from the whole grade. */
+import { h, clear } from '../core/dom';
+import { route, go } from '../app';
+import { sfx } from '../core/audio';
+import { say, hush } from '../core/speech';
+import { learnerStage } from '../core/state';
+import { confetti, shake, floatText } from '../core/fx';
+import { Rng } from '../core/rng';
+import { hud } from '../ui/hud';
+import { modal } from '../ui/overlay';
+import { byGrade, mastered, isAvailable } from '../graph/graph';
+import { REALMS, STAGES, DOMAINS } from '../data/meta';
+import { renderProblem, answerHtml, answerText, type ProblemView } from '../challenges/render';
+import { misconceptionFor, misNote, explainBlock } from '../challenges/feedback';
+import { makeProblem } from './challenge';
+import { recordBoss } from '../game/progression';
+import { BossScene } from '../scenes/boss3d';
+import { world } from '../world';
+import type { Level, Problem } from '../data/types';
+
+route('boss', 'dim', (root, grade: number) => {
+  const realm = REALMS.find((r) => r.grade === grade)!;
+  const stageId = learnerStage();
+  const st = STAGES[stageId];
+  const pool = byGrade(grade).filter((c) => mastered(c.id) || isAvailable(c.id));
+  const concepts = pool.length ? pool : byGrade(grade);
+  const rng = new Rng();
+  const seen = new Set<string>();
+  let bossHp = 100;
+  let hp = 100;
+  let combo = 0;
+  let correct = 0;
+  let tookDamage = false;
+  let over = false;
+  let view: ProblemView | null = null;
+  let cur: Problem | null = null;
+  /** True from an answer until the next question: the clock is paused and answers are ignored. */
+  let waiting = false;
+  let qStart = 0;
+  let timer = 0;
+  const TIME = st.timed ? 30 : 0;
+  const DMG = 12;
+  const HURT = stageId === 1 ? 15 : 25;
+
+  const top = hud({ back: { label: 'Flee to Atlas', onClick: () => go('atlas') } });
+  const stage = h('div', { class: 'boss-stage panel' });
+  const bossBar = h('i', { style: { width: '100%' } });
+  const meBar = h('i', { style: { width: '100%' } });
+  const taunt = h('div', { class: 'boss-taunt' }, `“${realm.boss.taunts[0]}”`);
+  stage.append(
+    h('div', { class: 'boss-bars' }, h('div', { class: 'boss-name' }, '☠ ' + realm.boss.name), h('div', { class: 'hp' }, bossBar), h('div', { class: 'boss-name', style: { fontSize: '.9rem' } }, '🛡 You'), h('div', { class: 'hp me', style: { maxWidth: '180px' } }, meBar)),
+    taunt,
+  );
+  const tbar = h('i', null);
+  const timerBar = h('div', { class: 'timer-bar' }, tbar);
+  const area = h('div', { style: { width: 'min(980px,100%)', flex: '1', minHeight: '0', display: 'flex', flexDirection: 'column', gap: '10px' } });
+  const wrap = h('div', { class: 'boss' }, stage, TIME ? timerBar : null, area);
+  root.append(top, wrap);
+  const scene = new BossScene(stage, realm.boss.shape, realm.boss.color);
+  stage.insertBefore(scene.renderer.domElement, stage.firstChild);
+
+  const setTaunt = (s: string) => {
+    taunt.textContent = s;
+    taunt.style.animation = 'none';
+    void taunt.offsetWidth;
+    taunt.style.animation = '';
+  };
+
+  function next() {
+    if (over) return;
+    clear(area);
+    view?.destroy();
+    const c = concepts[rng.int(0, concepts.length - 1)];
+    const lvl = (mastered(c.id) ? 2 : 1) as Level;
+    const p = makeProblem(c, rng, lvl, seen);
+    cur = p;
+    waiting = false;
+    view = renderProblem(p, {
+      onAnswer: (ok, choice) => answered(ok, p, choice),
+      stage: stageId,
+      label: `${DOMAINS[c.domain].icon} ${c.title}`,
+      color: realm.boss.color,
+      onSay: () => say(p.q, true),
+    });
+    area.appendChild(view.el);
+    qStart = performance.now();
+    if (st.voice) say(p.q);
+  }
+
+  function answered(ok: boolean, p: Problem, choice?: number, timedOut = false) {
+    if (over || waiting) return;
+    waiting = true;
+    hush();
+    let cont: HTMLButtonElement | null = null;
+    if (ok) {
+      correct++;
+      combo++;
+      const dmg = DMG + Math.min(10, combo * 2);
+      bossHp = Math.max(0, bossHp - dmg);
+      bossBar.style.width = bossHp + '%';
+      sfx.bossHit();
+      sfx.correct(combo);
+      scene.hit();
+      const r = stage.getBoundingClientRect();
+      floatText(`−${dmg}`, r.left + r.width / 2, r.top + r.height / 2, '#fcd34d');
+      if (combo >= 3) setTaunt(['Ugh! Lucky guess!', 'Impossible!', 'Stop that!', 'My shards!'][combo % 4]);
+    } else {
+      combo = 0;
+      tookDamage = true;
+      hp = Math.max(0, hp - HURT);
+      meBar.style.width = hp + '%';
+      sfx.bossAttack();
+      sfx.wrong();
+      scene.attack();
+      shake(wrap);
+      setTaunt(realm.boss.taunts[Math.floor(Math.random() * realm.boss.taunts.length)]);
+      // A miss pauses the fight until the learner has read why.
+      const mis = misconceptionFor(p, choice);
+      cont = hp > 0 ? (h('button', { class: 'btn btn-primary' }, 'Continue ⚔️') as HTMLButtonElement) : null;
+      area.appendChild(
+        h(
+          'div',
+          { class: 'feedback panel no' },
+          h('div', { class: 'big' }, timedOut ? '⏱' : '💥'),
+          h('div', { class: 'msg' }, h('b', { html: `${timedOut ? 'Time ran out! ' : ''}The answer was ${answerHtml(p)}` }), mis ? misNote(mis) : null, p.explain ? explainBlock(p.explain) : null),
+          cont,
+        ),
+      );
+      if (st.voice) {
+        const ans = answerText(p).startsWith('<') ? 'shown on screen' : answerText(p);
+        say([mis?.say, `The answer was ${ans}.`, p.explain].filter(Boolean).join(' '));
+      }
+    }
+    if (bossHp <= 0) return win();
+    if (hp <= 0) return lose();
+    if (cont) {
+      const btn = cont;
+      btn.onclick = () => (sfx.click(), next());
+      setTimeout(() => btn.focus(), 50);
+    } else setTimeout(next, 700);
+  }
+
+  function win() {
+    over = true;
+    scene.die();
+    sfx.victory();
+    setTimeout(() => confetti(), 600);
+    const res = recordBoss(grade, true, !tookDamage, correct);
+    world.galaxy?.refreshStatus();
+    setTimeout(() => {
+      modal(
+        h(
+          'div',
+          { style: { textAlign: 'center' } },
+          h('div', { style: { fontSize: '4rem' } }, '🏆'),
+          h('h2', null, `${realm.boss.name} is defeated!`),
+          h('p', { class: 'muted' }, `${realm.title} is safe. You answered ${correct} questions and earned ${res.xp} XP.${!tookDamage ? ' Flawless victory!' : ''}`),
+          h('button', { class: 'btn btn-primary', onclick: () => go('atlas') }, 'Return to the Atlas'),
+        ),
+        { onClose: () => go('atlas') },
+      );
+    }, 1600);
+  }
+  function lose() {
+    over = true;
+    const res = recordBoss(grade, false, false, correct);
+    setTimeout(() => {
+      modal(
+        h(
+          'div',
+          { style: { textAlign: 'center' } },
+          h('div', { style: { fontSize: '4rem' } }, '🛡️'),
+          h('h2', null, 'Retreat and regroup'),
+          h('p', { class: 'muted' }, `${realm.boss.name} survived this time. You still earned ${res.xp} XP. Sharpen your skills on a few quests and come back stronger!`),
+          h('div', { class: 'row', style: { justifyContent: 'center' } }, h('button', { class: 'btn', onclick: () => go('boss', grade) }, 'Try again'), h('button', { class: 'btn btn-primary', onclick: () => go('atlas') }, 'Atlas')),
+        ),
+        { onClose: () => go('atlas') },
+      );
+    }, 900);
+  }
+
+  if (TIME) {
+    timer = window.setInterval(() => {
+      if (over || !view || !cur || waiting) return;
+      const el = (performance.now() - qStart) / 1000;
+      tbar.style.width = Math.max(0, 100 - (el / TIME) * 100) + '%';
+      if (el > TIME) {
+        view.el.querySelectorAll<HTMLButtonElement | HTMLInputElement>('button, input').forEach((b) => (b.disabled = true));
+        view.destroy();
+        answered(false, cur, undefined, true);
+      }
+    }, 200);
+  }
+  sfx.setMood('boss');
+  setTimeout(() => setTaunt(`“${realm.boss.taunts[1] ?? realm.boss.taunts[0]}”`), 2500);
+  next();
+  return () => {
+    over = true;
+    clearInterval(timer);
+    view?.destroy();
+    scene.dispose();
+    top.destroy();
+    sfx.setMood('calm');
+  };
+});

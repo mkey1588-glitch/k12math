@@ -1,0 +1,35 @@
+{
+  "name": "axiom-atlas",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Axiom Atlas: a K-12 math odyssey with a 3D galaxy of connected concepts.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "qa": "tsx scripts/qa.ts",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "e2e": "playwright test",
+    "ci": "tsc --noEmit && RUNS=150 npm run qa && vitest run && vite build",
+    "map": "tsx scripts/gen-map.ts",
+    "artifact": "tsx scripts/artifact-page.ts"
+  },
+  "dependencies": {
+    "@fontsource-variable/fredoka": "5.3.0",
+    "@fontsource-variable/nunito": "5.3.0",
+    "katex": "0.19.1",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.0",
+    "@types/node": "^22.20.5",
+    "@types/three": "0.187.0",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3",
+    "vite": "8.3.5",
+    "vitest": "5.1.0"
+  }
+}

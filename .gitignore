@@ -1,0 +1,13 @@
+# dependencies and build output
+node_modules/
+dist/
+
+# test output
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+coverage/
+
+# OS / editor
+.DS_Store

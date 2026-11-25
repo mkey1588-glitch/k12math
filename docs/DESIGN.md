@@ -1,0 +1,209 @@
+# Axiom Atlas · Design Document
+
+How the game teaches, how it plays, and how it is built. For the full list of concepts, links and threads see [CURRICULUM_MAP.md](CURRICULUM_MAP.md) (generated); for the interactives see [src/widgets/CATALOG.md](../src/widgets/CATALOG.md).
+
+---
+
+## 1. Goals
+
+Axiom Atlas puts all of K–12 mathematics into one game that a child can grow up inside:
+
+1. **Cover the whole curriculum.** Common Core K–8, then Algebra I, Geometry, Algebra II, Precalculus and AP-style Calculus: 203 concepts, each tagged with its standard codes.
+2. **Teach each idea several ways, tuned to the child's stage of thinking.** Every concept has 3–5 explanatory "lenses", ordered differently for a 6-year-old and a 16-year-old.
+3. **Start from real life.** Every lesson opens with a real situation (a ladder against a wall, sharing a pizza, a phone plan) and lists where the idea shows up in the world.
+4. **Use many formats.** Stories, hands-on interactives, 2D animations, 3D models, game challenges and boss battles.
+5. **Show how mathematics fits together.** The prerequisite graph is visible as a 3D galaxy, a scope-and-sequence chart and a map in every lesson, and the game uses it to unlock and recommend concepts.
+
+Design pillars: *understanding before speed*, *many doors into every idea*, *the map is the menu*, *failure is cheap and informative*.
+
+---
+
+## 2. Teaching approach
+
+### 2.1 Four learner stages
+
+The learner's grade (chosen at onboarding, changeable in the profile) sets a **stage**. The stage changes how lessons are ordered, how questions are presented and how hard the game pushes.
+
+| Stage | Ages · grades | Theory it follows | How it teaches | Lens order |
+|---|---|---|---|---|
+| 🌱 **Explorer** | 5–7 · K–2 | Piaget preoperational → early concrete; Bruner enactive | Stories and tap-to-try first. Questions read aloud, big picture answers, no timer, 5 hearts. | Story → Try It → See It → Pattern → Model → Math Talk → Why |
+| 🧱 **Builder** | 8–10 · 3–5 | Piaget concrete operational; Bruner iconic; Concrete → Pictorial → Abstract | Hands-on models lead to pictures, then to number sentences. Patterns are found before rules are named. No timer. | Try It → See It → Story → Pattern → Math Talk → Model → Why |
+| 🧭 **Strategist** | 11–13 · 6–8 | Transition to formal operations; proportional reasoning | Real-world models and patterns motivate the symbols; table, graph and equation are linked. Soft timer (speed bonus only). | Model → See It → Pattern → Math Talk → Try It → Story → Why |
+| 🔭 **Theorist** | 14–18 · 9–12 | Piaget formal operational; van Hiele levels 3–4 | Definition and notation first, backed by a visual model and a "why it works" argument, then applied. Soft timer. | Math Talk → See It → Why → Model → Pattern → Try It → Story |
+
+Every stage can open every lens; the order only decides what comes first and is marked "For you".
+
+### 2.2 Seven lenses (explanatory approaches)
+
+| Lens | Purpose | Mode of representation |
+|---|---|---|
+| 📖 **Story** | A real-life narrative that makes the idea concrete | imagined action |
+| ✋ **Try It** | Move, build and play with an interactive | enactive |
+| 👁️ **See It** | A picture, animation or 3D model that shows the idea | iconic |
+| 🔍 **Spot the Pattern** | Find the rule from examples before it is named | inductive |
+| ∑ **Math Talk** | Symbols, vocabulary and the procedure | symbolic |
+| 💡 **Why It Works** | The argument that makes it always true | deductive |
+| 🌍 **Model It** | Use the idea on a real situation | application |
+
+There are 813 lenses across 203 concepts (QA fails any concept with fewer than 3). A lens can point at one of the concept's interactives, so "Try It" opens the right widget in the right mode.
+
+**Example: The Pythagorean Theorem (Grade 8).**
+Hook: a 13-ft ladder with its foot 5 ft from the wall; how high does it reach?
+- ✋ *Squares on the Sides*: drag the right triangle's corner and watch the two small squares' areas always sum to the big one.
+- 💡 *Rearrangement Proof*: four copies of the triangle in an $(a+b)$ square leave either a $c^2$ hole or $a^2$ and $b^2$ holes (animated widget).
+- 🌍 *The Ladder*: $5^2 + h^2 = 13^2$, so $h = 12$ ft.
+- ∑ *Theorem & Converse*.
+
+Real-world list: ladders and ramps, TV screen diagonals, shortest path across a field. Builds on square roots and area; links forward to trigonometry and trig identities.
+
+### 2.3 Real-life grounding
+
+Each concept carries a **hook** (opening scenario, read aloud for Explorers), a **big idea** sentence, a **real-world** list and **vocabulary**. Interactives use familiar objects where they help: pizzas and cookies for fractions, coins and a shop for money, lemonade for ratios, a balance scale for equations, ladders and ramps for Pythagoras, water pouring between a cone and a cylinder for volume.
+
+### 2.4 Practice that adapts
+
+- **Three difficulty levels per generator.** Every concept has a `gen(rng, level)` function, so problems never run out. A quest starts at level 1, 2 or 3 depending on the stars already earned.
+- **In-run adaptation.** Three correct answers in a row raise the level; a miss lowers it. Difficulty is shown as "LV n" with a tooltip.
+- **No repeats.** A per-run set of seen problems makes the generator draw again.
+- **Feedback.** A wrong answer always shows the correct answer and offers **See it another way**, which opens a lens the learner has not tried yet. In Kindergarten–Grade 5 every problem also offers a 💡 hint before answering (a nudge toward a strategy, never the answer) and shows a step-by-step worked explanation afterwards. When a wrong multiple-choice pick comes from a known misconception (§2.6), a targeted note explains that idea first. Explorers hear the hint, the note, the answer and the explanation read aloud. Grades 6–12 get the same pass in milestone 2 (see Known limitations).
+- **Three answer formats.** Multiple choice (text, TeX or pictures), typed numeric answers (fractions, mixed numbers, decimals and negatives with tolerance), and placing a point on a number line.
+
+### 2.5 Accessibility and comfort
+
+Read-aloud through the browser's speech engine (on by default for Explorers, available everywhere through 🔊 buttons); no timers for K–5; timers in grades 6+ only add a speed bonus in quests; keyboard entry with Enter to check, Escape to leave; an on-screen number pad for K–5 and on touch devices; an Effects & motion setting, also off when the system asks for reduced motion; music, sound effects and read-aloud can each be turned off; layouts tested at phone (375 px), tablet (768 px) and desktop widths.
+
+### 2.6 Misconceptions
+
+Wrong answers are rarely random. `src/data/misconceptions.ts` is a catalog of the faulty ideas behind them, each with an id, a name and a description for adults, the concepts where it shows up, and a short message for the learner. Version 1 covers Kindergarten–Grade 5 with entries such as *counting on from the start number* (`off-by-one`), *swapped tens and ones* (`place-value-swap`), *added the bottoms too* (`add-denominators`), *bigger bottom number means a bigger piece* (`bigger-denominator`), *longer decimals are bigger* and *area vs perimeter*.
+
+Generators build each wrong choice from one of these ideas and tag it: `tag(a + b - 1, 'off-by-one')`. `mc()` keeps the tags lined up with the shuffled or sorted choices in `MCProblem.mis`. Picking a tagged choice in a quest or a boss fight shows the misconception's message above the worked explanation, for example "It looks like you added the bottom numbers too. The bottom tells the size of the pieces, and adding does not change their size. Add only the tops." The messages for K–2 concepts use very short sentences because Explorers hear them read aloud. QA warns about untagged K–5 distractors and fails when a tag is unknown or not linked to its concept in the catalog.
+
+---
+
+## 3. The dependency model
+
+### 3.1 Data
+
+- **Concepts** (203): grade 0–12 (K, 1–8, then Algebra I = 9, Geometry = 10, Algebra II = 11, Precalc & Calculus = 12) and one of nine **strands**: Number, Operations, Fractions, Algebra, Functions, Calculus, Data & Chance, Measurement, Geometry.
+- **Prerequisites** (332 hard edges): "master these first". A prerequisite may never sit in a later grade, and the graph must be acyclic. The longest chain is 30 concepts (counting to 10 → … → calculus).
+- **Related links** (soft edges): "this idea echoes that one", across strands and grades.
+- **Big-idea threads** (11): the same idea revisited at rising abstraction, after Bruner's spiral curriculum: *How Many? The Number System*, *Equality & Balance*, *Multiplicative Thinking*, *Parts of a Whole*, *Patterns → Functions*, *Change & Rate*, *Shape & Space*, *Measuring the World*, *Data & Chance*, *Infinity & Limits*, *Transformation & Symmetry*.
+
+### 3.2 Rules the game derives from the graph
+
+| Rule | Definition |
+|---|---|
+| Mastered | at least 1 star on the concept's quest |
+| Available | at or below the learner's grade, **or** every prerequisite mastered (or Free Roam on) |
+| Unlock reveal | after a first star, concepts whose last missing prerequisite was this one are announced |
+| Learning path | `pathTo(id)`: every unmastered ancestor plus the target, in topological order |
+| Recommendations | available, unmastered concepts ranked by readiness, distance from the learner's grade (slight penalty for being ahead), and how many concepts they unlock |
+| Boss ready | 60% of a grade's concepts mastered (or Free Roam) |
+
+### 3.3 How the connections are shown
+
+- **3D galaxy atlas.** Each concept is a star. Distance from the core is grade (Kindergarten at the centre, calculus at the rim); the spiral arm is the strand. Prerequisite links carry flowing pulses; selecting a star lights its ancestors in cyan and descendants in orange. Picking a thread in the Threads tab draws it as a glowing tube through the galaxy, step by step from Kindergarten outward.
+- **Scope & sequence chart.** Grades × strands grid; hovering (or tapping once on touch screens) traces the full ancestry and descendants with curves.
+- **In every lesson.** A connection map (builds on → this → leads to), related ideas, the threads this concept belongs to, and a "heads-up" when prerequisites are not mastered yet.
+- **In the atlas.** The concept card shows the learning path (every unmastered prerequisite in order) and recommended next quests run along the bottom.
+
+---
+
+## 4. Game design
+
+### 4.1 Core loop
+
+Atlas (choose a star) → Lesson (lenses + interactives) → Quest (practice) → Results (stars, XP, unlocks, badges) → Atlas (new stars light up). Realm bosses punctuate each grade.
+
+### 4.2 Modes
+
+| Mode | Rules |
+|---|---|
+| **Quest** | 5 questions (Explorer), 6 (Builder) or 8 (Strategist, Theorist). 5 hearts for Explorers, 3 otherwise; a miss costs a heart and the run ends at zero. Stars: ≥ 90% → 3, ≥ 75% → 2, ≥ 50% → 1; 0 if hearts run out. Score = (100 + speed bonus) × (1 + 0.1 × combo) × level factor. |
+| **Blitz** | 60-second fluency round for fact-fluency concepts (K, Grade 2 and Grade 3 facts). No hearts, no hints; best score is recorded. |
+| **Realm boss** | One per grade (13). Mixed questions from the whole grade. Boss and player both have 100 HP; a correct answer deals 12 + up to 10 combo damage; a miss costs 15 HP (Explorer) or 25. After a miss the fight pauses on the answer, any targeted misconception note and the worked explanation until the learner presses Continue. Grades 6+ get a 30-second clock per question, where running out counts as a miss; the clock is paused while feedback is on screen. Each boss is a procedural 3D creature with taunts. |
+
+### 4.3 Progression
+
+- **XP**: 10 per correct answer × level multiplier (1, 1.25, 1.5) + 2 per best-combo step + 25 per new star + 20 for a first mastery; bosses give 12 per correct answer + 150 for a win + 200 for a first win. Level *n* needs 60·(n−1)·n total XP.
+- **15 badges**: First Steps, Triple Star, On Fire (10× combo), Many Ways (every lens of a concept), Explorer (25 concepts visited), Bridge Builder, Thread Weaver, Realm Keeper, Boss Breaker, Flawless, Lightning (20 in Blitz), Polymath (all nine strands), Centurion (100 correct), Scholar (50 mastered), Summit (a calculus concept).
+- **Free Roam** (profile setting) opens every concept and boss for teachers, parents and curious learners.
+
+### 4.4 Feel
+
+Deep-space glass UI with one neon colour per strand; rounded friendly type (Fredoka, Nunito); bloom-lit 3D scenes; confetti and unlock reveals; music and sound effects synthesized live with Web Audio (moods for the atlas, quests and bosses; rising combo tones). No audio files are shipped.
+
+---
+
+## 5. Architecture
+
+### 5.1 Stack
+
+Vite + TypeScript (strict), Three.js for the galaxy, bosses and 3D models (with UnrealBloom post-processing), KaTeX for math, self-hosted fonts. No backend: the build is static files and progress lives in `localStorage` (`axiom-atlas-save-v1`), wrapped in try/catch so private windows still work.
+
+### 5.2 Layout
+
+```
+src/data/types.ts           data contracts: Concept, Lens, Problem, Thread
+src/data/curriculum/*.ts    203 concepts, one file per grade/course (content + generators)
+src/data/misconceptions.ts  misconception catalog behind tagged distractors (K–5 in v1)
+src/data/threads.ts         big-idea threads
+src/data/meta.ts            strands, learner stages, lens info, realms and bosses
+src/graph/graph.ts          graph index, topological order, unlocks, paths, recommendations, validation
+src/game/progression.ts     stars, XP, badges, run and boss recording
+src/core/                   state/save, RNG, fractions, markup + KaTeX, audio, speech, DOM helpers, effects
+src/challenges/             problem builders and tags (problem.ts), rendering (choice, numeric + number pad, number-line placement), misconception feedback
+src/screens/                title, onboarding, atlas, lesson, challenge, results, boss, chart, profile
+src/scenes/                 galaxy.ts (3D atlas) and boss3d.ts (procedural bosses)
+src/widgets/                registry, 2D kit (Surface, Plot, UI controls), 3D kit, 36 widgets in w/
+src/dev/playtest.ts         dev-only playtest bot and widget gallery
+scripts/qa.ts, gen-map.ts   curriculum QA and the generated curriculum map
+tests/                      unit tests (Vitest): graph rules, progression, K–5 feedback, problem builder
+e2e/                        end-to-end tests (Playwright): onboarding, quests, Blitz, bosses at three sizes
+```
+
+### 5.3 Key mechanisms
+
+- **Data-driven everything.** Screens, the atlas, unlocks, recommendations and the chart are computed from the concept list; adding a concept needs no UI changes.
+- **Router.** `go(screen, arg)` tears down the previous screen (each screen returns a cleanup function), clears dialogs and sets the galaxy mode (title, hub, dimmed or hidden).
+- **Widgets.** `import.meta.glob` code-splits each widget into its own chunk, loaded when a lesson needs it. The 2D kit's `Surface` handles device-pixel ratio, resizing (repainting immediately), pointer capture and a frame loop; `Plot` maps math coordinates to pixels. The 3D kit builds a renderer, orbit controls and lighting, and disposes GPU resources on unmount.
+- **Markup.** Content uses a small markup (`**bold**`, `$TeX$`, paragraphs, bullets); a literal dollar sign is written `\$`.
+- **Determinism for testing.** Problem generators take a seeded RNG, so QA runs are reproducible.
+
+---
+
+## 6. Quality
+
+| Check | What it covers |
+|---|---|
+| `npm run qa` | Graph validity (ids, missing or later-grade prerequisites, cycles, thread steps, ≥ 3 lenses, ≥ 1 interactive, lens→widget links) and the misconception catalog (unique ids, existing concepts); runs every generator at all three levels (`RUNS` per level, default 150; 600 = about 365k problems); checks answer ranges, duplicate choices, non-finite answers, unbalanced or unescaped `$`, leaked `undefined`/`NaN`, and compiles every TeX snippet with KaTeX. **Feedback rules for K–5:** error when a problem has no hint or no worked explanation, or when a distractor's tag is unknown or not linked to its concept; warning when a distractor is untagged, an explanation has a single step, a hint contains the answer, or the right answer sits in the same position in more than 80% of a level's problems. Ends with a coverage table (hint, explanation, tagged distractors) for K–5, 6–8 and 9–12. |
+| `npm test` | Vitest unit tests: graph rules (`isAvailable`, `pathTo`, `recommendations`, `newlyUnlockedBy`), progression (stars, XP, badges, bosses), the multiple-choice builder and tags, and a 20-problems-per-level feedback sample for every K–5 concept. |
+| `npm run e2e` | Playwright end-to-end tests at 375×812, 768×1024 and 1440×900 against a dev server of their own (port 5299, hot reload off): onboarding, quest win and loss (with targeted misconception notes), Blitz, boss win and loss, plus a no-sideways-scroll check on each screen. |
+| `npm run ci` | Type check, QA at RUNS=150, unit tests and the production build. |
+| `npm run build` | Strict type-check and production build. |
+| `npm run map` | Regenerates the curriculum map from the data. |
+| Playtest bot (dev only) | `__bot.quest(id, 'all' | 'fail' | pattern)`, `__bot.boss(grade, win)` play real runs through the UI; `__bot.gallery([...])` mounts up to four widgets side by side for visual review. The e2e suite ports the quest and boss runs to Playwright. |
+
+Status at publication: QA 0 errors / 0 warnings at RUNS=600; all 36 widgets rendered in 258 configurations without errors; quests, Blitz and bosses played end to end (win and loss paths); phone, tablet and desktop layouts checked.
+
+Status after v2 milestone 1 (November 2026): QA reports 0 errors and 0 warnings at RUNS=600 with the K–5 feedback rules. All 156,600 generated K–5 problems carry a hint and a worked explanation, and all 246,699 of their distractors are tagged. 590 unit tests and 30 e2e tests pass.
+
+---
+
+## 7. Known limitations
+
+- Progress is stored only in the browser on one device; there are no accounts, classes or teacher view.
+- English only. Read-aloud quality depends on the voices the browser provides.
+- The content and difficulty levels were written by design, not yet tuned with real learners; there are no learning analytics.
+- Feedback depth is complete in Kindergarten–Grade 5 but still varies in grades 6–12: at RUNS=600 about 19% of grade 6–8 problems and 9% of grade 9–12 problems carry a worked explanation, 2–4% offer a hint, and their distractors are not tagged with misconceptions yet (milestone 2).
+- Misconception notes exist only for multiple-choice distractors. Typed answers and number-line placements get the worked explanation but no targeted note.
+- Some fine-grained interactives (constructions, drag handles) are harder to use with a finger on small phones.
+- Proof and open-ended reasoning are explained, but answers are always numeric, choice or placement; the game cannot assess a written argument.
+
+---
+
+## 8. Extending
+
+**Add a concept:** add a `def({...})` entry to the right grade file with `prereqs`, `related`, `hook`, 3+ `lenses`, `realWorld`, `explore` widgets and a `gen(r, level)` generator; add it to a thread if it continues a big idea; run `npm run qa` and `npm run map`.
+
+**Add a widget:** create `src/widgets/w/<type>.ts` exporting a default `Widget` (mount returns a cleanup), add the type to `WidgetType` and a label in `src/widgets/index.ts`, document its modes in `CATALOG.md`, then check it in the dev gallery.

@@ -1,0 +1,124 @@
+# Axiom Atlas · Next Iteration Plan (v2)
+
+**Baseline (v1, published):** 203 concepts, 332 prerequisite links, 11 threads, 813 lenses, 36 interactives, quests, Blitz and 13 bosses. QA has 0 errors at 600 problems per level, all 258 widget configurations render, and layouts are checked at phone, tablet and desktop widths.
+
+**v2 goal:** make the game more effective at teaching. Every answer should teach something, every learner should start at the right place, progress should last, and there should be a reason to come back. Build the engineering base first so the project can grow safely.
+
+Priorities: **P0** must ship · **P1** should ship · **P2** ships if time allows (otherwise v3).
+
+---
+
+## 1. Engineering foundation · P0 (do first)
+
+The project is not under version control and has no automated tests besides QA.
+
+- Put the project under git. Add CI that runs the type check, `npm run qa` (RUNS=150), unit tests and the build on every change.
+- Unit tests for graph rules (availability, paths, recommendations), progression (stars, XP, badges) and the new mastery logic (§3).
+- End-to-end tests: port the dev playtest bot (`src/dev/playtest.ts`) to Playwright: onboarding, quest win/lose, Blitz, boss win/lose, at phone, tablet and desktop sizes.
+- Visual regression: snapshot the 258 widget configurations and fail on unexpected changes.
+- Performance budget: the initial download is ~335 KB gzip for the main chunk plus ~79 KB for KaTeX. Split post-processing and per-grade curriculum out of the entry chunk. Target ≤ 300 KB gzip initial JS and LCP < 2.5 s on a mid-range phone.
+- Authoring: schema validation for concept entries and a dev "concept preview" page (lenses, widgets and 20 sample problems per level side by side).
+
+**Done when:** CI is green on every commit. The e2e suite covers every screen at three viewport sizes, and the performance budget is enforced.
+
+## 2. Every answer teaches · P0
+
+In a sample of 12,180 generated problems, **32% had a worked explanation and 4% had a hint**. A wrong answer shows the correct answer and a "See it another way" lens, but usually not *why* it is correct.
+
+- A hint and a step-by-step worked explanation for every generator at all three levels, worded for the learner's stage (short and read aloud for Explorers).
+- **Misconception-tagged distractors:** each wrong choice comes from a named misconception (adding denominators, "longer decimal is bigger", rise/run swapped, sign slips, area/perimeter confusion…) and triggers feedback aimed at it ("It looks like you added the bottoms too…").
+- A misconception catalog (~60 entries) linked to concepts. The profile shows "patterns to watch", and the teacher view (§6) shows the same.
+- QA enforcement: fail when a generator omits a hint or explanation; warn when a multiple-choice distractor has no misconception tag.
+
+**Done when:** 100% of sampled problems carry a hint and an explanation, ≥ 80% of distractors are tagged, and QA enforces both.
+
+## 3. Start in the right place, remember what was learned · P0
+
+Mastery is binary (one star) and there is no placement. A Grade 3 learner's path to *Volume* currently starts at *Counting to 10*. Nothing fades or comes back for review.
+
+- **Placement diagnostic** (10–15 adaptive questions) that walks the prerequisite graph in the style of knowledge-space theory. A correct answer is evidence that the concept's ancestors are known; a miss is evidence of gaps there and in its descendants. The result seeds an *assumed known* status, drawn differently from earned stars.
+- **Mastery estimate** per concept (Elo- or BKT-style probability of knowing it), updated by every answer in quests, bosses and reviews.
+- **Spaced review:** stars dim along a forgetting curve. A daily *Review Orbit* of about 5 interleaved questions from fading concepts brings them back.
+- Paths and recommendations use the estimate: they skip assumed-known concepts and, after a failed quest, point to the weakest prerequisite.
+
+**Done when:** placement sets a starting frontier in ≤ 15 questions, with ≥ 80% agreement against a longer reference quiz in the pilot (§8). The review queue stays at ≤ 10 items a day.
+
+## 4. Answer by doing · P1
+
+Answers are multiple choice, a typed number or a point on a number line. The lenses are hands-on, but the assessment is not.
+
+- **Widget as answer:** "Shade 3/4 of the bar", "Set the clock to 4:45", "Build 247 with blocks", "Drag the line to slope 2/3", "Make a 135° angle". Each widget gets a `check(state)` API so its state can be graded.
+- **Expression entry** with an on-screen math keyboard, graded by equivalence through evaluation at random points. Used for algebra and calculus.
+- **Graph input:** plot points, place lines and parabolas, shade inequality regions.
+- **Ordering and Parsons problems** for multi-step procedures and geometry proofs.
+
+**Done when:** every grade band uses at least one new answer type, ≥ 40 concepts are converted, and QA covers the new kinds.
+
+## 5. Accessible on every device · P1
+
+Some controls are clickable `div`s; the onboarding grade picker, for example, is not exposed as buttons. Canvas widgets have no text alternative, and some drag handles are small for fingers.
+
+- Keyboard and screen-reader pass: real buttons, logical focus order, visible focus, live regions for feedback, and a text readout of each widget's state. Every drag interaction also gets keyboard controls.
+- Touch pass: 44 px minimum targets, plus bigger handles and snapping on coarse pointers.
+- Automatic low-power graphics (fewer particles, no bloom) on weak devices, a dyslexia-friendly font option and a high-contrast theme.
+
+**Done when:** axe-core reports no serious or critical issues on any screen, a full quest can be played by keyboard alone and with VoiceOver, and the Lighthouse accessibility score is ≥ 95.
+
+## 6. Progress that lasts, adults in the loop · P1
+
+Progress lives in one browser's localStorage.
+
+- Cloud save: per-viewer storage through the artifact runtime when published there, or a small backend when hosted elsewhere. A save code to export and import works as a fallback everywhere.
+- Several learner profiles on one device.
+- Parent and teacher view: a mastery heat map on the scope-and-sequence chart, time on task, misconceptions seen, suggested next steps, and a CSV export.
+- Privacy: nickname only, no other personal data. Get a COPPA / GDPR-K review before any account or analytics feature ships.
+
+**Done when:** progress survives clearing the browser and moves between devices, and a 30-learner class view loads in under 2 seconds.
+
+## 7. A world worth returning to · P2
+
+- **Campaign:** a story arc across the 13 realms with a guide character, an intro for each realm and a finale at the Infinity Rim.
+- **Bosses whose mechanics are the math:** for example, Shardwing's attacks are blocked by comparing fractions, and the Hypotenuse Hydra regrows a head unless you choose the right side. Three phases per boss.
+- **Missions:** real-world projects that combine several concepts. Examples: plan a garden (area, perimeter, budget), run a lemonade stand (ratios, percents, graphs), design a skate ramp (slope, Pythagoras).
+- **Rewards without pressure:** cosmetics for the avatar and the galaxy, a daily challenge, and streaks that pause instead of resetting.
+- **Sound:** layered adaptive music, plus recorded or high-quality voice narration for Explorers.
+
+**Done when:** each realm has an intro, a mission and a three-phase boss. Session length and return rate are measured in the pilot.
+
+## 8. Measure learning · P1 (runs alongside)
+
+- Privacy-preserving event log (concept, level, answer, time, hint used), kept on the device and shared only in aggregate and only with consent.
+- Pilot with 2–3 classrooms or 20–30 families across the grade bands: a pre/post quiz on 10 target concepts, plus teacher and parent interviews.
+- Calibrate each generator's three levels from real answer data, and A/B test the lens order for each stage.
+
+**Done when:** a pilot report covers learning gains, difficulty corrections and the top 10 usability issues.
+
+---
+
+## Milestones (estimates for a small team)
+
+| Milestone | Scope |
+|---|---|
+| **M1** (≈ 2 weeks) | §1 engineering foundation; §2 feedback pass for K–5; misconception catalog v1 |
+| **M2** (≈ 2 weeks) | §2 feedback pass for 6–12; §3 placement, mastery estimate, spaced review |
+| **M3** (≈ 2 weeks) | §4 widget-as-answer and expression entry; §5 accessibility and touch; §6 cloud save and save codes |
+| **M4** (≈ 2 weeks) | §6 teacher view; §7 campaign, boss mechanics, missions; §8 pilot and calibration |
+
+**M1 status (November 2026).** Done:
+- The project is under git.
+- `npm run ci` runs the type check, QA at RUNS=150, 590 unit tests and the build.
+- A Playwright suite of 30 tests covers onboarding, quests, Blitz and bosses at phone, tablet and desktop sizes.
+- In the K–5 feedback pass, every generated problem has a hint and a step-by-step explanation, and every distractor carries one of 105 catalogued misconceptions. QA at RUNS=600 reports 0 errors and 0 warnings.
+
+Still open from §1:
+- CI on a hosted runner (the repository has no remote yet).
+- Visual regression.
+- The performance budget. The entry chunk grew to about 366 KB gzip with the new feedback text, so splitting the curriculum by grade matters more now.
+- Schema validation and the concept preview page.
+
+## Risks
+
+- **Content volume** (203 concepts × 3 levels of hints, explanations and tagged distractors). Mitigation: shared explanation builders for each generator family, and review by a math teacher.
+- **Child privacy.** Mitigation: accounts stay optional and nickname-only, with legal review before analytics or cloud features.
+- **Low-end devices.** Mitigation: low-power mode, and a performance budget enforced in CI.
+- **Scope.** P2 work moves to v3 if M1–M3 slip. P0 items are never cut.

@@ -1,0 +1,161 @@
+/** Stars, XP, mastery, unlocks and badges. */
+import { addXP, giveBadge, prog, save, persist, levelInfo } from '../core/state';
+import { ALL, byId, byGrade, mastered, newlyUnlockedBy, byDomain } from '../graph/graph';
+import { THREADS } from '../data/threads';
+import { DOMAINS } from '../data/meta';
+import type { Concept, DomainId, Level } from '../data/types';
+
+export const BADGES = [
+  { id: 'first-steps', icon: '👣', name: 'First Steps', desc: 'Finish your first quest' },
+  { id: 'triple', icon: '🌟', name: 'Triple Star', desc: 'Earn 3 stars on a quest' },
+  { id: 'combo10', icon: '🔥', name: 'On Fire', desc: 'Reach a 10× combo' },
+  { id: 'many-ways', icon: '🔭', name: 'Many Ways', desc: 'Explore every lens of one concept' },
+  { id: 'explorer', icon: '🧭', name: 'Explorer', desc: 'Visit 25 different concepts' },
+  { id: 'bridge', icon: '🌉', name: 'Bridge Builder', desc: 'Master an idea that joins two strands' },
+  { id: 'weaver', icon: '🧶', name: 'Thread Weaver', desc: 'Complete a whole big-idea thread' },
+  { id: 'realm', icon: '🏰', name: 'Realm Keeper', desc: 'Master every concept in one grade' },
+  { id: 'boss', icon: '⚔️', name: 'Boss Breaker', desc: 'Defeat a realm boss' },
+  { id: 'flawless', icon: '💎', name: 'Flawless', desc: 'Defeat a boss without taking damage' },
+  { id: 'blitz20', icon: '⚡', name: 'Lightning', desc: 'Score 20 in a Blitz round' },
+  { id: 'polymath', icon: '🎓', name: 'Polymath', desc: 'Master a concept in all nine strands' },
+  { id: 'centurion', icon: '💯', name: 'Centurion', desc: 'Answer 100 questions correctly' },
+  { id: 'scholar', icon: '📚', name: 'Scholar', desc: 'Master 50 concepts' },
+  { id: 'summit', icon: '🏔️', name: 'Summit', desc: 'Master a calculus concept' },
+] as const;
+
+export interface RunResult {
+  id: string;
+  mode: 'quest' | 'blitz';
+  correct: number;
+  total: number;
+  failed: boolean;
+  bestCombo: number;
+  level: Level;
+}
+
+export interface RunOutcome {
+  stars: number;
+  prevStars: number;
+  xp: number;
+  accuracy: number;
+  unlocked: Concept[];
+  badges: string[];
+  level: number;
+  leveledUp: boolean;
+}
+
+export function starsFor(acc: number, failed: boolean): number {
+  if (failed) return 0;
+  if (acc >= 0.9) return 3;
+  if (acc >= 0.75) return 2;
+  if (acc >= 0.5) return 1;
+  return 0;
+}
+
+export function recordRun(r: RunResult): RunOutcome {
+  const p = prog(r.id);
+  const s = save();
+  const acc = r.total ? r.correct / r.total : 0;
+  const prevStars = p.stars;
+  const wasMastered = mastered(r.id);
+  const lvlBefore = levelInfo().level;
+  const earned = r.mode === 'quest' ? starsFor(acc, r.failed) : 0;
+  p.plays++;
+  p.last = Date.now();
+  p.best = Math.max(p.best, acc);
+  p.mastery = p.plays === 1 ? acc : 0.6 * p.mastery + 0.4 * acc;
+  if (earned > p.stars) p.stars = earned;
+  s.stats.correct += r.correct;
+  s.stats.answered += r.total;
+  s.stats.bestCombo = Math.max(s.stats.bestCombo, r.bestCombo);
+  if (r.mode === 'blitz') s.stats.blitzBest = Math.max(s.stats.blitzBest, r.correct);
+
+  const mult = [1, 1, 1.25, 1.5][r.level];
+  let xp = r.correct * 10 * mult + r.bestCombo * 2;
+  const newStars = Math.max(0, p.stars - prevStars);
+  xp += newStars * 25;
+  if (!wasMastered && p.stars > 0) xp += 20;
+  persist();
+  addXP(xp);
+
+  const unlocked = !wasMastered && p.stars > 0 ? newlyUnlockedBy(r.id) : [];
+  const badges = checkBadges(r);
+  const lvl = levelInfo().level;
+  return { stars: earned, prevStars, xp: Math.round(xp), accuracy: acc, unlocked, badges, level: lvl, leveledUp: lvl > lvlBefore };
+}
+
+export function recordBoss(grade: number, won: boolean, flawless: boolean, correct: number): { xp: number; badges: string[] } {
+  const s = save();
+  const key = String(grade);
+  const b = s.bosses[key] ?? { defeated: false, best: 0 };
+  const first = won && !b.defeated;
+  b.defeated = b.defeated || won;
+  b.best = Math.max(b.best, correct);
+  s.bosses[key] = b;
+  s.stats.correct += correct;
+  persist();
+  const xp = correct * 12 + (won ? 150 : 0) + (first ? 200 : 0);
+  addXP(xp);
+  const badges: string[] = [];
+  if (won && giveBadge('boss')) badges.push('boss');
+  if (won && flawless && giveBadge('flawless')) badges.push('flawless');
+  return { xp, badges };
+}
+
+function checkBadges(r: RunResult): string[] {
+  const got: string[] = [];
+  const s = save();
+  const give = (id: string) => giveBadge(id) && got.push(id);
+  if (r.mode === 'quest' && !r.failed) give('first-steps');
+  if ((s.progress[r.id]?.stars ?? 0) >= 3) give('triple');
+  if (r.bestCombo >= 10) give('combo10');
+  if (r.mode === 'blitz' && r.correct >= 20) give('blitz20');
+  if (s.stats.correct >= 100) give('centurion');
+  const masteredList = ALL.filter((c) => mastered(c.id));
+  if (masteredList.length >= 50) give('scholar');
+  const c = byId.get(r.id);
+  if (c && mastered(c.id)) {
+    const doms = new Set(c.prereqs.map((p) => byId.get(p)?.domain).filter(Boolean));
+    doms.add(c.domain);
+    if (doms.size >= 2) give('bridge');
+    if (c.domain === 'calc') give('summit');
+    if (byGrade(c.grade).every((x) => mastered(x.id))) give('realm');
+  }
+  if ((Object.keys(DOMAINS) as DomainId[]).every((d) => byDomain(d).some((x) => mastered(x.id)))) give('polymath');
+  if (THREADS.some((t) => t.steps.every((st) => mastered(st)))) give('weaver');
+  return got;
+}
+
+export function noteVisit(id: string) {
+  const p = prog(id);
+  if (!p.visited) {
+    p.visited = true;
+    persist();
+    const visited = Object.values(save().progress).filter((x) => x.visited).length;
+    if (visited >= 25) giveBadge('explorer');
+  }
+}
+
+export function noteLens(id: string, kind: string) {
+  const p = prog(id);
+  if (!p.lenses.includes(kind)) {
+    p.lenses.push(kind);
+    persist();
+    const c = byId.get(id);
+    if (c && c.lenses.every((l) => p.lenses.includes(l.kind))) giveBadge('many-ways');
+  }
+}
+
+/** A realm boss unlocks once 60% of the grade's concepts have a star. */
+export function bossReady(grade: number): boolean {
+  const list = byGrade(grade);
+  if (!list.length) return false;
+  return list.filter((c) => mastered(c.id)).length / list.length >= 0.6 || save().settings.freeRoam;
+}
+export function bossDefeated(grade: number): boolean {
+  return !!save().bosses[String(grade)]?.defeated;
+}
+
+export function badgeInfo(id: string) {
+  return BADGES.find((b) => b.id === id);
+}

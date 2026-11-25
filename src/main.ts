@@ -1,0 +1,61 @@
+import '@fontsource-variable/fredoka';
+import '@fontsource-variable/nunito';
+import 'katex/dist/katex.min.css';
+import './styles/main.css';
+
+import { $ } from './core/dom';
+import { load, save, bus, learnerStage, touchDay } from './core/state';
+import { sfx } from './core/audio';
+import { initFx, confetti } from './core/fx';
+import { toast } from './ui/overlay';
+import { onGalaxyMode, go } from './app';
+import { Galaxy } from './scenes/galaxy';
+import { world } from './world';
+import { badgeInfo } from './game/progression';
+import { validateGraph, ALL } from './graph/graph';
+
+import './screens/title';
+import './screens/onboarding';
+import './screens/atlas';
+import './screens/lesson';
+import './screens/challenge';
+import './screens/results';
+import './screens/profile';
+import './screens/map2d';
+import './screens/boss';
+
+load();
+touchDay();
+initFx(document.body);
+document.body.dataset.stage = String(learnerStage());
+bus.on('change', () => (document.body.dataset.stage = String(learnerStage())));
+
+world.galaxy = new Galaxy($('#galaxy-host'), $('#labels'));
+onGalaxyMode((m) => world.galaxy?.setMode(m));
+
+bus.on('levelup', (lvl) => {
+  sfx.levelup();
+  toast('🎉', `Level ${lvl}!`, 'Your explorer grows stronger.');
+  confetti(innerWidth - 200, 80, 80);
+});
+bus.on('badge', (id) => {
+  const b = badgeInfo(id);
+  if (b) {
+    toast(b.icon, `Badge: ${b.name}`, b.desc, 4500);
+    sfx.unlock();
+  }
+});
+
+// Audio must start from a user gesture.
+addEventListener('pointerdown', () => sfx.wake(), { once: true });
+addEventListener('keydown', () => sfx.wake(), { once: true });
+
+if (import.meta.env.DEV) {
+  const errs = validateGraph();
+  if (errs.length) console.warn(`[curriculum] ${errs.length} issues`, errs);
+  console.info(`[curriculum] ${ALL.length} concepts loaded`);
+  import('./widgets').then(({ mountWidget }) => ((window as any).__axiom = { save, go, ALL, mountWidget }));
+  import('./dev/playtest');
+}
+
+go(save().profile ? 'title' : 'title');
