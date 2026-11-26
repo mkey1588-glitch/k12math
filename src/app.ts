@@ -36,6 +36,9 @@ export function go(name: string, arg?: any) {
   $('#modal-root').replaceChildren();
   document.querySelectorAll('.search-back').forEach((el) => el.remove());
   const app = $('#app');
+  // A screen still fading out from an earlier step goes now, so going back and forth quickly
+  // never leaves two copies of a screen on the page.
+  app.querySelectorAll(':scope > .screen.leaving').forEach((el) => el.remove());
   if (current) {
     const old = current;
     try {
@@ -44,6 +47,9 @@ export function go(name: string, arg?: any) {
       console.error(e);
     }
     old.el.classList.add('leaving');
+    // While it fades out, the old screen is out of reach for keyboards and screen readers.
+    old.el.inert = true;
+    old.el.setAttribute('aria-hidden', 'true');
     setTimeout(() => old.el.remove(), 300);
   }
   const el = document.createElement('section');
