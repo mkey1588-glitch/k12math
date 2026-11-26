@@ -7,7 +7,7 @@ npm install
 npm run dev      # http://localhost:5199
 npm run build    # type-check + production build into dist/
 npm run qa       # validate graph and misconceptions, fuzz every generator, check feedback, compile all TeX
-npm test         # unit tests (Vitest): graph rules, progression, mastery, placement, review, K–12 feedback, problem builder, expression parser, answer checkers
+npm test         # unit tests (Vitest): graph rules, progression, mastery, placement, review, explorers and saves, K–12 feedback, problem builder, expression parser, answer checkers
 npm run e2e      # end-to-end tests (Playwright) at phone, tablet and desktop sizes
 npm run ci       # type-check + QA (RUNS=150) + unit tests + build
 npm run map      # regenerate docs/CURRICULUM_MAP.md
@@ -37,8 +37,9 @@ src/data/threads.ts        big-idea threads
 src/data/meta.ts           strands, learner stages, lenses, realms & bosses
 src/graph/graph.ts         dependency graph: known/assumed status, estimate, unlocks, paths, recommendations, validation
 src/game/                  progression (stars, XP, badges), mastery model, spaced review, placement check
+src/core/                  live save and explorers, storage (browser and Claude account), save codes, audio, speech, markup
 src/scenes/                3D galaxy atlas and boss scenes (Three.js)
-src/screens/               title, onboarding, placement, atlas, lesson, challenge, results, boss, review, chart, profile
+src/screens/               title (explorer picker), onboarding, placement, atlas, lesson, challenge, results, boss, review, chart, profile
 src/widgets/w/*.ts         interactives (see src/widgets/CATALOG.md); several double as answers
 src/widgets/answers.ts     what each widget answer checks (pure)
 src/challenges/            problem builders, grading for every kind (check.ts), the answer pads (answer-ui.ts, expr-input.ts, graphpad.ts)
@@ -52,6 +53,7 @@ docs/CURRICULUM_MAP.md     generated map of every concept, link and thread
 ## Documentation
 
 - [docs/DESIGN.md](docs/DESIGN.md): teaching approach, game design, dependency model, architecture and QA.
+- [docs/PUBLISHING.md](docs/PUBLISHING.md): publishing as a claude.ai artifact, the capabilities to declare and what to check on the live page.
 - [docs/CURRICULUM_MAP.md](docs/CURRICULUM_MAP.md): every concept, link and thread (generated).
 - [src/widgets/CATALOG.md](src/widgets/CATALOG.md): the interactives and their modes.
 
@@ -61,4 +63,4 @@ In development builds, `window.__bot` plays quests and boss fights through the r
 
 Add a `def({...})` entry to the right grade file with `prereqs`, `lenses`, `explore` widgets and a `gen(r, level)` problem generator, then run `npm run qa`. The atlas, chart, connections and unlocks update automatically. Every generated problem needs a `hint` and a step-by-step `explain`, and every multiple-choice distractor is tagged with a misconception (`tag(value, 'misconception-id')`, catalog in `src/data/misconceptions.ts`). Hands-on problems (`widgetQ`, `exprQ`, `graphQ`, `orderQ` in `src/challenges/problem.ts`) list at least one known wrong answer with its misconception; QA enforces all of this.
 
-Progress is stored in the browser's localStorage on this device.
+Several explorers can share a device, each with their own progress. Progress is kept in the browser's localStorage and, when the game runs as a claude.ai artifact, in each viewer's own Claude account; a save code moves an explorer to any other device or browser. See [docs/DESIGN.md §5.4](docs/DESIGN.md#54-saves-explorers-and-the-claude-account).

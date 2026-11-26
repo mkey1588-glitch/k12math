@@ -174,6 +174,42 @@ body.hide-galaxy #galaxy-host { opacity: 0; }
 .title-foot { position: absolute; bottom: 22px; left: 0; right: 0; text-align: center; color: var(--text-3); font-size: 0.85rem; pointer-events: none; }
 .title-stats { display: flex; gap: 28px; justify-content: center; margin-top: 38px; color: var(--text-2); }
 .title-stats b { display: block; font-family: var(--font-display); font-size: 1.8rem; color: var(--text); }
+/* Explorers on this device: the title's picker, and the save-code dialogs. */
+.title-picker { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.title-who { font-family: var(--font-display); font-size: 1.2rem; font-weight: 600; margin: 0; color: var(--text-2); }
+.explorer-list { list-style: none; margin: 0; padding: 4px; width: min(440px, 100%); display: flex; flex-direction: column; gap: 10px; max-height: 40vh; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.explorer-row { display: flex; align-items: center; gap: 8px; }
+.explorer-card { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 10px 16px 10px 10px; border-radius: 18px; border: 1px solid var(--line-2); color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: transform .15s, border-color .2s; }
+.explorer-card:hover { transform: translateY(-2px); border-color: var(--accent-2); }
+.explorer-card:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+.explorer-card.first { border-color: rgba(124, 92, 255, .75); box-shadow: 0 10px 34px rgba(92, 130, 255, .35); }
+.explorer-card .av svg, .xp-preview .av svg { width: 46px; height: 46px; display: block; }
+.explorer-card .who { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.explorer-card .who b { font-family: var(--font-display); font-size: 1.12rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.explorer-card .who small { color: var(--text-2); font-weight: 700; }
+.explorer-card .go { color: var(--accent-2); }
+.explorer-del { flex: none; width: 38px; height: 38px; opacity: .75; color: var(--text-2); }
+.explorer-del:hover, .explorer-del:focus-visible { opacity: 1; color: #fecdd3; }
+.title-picker .title-actions { gap: 10px; }
+.fld-label { display: block; font-weight: 800; font-size: .85rem; margin: 14px 0 6px; color: var(--text-2); }
+.code-box { width: 100%; min-height: 110px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line-2); background: rgba(0, 0, 0, .3); color: var(--text); font: 600 .8rem/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; word-break: break-all; resize: vertical; }
+.code-box:focus { outline: none; border-color: var(--accent-2); box-shadow: 0 0 0 4px rgba(34, 211, 238, .15); }
+.code-msg { margin: 8px 0 0; font-weight: 700; font-size: .9rem; }
+.code-msg:empty { display: none; }
+.code-msg.ok { color: var(--good); }
+.code-msg.bad { color: #fda4af; }
+.code-size { margin: 6px 0 0; font-size: .8rem; }
+.code-target { width: 100%; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line-2); background: var(--panel-solid); color: var(--text); font: inherit; }
+.code-effect { margin-top: 12px; }
+.code-effect p { margin: 0 0 8px; }
+.replace-warn { color: #fecdd3; font-weight: 700; }
+.xp-preview { display: flex; gap: 12px; align-items: center; padding: 10px 12px; border-radius: 14px; background: var(--panel-3); border: 1px solid var(--line); margin: 10px 0; }
+.xp-preview > div { min-width: 0; overflow-wrap: anywhere; }
+.dlg-foot { justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.name-note { margin: -12px 0 10px; font-size: .85rem; }
+.name-dup { margin: 0 0 10px; font-size: .85rem; color: var(--gold); }
+.name-dup:empty { display: none; }
+.store-status { font-size: .9rem; }
 
 /* ------------------------------ onboarding ------------------------------ */
 .onb { display: grid; place-items: center; padding: 20px; background: rgba(4, 7, 19, 0.35); }
@@ -648,6 +684,9 @@ body[data-stage='1'] .choice .k { display: none; }
   .title-wrap::before { inset: -40px -16px; }
   .title-stats { gap: 16px; flex-wrap: wrap; margin-top: 26px; }
   .title-stats b { font-size: 1.4rem; }
+  /* The explorer picker makes the title taller than a phone: scroll it, with the footer in the flow. */
+  .title-screen { overflow-y: auto; padding-top: 7vh; padding-bottom: 12px; }
+  .title-foot { position: static; padding: 0 16px 8px; }
   .logo-sub { font-size: 1rem; }
   .lesson-head { flex-wrap: wrap; }
   .map-grid { --strand-w: 84px; gap: 8px; }

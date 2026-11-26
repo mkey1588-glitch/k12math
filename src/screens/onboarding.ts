@@ -1,6 +1,8 @@
 import { h, clear } from '../core/dom';
 import { route, go } from '../app';
-import { save, setProfile, persist, resetAll, load } from '../core/state';
+import { save, setProfile, persist, beginExplorer, cancelExplorer, explorers } from '../core/state';
+import { cleanName } from '../core/book';
+import { NAME_MAX } from '../core/save';
 import { sfx } from '../core/audio';
 import { say } from '../core/speech';
 import { AVATARS, avatarSvg, mascotSvg } from '../ui/art';
@@ -9,16 +11,19 @@ import { mountPlacement } from './placement';
 import type { StageId } from '../data/types';
 
 /**
- * Onboarding: name and companion → grade → placement check (optional) → how the Atlas works.
- * The profile is saved when the learner leaves the grade step, so the
- * placement check can read the grade and record what it finds.
+ * Onboarding a new explorer: nickname and companion → grade → placement
+ * check (optional) → how the Atlas works. Explorers already on the device are
+ * left as they are. The new explorer is saved when they leave the grade step,
+ * so the placement check can read the grade and record what it finds;
+ * cancelling before that saves nothing.
  */
 route(
   'onboarding',
   'dim',
   (root) => {
     root.classList.add('onb');
-    const prev = save().profile;
+    const others = explorers();
+    beginExplorer();
     let name = '';
     let avatar = Math.floor(Math.random() * AVATARS.length);
     let grade = 3;
@@ -36,9 +41,24 @@ route(
       clear(card);
       card.appendChild(steps());
       if (step === 0) {
-        const input = h('input', { class: 'name-input', placeholder: 'Type your explorer name…', maxlength: 18, value: name }) as HTMLInputElement;
-        input.oninput = () => (name = input.value);
+        const input = h('input', {
+          class: 'name-input',
+          placeholder: 'Type a nickname…',
+          maxlength: NAME_MAX,
+          value: name,
+          autocomplete: 'off',
+          'aria-label': 'Explorer nickname',
+          'aria-describedby': 'onb-name-note',
+        }) as HTMLInputElement;
+        const dup = h('p', { class: 'name-dup', role: 'status' });
+        const checkDup = () => {
+          const n = name.trim().toLowerCase();
+          const taken = n && others.find((x) => x.name.toLowerCase() === n);
+          dup.textContent = taken ? `Another explorer here is called ${taken.name}. A different nickname makes it easy to tell you apart.` : '';
+        };
+        input.oninput = () => ((name = input.value), checkDup());
         input.onkeydown = (e) => e.key === 'Enter' && next();
+        checkDup();
         const grid = h('div', { class: 'avatar-grid' });
         AVATARS.forEach((a, i) => {
           const opt = h('div', { class: 'avatar-opt' + (i === avatar ? ' on' : ''), onclick: () => ((avatar = i), sfx.pop(), render()) }, h('span', { html: avatarSvg(i) }), h('small', null, a.name));
@@ -47,9 +67,16 @@ route(
         card.append(
           h('div', { class: 'row', style: { gap: '16px' } }, h('span', { html: mascotSvg('mascot') }), h('div', null, h('h2', null, 'Welcome, explorer!'), h('p', { class: 'muted', style: { margin: 0 } }, "I'm Axi. I'll guide you through the Atlas, a galaxy where every star is a math idea. What should I call you?"))),
           input,
+          h('p', { class: 'name-note faint', id: 'onb-name-note' }, '🔒 A nickname is all the Atlas keeps about you, so no full names, please.'),
+          dup,
           h('h4', { class: 'sec-title' }, 'Choose your shape companion'),
           grid,
-          h('div', { class: 'onb-foot' }, h('span'), h('button', { class: 'btn btn-primary', onclick: next }, 'Next →')),
+          h(
+            'div',
+            { class: 'onb-foot' },
+            others.length && !committed ? h('button', { class: 'btn', onclick: () => (sfx.click(), go('title')) }, '← Cancel') : h('span'),
+            h('button', { class: 'btn btn-primary', onclick: next }, 'Next →'),
+          ),
         );
         setTimeout(() => input.focus(), 50);
       } else if (step === 1) {
@@ -133,17 +160,10 @@ route(
       if (step === 1) say('What grade are you in?');
     }
 
-    /** Save the profile (once per visit a different explorer starts a fresh save). Safe to repeat. */
+    /** Save the profile: the first time, this adds the new explorer to the device. Safe to repeat. */
     function commitProfile() {
-      if (!committed && prev && prev.name !== name.trim()) {
-        // A different explorer: start a fresh save but keep device settings.
-        const keep = { ...save().settings };
-        resetAll();
-        load();
-        Object.assign(save().settings, keep);
-      }
       committed = true;
-      setProfile({ name: name.trim().slice(0, 18) || 'Explorer', avatar, grade });
+      setProfile({ name: cleanName(name), avatar, grade });
       save().settings.voice = stageForGrade(grade) === 1;
       persist();
     }
@@ -154,12 +174,11 @@ route(
       go('atlas', { tutorial: true });
     }
 
-    if (prev) {
-      name = prev.name;
-      avatar = prev.avatar;
-      grade = prev.grade;
-    }
     render();
-    return () => stopPlacement?.();
+    return () => {
+      stopPlacement?.();
+      // Left before the grade step: nothing was saved, so whoever played last is back.
+      if (!committed) cancelExplorer();
+    };
   },
 );

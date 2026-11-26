@@ -4,7 +4,7 @@ import 'katex/dist/katex.min.css';
 import './styles/main.css';
 
 import { $ } from './core/dom';
-import { load, save, bus, learnerStage, touchDay } from './core/state';
+import { load, save, bus, learnerStage, connectCloud, flushSaves, onStorageEvent, refreshFromCloud, bookSnapshot, storageStatus, syncNow } from './core/state';
 import { sfx } from './core/audio';
 import { initFx, confetti } from './core/fx';
 import { toast } from './ui/overlay';
@@ -26,14 +26,31 @@ import './screens/boss';
 import './screens/placement';
 import './screens/review';
 
+// This device's explorers load at once; the Claude account's copy (as an artifact) is merged in when it answers.
 load();
-touchDay();
 initFx(document.body);
 document.body.dataset.stage = String(learnerStage());
 bus.on('change', () => (document.body.dataset.stage = String(learnerStage())));
 
 world.galaxy = new Galaxy($('#galaxy-host'), $('#labels'));
 onGalaxyMode((m) => world.galaxy?.setMode(m));
+// Another explorer, or progress merged in from another copy: redraw the galaxy, retune the music.
+bus.on('explorers', () => {
+  world.galaxy?.refreshStatus();
+  sfx.refreshMusic();
+});
+
+// Store everything when the page is hidden or closed; when it comes back after a while,
+// bring in progress made meanwhile on other devices. Another tab's saves are merged in too.
+let hiddenAt = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') {
+    hiddenAt = Date.now();
+    flushSaves();
+  } else if (hiddenAt && Date.now() - hiddenAt > 60_000) void refreshFromCloud();
+});
+addEventListener('pagehide', flushSaves);
+addEventListener('storage', onStorageEvent);
 
 bus.on('levelup', (lvl) => {
   sfx.levelup();
@@ -56,8 +73,9 @@ if (import.meta.env.DEV) {
   const errs = validateGraph();
   if (errs.length) console.warn(`[curriculum] ${errs.length} issues`, errs);
   console.info(`[curriculum] ${ALL.length} concepts loaded`);
-  import('./widgets').then(({ mountWidget }) => ((window as any).__axiom = { save, go, ALL, mountWidget }));
+  import('./widgets').then(({ mountWidget }) => ((window as any).__axiom = { save, go, ALL, mountWidget, book: bookSnapshot, storage: storageStatus, syncNow }));
   import('./dev/playtest');
 }
 
-go(save().profile ? 'title' : 'title');
+go('title');
+void connectCloud();
