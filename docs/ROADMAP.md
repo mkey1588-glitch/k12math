@@ -174,7 +174,7 @@ Publishing now needs the `db` and `user` capabilities ([PUBLISHING.md](PUBLISHIN
 
 **M3 merge (November 2026).** §4 and §6 are merged into `main` and pass together: QA at RUNS=600 with 0 errors and 0 warnings, 1,563 unit tests, the build, and all 99 e2e tests at phone, tablet and desktop sizes. Testing them together exposed a navigation race from v1: a screen left and re-entered within its 300 ms fade-out briefly existed twice. Navigation now removes any screen still fading out, and a fading screen is hidden from keyboards and screen readers. §5 (accessibility and touch) is next.
 
-**M3 status (November 2026), §5 accessibility and touch.** Done (see the status note under §5) on a branch, not yet merged: `npm run ci` passes with 1,606 unit tests, QA at RUNS=600 reports 0 errors and 0 warnings, and all 132 e2e tests pass at phone, tablet and desktop sizes (33 new: axe scans, a keyboard-only quest, the widget sweep, touch sizes, display options). Still open: a quest played with VoiceOver by hand, and a way to lengthen or turn off the boss and placement clocks.
+**M3 status (November 2026), §5 accessibility and touch.** Done (see the status note under §5), merged into main (d6fa0c9) and published as artifact version 3, which also turns on account saves (`db` and `user`, see docs/PUBLISHING.md). `npm run ci` passes with 1,606 unit tests, QA at RUNS=600 reports 0 errors and 0 warnings, and the e2e suite passes at phone, tablet and desktop sizes: 126 tests run and 6 size-specific ones are skipped (33 are new: axe scans, a keyboard-only quest, the widget sweep, touch sizes, display options). Still open: a quest played with VoiceOver by hand, and a way to lengthen or turn off the boss and placement clocks.
 
 ## Risks
 
