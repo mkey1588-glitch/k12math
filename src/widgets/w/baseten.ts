@@ -53,7 +53,7 @@ function block(place: number): THREE.Group {
 const widget: Widget = (host, p, ctx) => {
   const A = ctx.answer;
   const task = A?.task as TaskOf<'blocks'> | undefined;
-  const { canvasWrap, overlay, controls } = frame(host);
+  const { canvasWrap, overlay, controls } = frame(host, ctx);
   const maxV: number = task?.max ?? p.max ?? 999;
   const places = maxV >= 1000 ? 4 : maxV >= 100 ? 3 : 2;
   const st = stage3d(canvasWrap, { cam: A ? [0.4, 4.9, 7.4] : [0.6, 4.4, 7.6], target: [0, 1.0, 0] });

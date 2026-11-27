@@ -1,5 +1,5 @@
 /** Calculus lab: limits (zoom into a hole), secant → tangent, f and f′ together, Riemann sums, the FTC accumulator, optimization, slope fields. */
-import { Surface, Plot, frame, ui, C, DFONT, nfmt, type Widget } from '../kit';
+import { Surface, Plot, frame, ui, C, DFONT, nfmt, type Widget, keys } from '../kit';
 import { sfx } from '../../core/audio';
 
 const FNS: Record<string, { f: (x: number) => number; d: (x: number) => number; tex: string; dtex: string; view: [number, number, number, number] }> = {
@@ -10,7 +10,7 @@ const FNS: Record<string, { f: (x: number) => number; d: (x: number) => number; 
 };
 
 const widget: Widget = (host, p, ctx) => {
-  const { canvasWrap, overlay, controls } = frame(host);
+  const { canvasWrap, overlay, controls } = frame(host, ctx);
   const s = new Surface(canvasWrap);
   const mode: string = p.mode ?? 'secant';
   const note = ui.note(overlay);
@@ -45,12 +45,28 @@ const widget: Widget = (host, p, ctx) => {
     let a = 1;
     let h = 1.5;
     pickFn(['sq', 'cubic', 'sin', 'exp']);
-    ui.slider(controls, { label: '$a$', min: -2.5, max: 2.5, step: 0.05, value: a, fmt: (v) => nfmt(v, 2), onInput: (v) => (a = v) });
+    const as = ui.slider(controls, { label: '$a$', min: -2.5, max: 2.5, step: 0.05, value: a, fmt: (v) => nfmt(v, 2), onInput: (v) => (a = v) });
     if (mode === 'secant') ui.slider(controls, { label: '$h$', min: 0.01, max: 2, step: 0.01, value: h, fmt: (v) => nfmt(v, 2), onInput: (v) => (h = v) });
     const pl = new Plot(s, { x0: -3, x1: 3, y0: -2, y1: 7 }, { pad: 24 });
     let trace: [number, number][] = [];
     let lastKey = key;
-    s.pointer({ move: (x) => s.dragging && (a = Math.max(FNS[key].view[0], Math.min(FNS[key].view[1], pl.ix(x)))) });
+    const setA = (v: number) => {
+      a = Math.max(FNS[key].view[0], Math.min(FNS[key].view[1], Math.round(v * 100) / 100));
+      as.set(Math.max(-2.5, Math.min(2.5, a)));
+    };
+    s.pointer({ move: (x) => s.dragging && setA(pl.ix(x)) });
+    keys(s, [
+      {
+        kind: 'value',
+        name: 'Point a',
+        min: -3,
+        max: 3,
+        value: () => a,
+        text: () => `a = ${nfmt(a, 2)}, slope ${nfmt(FNS[key].d(a), 3)}`,
+        step: (d, big) => setA(a + d * (big ? 0.5 : 0.05)),
+        at: () => [pl.X(a), pl.Y(FNS[key].f(a))],
+      },
+    ]);
     s.draw = () => {
       const F = FNS[key];
       if (key !== lastKey) ((trace = []), (lastKey = key), (a = (F.view[0] + F.view[1]) / 2));
@@ -186,7 +202,7 @@ const widget: Widget = (host, p, ctx) => {
   const curves: [number, number][][] = [];
   ui.seg(controls, [{ label: "y' = ky", value: 'ky' }, { label: "y' = x − y", value: 'xy' }, { label: "y' = −x/y", value: 'circ' }], eq, (v) => ((eq = v), (curves.length = 0)));
   ui.slider(controls, { label: '$k$', min: -1, max: 1, step: 0.1, value: k, onInput: (v) => ((k = v), (curves.length = 0)) });
-  ui.button(controls, '🧹', () => (curves.length = 0));
+  ui.button(controls, '🧹', () => (curves.length = 0)).setAttribute('aria-label', 'Clear the curves');
   const g = (x: number, y: number) => (eq === 'ky' ? k * y : eq === 'xy' ? x - y : -x / (Math.abs(y) < 1e-3 ? 1e-3 : y));
   const pl = new Plot(s, { x0: -5, x1: 5, y0: -4, y1: 4 }, { equal: true, pad: 18 });
   const solve = (x0: number, y0: number) => {
@@ -209,13 +225,32 @@ const widget: Widget = (host, p, ctx) => {
     }
     return out;
   };
-  s.pointer({
-    down: (x, y) => {
-      curves.push(solve(pl.ix(x), pl.iy(y)));
-      if (curves.length > 6) curves.shift();
-      sfx.pop();
-    },
-  });
+  const drop = (x: number, y: number) => {
+    curves.push(solve(x, y));
+    if (curves.length > 6) curves.shift();
+    sfx.pop();
+  };
+  s.pointer({ down: (x, y) => drop(pl.ix(x), pl.iy(y)) });
+  // Keyboard: move a cursor over the field and drop a starting value with Space.
+  const cur: [number, number] = [0, 1];
+  keys(
+    s,
+    [
+      {
+        kind: 'point',
+        name: 'Starting point',
+        text: () => `(${nfmt(cur[0], 1)}, ${nfmt(cur[1], 1)}): Space drops a solution here`,
+        nudge: (dx, dy, big) => {
+          const k = big ? 1 : 0.5;
+          cur[0] = Math.max(-4.5, Math.min(4.5, cur[0] + dx * k));
+          cur[1] = Math.max(-3.5, Math.min(3.5, cur[1] + dy * k));
+        },
+        press: () => drop(cur[0], cur[1]),
+        at: () => [pl.X(cur[0]), pl.Y(cur[1])],
+      },
+    ],
+    { hint: 'Arrow keys move the starting point; Space drops a solution curve there.' },
+  );
   s.draw = () => {
     pl.fit();
     pl.axes({ step: 1 });

@@ -1,5 +1,5 @@
 /** Angle lab: protractor, turns, vertical & linear pairs, parallel lines with a transversal, triangle angle sum. */
-import { Surface, frame, ui, C, DFONT, approach, nfmt, answer, SPECS, type Widget, type AnswerCtx, type AnswerHandle } from '../kit';
+import { Surface, frame, ui, C, DFONT, approach, nfmt, answer, keys, hitR, handleR, snapTo, SPECS, type Widget, type AnswerCtx, type AnswerHandle } from '../kit';
 import { sfx } from '../../core/audio';
 import type { States, TaskOf } from '../answers';
 
@@ -99,7 +99,7 @@ function makeMode(host: HTMLElement, a: AnswerCtx, color: string): AnswerHandle<
 
 const widget: Widget = (host, p, ctx) => {
   if (ctx.answer) return makeMode(host, ctx.answer, ctx.color);
-  const { canvasWrap, overlay, controls } = frame(host);
+  const { canvasWrap, overlay, controls } = frame(host, ctx);
   const s = new Surface(canvasWrap);
   const mode: string = p.mode ?? 'measure';
   const note = ui.note(overlay);
@@ -132,13 +132,38 @@ const widget: Widget = (host, p, ctx) => {
         let a = Math.atan2(cy - y, x - cx) / D;
         if (a < 0) a += 360;
         if (mode === 'measure') a = Math.min(180, a > 270 ? 0 : a);
-        const nd = Math.round(a);
+        // A finger snaps to 5°.
+        const nd = snapTo(a, 1, 5) % (mode === 'measure' ? 181 : 361);
         if (nd !== deg) {
           deg = nd;
           if (nd % 10 === 0) sfx.tick();
         }
       },
     });
+    const geo = () => {
+      const cx = s.w / 2;
+      const cy = mode === 'turn' ? s.h / 2 + 10 : s.h * 0.72;
+      const R = Math.min(s.w * 0.4, s.h * (mode === 'turn' ? 0.38 : 0.62));
+      return { cx, cy, R };
+    };
+    const max = mode === 'measure' ? 180 : 360;
+    keys(s, [
+      {
+        kind: 'value',
+        name: mode === 'turn' ? 'Turn' : 'Gold ray',
+        min: 0,
+        max,
+        value: () => deg,
+        text: () => `${deg} degrees, ${kind(deg)}`,
+        step: (d, big) => (deg = Math.max(0, Math.min(max, deg + d * (big ? 10 : 1)))),
+        home: () => (deg = 0),
+        end: () => (deg = max),
+        at: () => {
+          const { cx, cy, R } = geo();
+          return [cx + Math.cos(shown * D) * R, cy - Math.sin(shown * D) * R];
+        },
+      },
+    ]);
     if (mode === 'turn') {
       for (const [lab, v] of [
         ['¼ turn', 90],
@@ -173,7 +198,7 @@ const widget: Widget = (host, p, ctx) => {
       const ex = cx + Math.cos(shown * D) * R;
       const ey = cy - Math.sin(shown * D) * R;
       s.line(cx, cy, ex, ey, C.gold, 4);
-      s.circle(ex, ey, 11, { fill: C.gold, glow: C.gold });
+      s.circle(ex, ey, handleR(11), { fill: C.gold, glow: C.gold });
       if (mode === 'turn') s.glyph('🐢', ex, ey - 22, 28);
       if (Math.abs(shown - 90) < 0.5) s.rect(cx, cy - 20, 20, 20, { stroke: C.pink, lw: 2.5 });
       s.circle(cx, cy, 6, { fill: C.white });
@@ -191,16 +216,31 @@ const widget: Widget = (host, p, ctx) => {
         if (!s.dragging) return;
         let d = Math.atan2(s.h / 2 - y, x - s.w / 2) / D;
         if (d < 0) d += 180;
-        a = Math.max(10, Math.min(170, Math.round(d)));
+        a = Math.max(10, Math.min(170, snapTo(d, 1, 5)));
       },
     });
+    keys(s, [
+      {
+        kind: 'value',
+        name: 'Gold line',
+        min: 10,
+        max: 170,
+        value: () => a,
+        text: () => `${a} degrees`,
+        step: (d, big) => (a = Math.max(10, Math.min(170, a + d * (big ? 10 : 1)))),
+        at: () => {
+          const L = Math.min(s.w, s.h) * 0.46;
+          return [s.w / 2 + Math.cos(a * D) * L, s.h / 2 + 8 - Math.sin(a * D) * L];
+        },
+      },
+    ]);
     s.draw = () => {
       const cx = s.w / 2;
       const cy = s.h / 2 + 8;
       const L = Math.min(s.w, s.h) * 0.46;
       s.line(cx - L, cy, cx + L, cy, C.text, 3);
       s.line(cx - Math.cos(a * D) * L, cy + Math.sin(a * D) * L, cx + Math.cos(a * D) * L, cy - Math.sin(a * D) * L, C.gold, 3);
-      s.circle(cx + Math.cos(a * D) * L, cy - Math.sin(a * D) * L, 10, { fill: C.gold, glow: C.gold });
+      s.circle(cx + Math.cos(a * D) * L, cy - Math.sin(a * D) * L, handleR(10), { fill: C.gold, glow: C.gold });
       const angs: [number, number, string, number][] = [
         [0, a, C.cyan, a],
         [a, 180, C.pink, 180 - a],
@@ -227,9 +267,25 @@ const widget: Widget = (host, p, ctx) => {
         if (!s.dragging) return;
         let d = Math.atan2(s.h / 2 - y, x - s.w / 2) / D;
         if (d < 0) d += 180;
-        a = Math.max(20, Math.min(160, Math.round(d)));
+        a = Math.max(20, Math.min(160, snapTo(d, 1, 5)));
       },
     });
+    keys(s, [
+      {
+        kind: 'value',
+        name: 'Transversal',
+        min: 20,
+        max: 160,
+        value: () => a,
+        text: () => `${a} degrees`,
+        step: (d, big) => (a = Math.max(20, Math.min(160, a + d * (big ? 10 : 1)))),
+        at: () => {
+          const k = 1 / Math.tan(a * D);
+          const y = s.h * 0.15;
+          return [s.w / 2 + (s.h / 2 - y) * k, y];
+        },
+      },
+    ]);
     s.draw = () => {
       const cx = s.w / 2;
       const y1 = s.h * 0.32;
@@ -277,13 +333,29 @@ const widget: Widget = (host, p, ctx) => {
   let tear = 0;
   let target = 0;
   ui.button(controls, '✂️ Tear the corners', () => ((target = target ? 0 : 1), sfx.whoosh()), 'primary');
+  const keep = (x: number, y: number): Pt => [Math.max(12, Math.min(s.w - 12, x)), Math.max(12, Math.min(s.h - 12, y))];
   s.pointer({
-    down: (x, y) => (drag = pts.findIndex((q) => Math.hypot(q[0] - x, q[1] - y) < 22)),
+    down: (x, y) => (drag = pts.findIndex((q) => Math.hypot(q[0] - x, q[1] - y) < hitR(22))),
     move: (x, y) => {
-      if (drag >= 0 && s.dragging) pts[drag] = [x, y];
+      // A finger snaps the corner to a 10 px grid.
+      if (drag >= 0 && s.dragging) pts[drag] = keep(snapTo(x, 1, 10), snapTo(y, 1, 10));
     },
     up: () => (drag = -1),
   });
+  keys(
+    s,
+    ['A', 'B', 'C'].map((nm, i) => ({
+      kind: 'point' as const,
+      name: `Corner ${nm}`,
+      text: () => (pts.length ? `angle ${nfmt(angleAt(i), 0)} degrees; the three angles add up to ${nfmt([0, 1, 2].reduce((t, j) => t + angleAt(j), 0), 0)}` : ''),
+      nudge: (dx: number, dy: number, big: boolean) => {
+        if (!pts.length) return;
+        const k = big ? 30 : 6;
+        pts[i] = keep(pts[i][0] + dx * k, pts[i][1] - dy * k);
+      },
+      at: () => (pts[i] ? [pts[i][0], pts[i][1]] : null),
+    })),
+  );
   const angleAt = (i: number) => {
     const a = pts[i];
     const b = pts[(i + 1) % 3];
@@ -318,7 +390,7 @@ const widget: Widget = (host, p, ctx) => {
       arcAt(sx, sy, 34, lo2, hi2, cols[i]);
       if (tear < 0.3) s.text(`${nfmt(angs[i], 0)}°`, a[0] + Math.cos((lo + hi) / 2) * 56, a[1] - Math.sin((lo + hi) / 2) * 56, { size: 14, font: DFONT, color: cols[i] });
       acc += angs[i];
-      s.circle(a[0], a[1], 9, { fill: C.white, stroke: ctx.color, lw: 3 });
+      s.circle(a[0], a[1], handleR(9), { fill: C.white, stroke: ctx.color, lw: 3 });
     }
     if (tear > 0.6) s.line(bx - 80, by, bx + 80, by, C.text, 2, [5, 5]);
     const sum = angs.reduce((x, y) => x + y, 0);

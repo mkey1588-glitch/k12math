@@ -1,5 +1,5 @@
 /** Area & perimeter lab: resize rectangles, walk the perimeter, and cut-and-rearrange proofs for triangles, parallelograms, trapezoids and circles. */
-import { Surface, Plot, frame, ui, C, DFONT, approach, nfmt, answer, gridSizer, SPECS, type Widget, type AnswerCtx, type AnswerHandle } from '../kit';
+import { Surface, Plot, frame, ui, C, DFONT, approach, nfmt, answer, gridSizer, SPECS, type Widget, type AnswerCtx, type AnswerHandle, keys, handleR } from '../kit';
 import { sfx } from '../../core/audio';
 import { type States, type TaskOf } from '../answers';
 
@@ -34,7 +34,7 @@ function buildMode(host: HTMLElement, a: AnswerCtx, color: string): AnswerHandle
 
 const widget: Widget = (host, p, ctx) => {
   if (ctx.answer) return buildMode(host, ctx.answer, ctx.color);
-  const { canvasWrap, overlay, controls } = frame(host);
+  const { canvasWrap, overlay, controls } = frame(host, ctx);
   const s = new Surface(canvasWrap);
   const mode: string = p.mode ?? 'rect';
   const note = ui.note(overlay);
@@ -49,7 +49,7 @@ const widget: Widget = (host, p, ctx) => {
     let fill = 0;
     const history: [number, number][] = [];
     const ws = ui.slider(controls, { label: 'Width', min: 1, max: fixP ? P0 / 2 - 1 : 14, value: w, onInput: (v) => ((w = v), fixP && (hh = P0 / 2 - v), sfx.tick()) });
-    if (!fixP) ui.slider(controls, { label: 'Height', min: 1, max: 10, value: hh, onInput: (v) => ((hh = v), sfx.tick()) });
+    const hs = fixP ? null : ui.slider(controls, { label: 'Height', min: 1, max: 10, value: hh, onInput: (v) => ((hh = v), sfx.tick()) });
     let geo = { x0: 0, y0: 0, c: 1 };
     s.pointer({
       move: (x, y) => {
@@ -61,10 +61,29 @@ const widget: Widget = (host, p, ctx) => {
           if (fixP) hh = P0 / 2 - nw;
           else hh = nh;
           ws.set(w);
+          hs?.set(hh);
           sfx.tick();
         }
       },
     });
+    const maxW0 = fixP ? P0 / 2 - 1 : 14;
+    keys(s, [
+      {
+        kind: 'point',
+        name: 'Gold corner',
+        text: () => `${w} wide and ${hh} tall: area ${w * hh}, perimeter ${2 * (w + hh)}`,
+        nudge: (dx, dy, big) => {
+          const k = big ? 3 : 1;
+          w = Math.max(1, Math.min(maxW0, w + dx * k));
+          if (fixP) hh = P0 / 2 - w;
+          else hh = Math.max(1, Math.min(10, hh - dy * k));
+          ws.set(w);
+          hs?.set(hh);
+          sfx.tick();
+        },
+        at: () => [geo.x0 + w * geo.c, geo.y0 + hh * geo.c],
+      },
+    ]);
     s.draw = (t, dt) => {
       const maxW = fixP ? P0 / 2 : 14;
       const c = Math.min((s.w - (fixP ? 260 : 100)) / maxW, (s.h - 90) / Math.max(10, hh), 44);
@@ -80,7 +99,7 @@ const widget: Widget = (host, p, ctx) => {
         s.rect(x0 + (k % w) * c + 2, y0 + Math.floor(k / w) * c + 2, c - 4, c - 4, { fill: `rgba(96,165,250,${0.15 + 0.4 * a})`, r: 3 });
       }
       s.rect(x0, y0, w * c, hh * c, { stroke: C.white, lw: 3 });
-      s.circle(x0 + w * c, y0 + hh * c, 9, { fill: C.gold, glow: C.gold });
+      s.circle(x0 + w * c, y0 + hh * c, handleR(9), { fill: C.gold, glow: C.gold });
       if (mode === 'perimeter') {
         const P = 2 * (w + hh);
         ant = (ant + dt * 2.2) % P;

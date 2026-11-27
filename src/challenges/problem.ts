@@ -297,7 +297,12 @@ export function emoGroups(groups: [string, number][], sep = '+'): string {
 /** A ten-frame with n filled dots. */
 export function tenFrame(n: number, color = '#22d3ee'): string {
   const frames = Math.max(1, Math.ceil(n / 10));
-  let s = '<div class="tf-wrap">';
+  // For screen readers: each frame row by row, as a learner sees it ("top row full, bottom row 2").
+  const said = Array.from({ length: frames }, (_, f) => {
+    const k = Math.max(0, Math.min(10, n - f * 10));
+    return `${frames > 1 ? `ten-frame ${f + 1}: ` : 'A ten-frame: '}top row ${Math.min(5, k)} of 5 dots, bottom row ${Math.max(0, k - 5)} of 5 dots`;
+  }).join('; ');
+  let s = `<div class="tf-wrap" role="img" aria-label="${said}">`;
   for (let f = 0; f < frames; f++) {
     s += '<div class="tf">';
     for (let i = 0; i < 10; i++) {
@@ -317,7 +322,7 @@ export function fracBar(n: number, d: number, color = '#fb923c'): string {
   for (let i = 0; i < d; i++) {
     rects += `<rect x="${i * cw + 1}" y="1" width="${cw - 2}" height="34" rx="5" fill="${i < n ? color : 'rgba(255,255,255,.08)'}" stroke="rgba(255,255,255,.35)"/>`;
   }
-  return `<svg class="pv-svg" viewBox="0 0 ${w} 36" width="${w}" height="36">${rects}</svg>`;
+  return `<svg class="pv-svg" viewBox="0 0 ${w} 36" width="${w}" height="36" role="img" aria-label="A bar cut into ${d} equal parts, ${n} shaded">${rects}</svg>`;
 }
 
 /** Small inline SVG pie of a fraction. */
@@ -335,7 +340,21 @@ export function fracPie(n: number, d: number, color = '#fb923c', size = 90): str
         : `<path d="M${c},${c} L${c + r * Math.cos(a0)},${c + r * Math.sin(a0)} A${r},${r} 0 ${large} 1 ${c + r * Math.cos(a1)},${c + r * Math.sin(a1)} Z" fill="${i < n ? color : 'rgba(255,255,255,.08)'}" stroke="rgba(255,255,255,.5)" stroke-width="1.5"/>`;
     paths += p;
   }
-  return `<svg class="pv-svg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}">${paths}</svg>`;
+  return `<svg class="pv-svg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" role="img" aria-label="A circle cut into ${d} equal parts, ${n} shaded">${paths}</svg>`;
+}
+
+/**
+ * Where a clock's hands point, in words, without saying the time (reading
+ * it is the skill): "The short hand is between the 3 and the 4. The long hand
+ * points at the 6."
+ */
+export function clockWords(hh: number, mm: number): string {
+  const h = ((hh % 12) + 12) % 12 || 12;
+  const next = (h % 12) + 1;
+  const hour = mm === 0 ? `points at the ${h}` : mm < 15 ? `is just past the ${h}` : mm >= 45 ? `is nearly at the ${next}` : `is between the ${h} and the ${next}`;
+  const mark = mm / 5;
+  const minute = Number.isInteger(mark) ? `points at the ${mark || 12}` : `points between the ${Math.floor(mark) || 12} and the ${Math.floor(mark) + 1}`;
+  return `A clock. The short hand ${hour}. The long hand ${minute}.`;
 }
 
 /** Simple analog clock face SVG. */
@@ -349,7 +368,7 @@ export function clockSvg(hh: number, mm: number, size = 130): string {
   }
   const ma = (mm / 60) * 2 * Math.PI - Math.PI / 2;
   const ha = (((hh % 12) + mm / 60) / 12) * 2 * Math.PI - Math.PI / 2;
-  return `<svg class="pv-svg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}">
+  return `<svg class="pv-svg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" role="img" aria-label="${clockWords(hh, mm)}">
   <circle cx="${c}" cy="${c}" r="${r}" fill="rgba(255,255,255,.06)" stroke="#a78bfa" stroke-width="3"/>${ticks}
   <line x1="${c}" y1="${c}" x2="${c + r * 0.5 * Math.cos(ha)}" y2="${c + r * 0.5 * Math.sin(ha)}" stroke="#fcd34d" stroke-width="5" stroke-linecap="round"/>
   <line x1="${c}" y1="${c}" x2="${c + r * 0.78 * Math.cos(ma)}" y2="${c + r * 0.78 * Math.sin(ma)}" stroke="#22d3ee" stroke-width="3" stroke-linecap="round"/>
@@ -410,8 +429,24 @@ export function shapeSvg(name: string, color = '#60a5fa', size = 70): string {
     default:
       body = `<circle cx="${c}" cy="${c}" r="${r}"/>`;
   }
-  return `<svg class="pv-svg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}"><g fill="${color}" fill-opacity=".35" stroke="${color}" stroke-width="3" stroke-linejoin="round">${body}</g></svg>`;
+  return `<svg class="pv-svg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" role="img" aria-label="${SHAPE_WORDS[name] ?? SHAPE_WORDS.circle}"><g fill="${color}" fill-opacity=".35" stroke="${color}" stroke-width="3" stroke-linejoin="round">${body}</g></svg>`;
 }
+
+/** What a shape looks like, without its name (naming it is often the question). */
+const SHAPE_WORDS: Record<string, string> = {
+  circle: 'A round shape with no sides and no corners',
+  oval: 'A stretched round shape with no sides and no corners',
+  triangle: 'A shape with 3 straight sides and 3 corners',
+  square: 'A shape with 4 equal straight sides and 4 square corners',
+  rectangle: 'A shape with 4 straight sides, 2 long and 2 short, and 4 square corners',
+  pentagon: 'A shape with 5 equal straight sides and 5 corners',
+  hexagon: 'A shape with 6 equal straight sides and 6 corners',
+  octagon: 'A shape with 8 equal straight sides and 8 corners',
+  rhombus: 'A slanted shape with 4 equal straight sides and no square corners',
+  trapezoid: 'A shape with 4 straight sides: a short top side parallel to a longer bottom side',
+  parallelogram: 'A slanted shape with 4 straight sides, opposite sides parallel and equal',
+  star: 'A star with 5 points',
+};
 
 /** Row of coins, e.g. coins([25, 10, 10, 1]). Values in cents (100 = $1 bill). */
 export function coins(values: number[]): string {
@@ -427,8 +462,8 @@ export function coins(values: number[]): string {
     values
       .map((v) => {
         const [c, lab, d] = style[v] ?? ['#ccc', v + '¢', 34];
-        if (v === 100) return `<svg class="pv-svg" width="84" height="44" viewBox="0 0 84 44"><rect x="2" y="2" width="80" height="40" rx="6" fill="#14532d" stroke="${c}" stroke-width="2.5"/><circle cx="42" cy="22" r="11" fill="none" stroke="${c}" stroke-width="2"/><text x="42" y="27" text-anchor="middle" font-size="13" font-weight="800" fill="${c}" font-family="Fredoka Variable,sans-serif">$1</text></svg>`;
-        return `<svg class="pv-svg" width="${d + 4}" height="${d + 4}" viewBox="0 0 ${d + 4} ${d + 4}"><circle cx="${d / 2 + 2}" cy="${d / 2 + 2}" r="${d / 2}" fill="${c}" stroke="rgba(0,0,0,.35)" stroke-width="2"/><circle cx="${d / 2 + 2}" cy="${d / 2 + 2}" r="${d / 2 - 4}" fill="none" stroke="rgba(255,255,255,.35)"/><text x="${d / 2 + 2}" y="${d / 2 + 6}" text-anchor="middle" font-size="${Math.max(10, d / 3)}" font-weight="800" fill="#1f2937" font-family="Fredoka Variable,sans-serif">${lab}</text></svg>`;
+        if (v === 100) return `<svg class="pv-svg" width="84" height="44" viewBox="0 0 84 44" role="img" aria-label="a dollar bill"><rect x="2" y="2" width="80" height="40" rx="6" fill="#14532d" stroke="${c}" stroke-width="2.5"/><circle cx="42" cy="22" r="11" fill="none" stroke="${c}" stroke-width="2"/><text x="42" y="27" text-anchor="middle" font-size="13" font-weight="800" fill="${c}" font-family="Fredoka Variable,sans-serif">$1</text></svg>`;
+        return `<svg class="pv-svg" width="${d + 4}" height="${d + 4}" viewBox="0 0 ${d + 4} ${d + 4}" role="img" aria-label="${COIN_WORDS[v] ?? `${v} cents`}"><circle cx="${d / 2 + 2}" cy="${d / 2 + 2}" r="${d / 2}" fill="${c}" stroke="rgba(0,0,0,.35)" stroke-width="2"/><circle cx="${d / 2 + 2}" cy="${d / 2 + 2}" r="${d / 2 - 4}" fill="none" stroke="rgba(255,255,255,.35)"/><text x="${d / 2 + 2}" y="${d / 2 + 6}" text-anchor="middle" font-size="${Math.max(10, d / 3)}" font-weight="800" fill="#1f2937" font-family="Fredoka Variable,sans-serif">${lab}</text></svg>`;
       })
       .join('') +
     '</div>'
@@ -455,8 +490,11 @@ export function blocks(hundreds: number, tens: number, ones: number): string {
     s += `<rect x="${x + (i % 3) * (u + 3)}" y="${4 + u * 10 - (Math.floor(i / 3) + 1) * (u + 3)}" width="${u}" height="${u}" fill="#fcd34d" stroke="#fde68a"/>`;
   }
   x += ones ? 3 * (u + 3) : 0;
-  return `<svg class="pv-svg" width="${x + 4}" height="${u * 10 + 8}" viewBox="0 0 ${x + 4} ${u * 10 + 8}">${s}</svg>`;
+  const pl = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  return `<svg class="pv-svg" width="${x + 4}" height="${u * 10 + 8}" viewBox="0 0 ${x + 4} ${u * 10 + 8}" role="img" aria-label="Base-ten blocks: ${pl(hundreds, 'flat of a hundred', 'flats of a hundred')}, ${pl(tens, 'rod of ten', 'rods of ten')}, ${pl(ones, 'single cube', 'single cubes')}">${s}</svg>`;
 }
+
+const COIN_WORDS: Record<number, string> = { 1: 'a penny, 1 cent', 5: 'a nickel, 5 cents', 10: 'a dime, 10 cents', 25: 'a quarter, 25 cents' };
 
 /** Simple bar chart SVG from [label, value] pairs. */
 export function barChart(data: [string, number][], o: { max?: number; color?: string; unit?: string } = {}): string {
@@ -476,7 +514,8 @@ export function barChart(data: [string, number][], o: { max?: number; color?: st
     s += `<rect x="${x}" y="${H - 24 - h}" width="${bw - 12}" height="${h}" rx="4" fill="${o.color ?? '#a3e635'}" fill-opacity=".8"/>`;
     s += `<text x="${x + (bw - 12) / 2}" y="${H - 8}" text-anchor="middle" font-size="12" fill="#eef1ff">${lab}</text>`;
   });
-  return `<svg class="pv-svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${s}</svg>`;
+  const said = `Bar chart: ${data.map(([lab, v]) => `${lab} ${v}${o.unit ? ' ' + o.unit : ''}`).join(', ')}`;
+  return `<svg class="pv-svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${said.replace(/"/g, '&quot;')}">${s}</svg>`;
 }
 
 /** An object (colored bar) lying on a ruler marked 0..len units. */
@@ -489,7 +528,7 @@ export function rulerSvg(objLen: number, len = 10, unit = 'cm', start = 0, color
   }
   s += `<rect x="${15 + start * u}" y="14" width="${objLen * u}" height="20" rx="8" fill="${color}"/>`;
   s += `<text x="${W - 4}" y="88" text-anchor="end" font-size="10" fill="#aab4de">${unit}</text>`;
-  return `<svg class="pv-svg" width="${W}" height="92" viewBox="0 0 ${W} 92">${s}</svg>`;
+  return `<svg class="pv-svg" width="${W}" height="92" viewBox="0 0 ${W} 92" role="img" aria-label="A ruler marked 0 to ${len} ${unit}. The object starts at the ${start} mark and ends at the ${start + objLen} mark.">${s}</svg>`;
 }
 
 /** Tally marks for n. */
@@ -497,5 +536,7 @@ export function tally(n: number): string {
   let s = '';
   for (let g = 0; g < Math.floor(n / 5); g++) s += '𝍸 ';
   s += '|'.repeat(n % 5);
-  return `<span style="font-size:1.8rem;letter-spacing:2px">${s.trim() || '0'}</span>`;
+  const g = Math.floor(n / 5);
+  const said = n ? `Tally marks: ${g ? `${g} bundle${g === 1 ? '' : 's'} of five` : ''}${g && n % 5 ? ' and ' : ''}${n % 5 ? `${n % 5} single mark${n % 5 === 1 ? '' : 's'}` : ''}` : 'No tally marks';
+  return `<span role="img" aria-label="${said}" style="font-size:1.8rem;letter-spacing:2px">${s.trim() || '0'}</span>`;
 }

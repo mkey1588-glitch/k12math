@@ -1,5 +1,6 @@
 /** Screen-space juice: confetti, sparks, floating text, shake. */
 import { save } from './state';
+import { lowPower } from './display';
 
 let canvas: HTMLCanvasElement;
 let ctx: CanvasRenderingContext2D;
@@ -23,6 +24,7 @@ let running = false;
 export function initFx(host: HTMLElement) {
   canvas = document.createElement('canvas');
   canvas.id = 'fx-canvas';
+  canvas.setAttribute('aria-hidden', 'true');
   host.appendChild(canvas);
   ctx = canvas.getContext('2d')!;
   const resize = () => {
@@ -85,8 +87,12 @@ function kick() {
 
 const PALETTE = ['#fcd34d', '#22d3ee', '#a78bfa', '#f472b6', '#34d399', '#fb923c', '#ffffff'];
 
+/** Low-power graphics throw a third of the pieces. */
+const pieces = (n: number) => (lowPower() ? Math.ceil(n / 3) : n);
+
 export function confetti(x = innerWidth / 2, y = innerHeight / 3, n = 120) {
   if (!ctx || !motion()) return;
+  n = pieces(n);
   for (let i = 0; i < n; i++) {
     const a = Math.random() * Math.PI * 2;
     const s = 4 + Math.random() * 9;
@@ -110,6 +116,7 @@ export function confetti(x = innerWidth / 2, y = innerHeight / 3, n = 120) {
 
 export function sparks(x: number, y: number, color = '#fcd34d', n = 26) {
   if (!ctx || !motion()) return;
+  n = pieces(n);
   for (let i = 0; i < n; i++) {
     const a = Math.random() * Math.PI * 2;
     const s = 1.5 + Math.random() * 5;

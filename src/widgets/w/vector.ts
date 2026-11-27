@@ -1,11 +1,11 @@
 /** Vector lab: head-to-tail addition, components, 2×2 matrices warping the plane, projectile motion. */
-import { Surface, Plot, frame, ui, C, DFONT, nfmt, type Widget } from '../kit';
+import { Surface, Plot, frame, ui, C, DFONT, nfmt, type Widget, keys, plotKey } from '../kit';
 import { sfx } from '../../core/audio';
 
 type V = [number, number];
 
 const widget: Widget = (host, p, ctx) => {
-  const { canvasWrap, overlay, controls } = frame(host);
+  const { canvasWrap, overlay, controls } = frame(host, ctx);
   const s = new Surface(canvasWrap);
   const mode: string = p.mode ?? 'add';
   const note = ui.note(overlay);
@@ -104,6 +104,19 @@ const widget: Widget = (host, p, ctx) => {
     },
     up: () => (drag = -1),
   });
+  keys(
+    s,
+    vs.map((_, i) =>
+      plotKey(pl, {
+        name: vs.length > 1 ? `Tip of vector ${'uv'[i]}` : 'Tip of the vector',
+        get: () => vs[i] as [number, number],
+        set: ([x, y]) => (vs[i] = [Math.max(-6, Math.min(8, x)), Math.max(-5, Math.min(7, y))]),
+        step: 0.5,
+        big: 2,
+        text: () => `⟨${vs[i][0]}, ${vs[i][1]}⟩, length ${Math.round(Math.hypot(vs[i][0], vs[i][1]) * 100) / 100}`,
+      }),
+    ),
+  );
   s.draw = () => {
     pl.fit();
     pl.grid(1);

@@ -1,11 +1,11 @@
 /** Scatter & fit: drag points, fit your own line vs. least squares, see residuals and correlation. */
-import { Surface, Plot, frame, ui, C, DFONT, nfmt, type Widget } from '../kit';
+import { Surface, Plot, frame, ui, C, DFONT, nfmt, type Widget, keys, plotKey } from '../kit';
 import { sfx } from '../../core/audio';
 
 type Pt = [number, number];
 
 const widget: Widget = (host, p, ctx) => {
-  const { canvasWrap, overlay, controls } = frame(host);
+  const { canvasWrap, overlay, controls } = frame(host, ctx);
   const s = new Surface(canvasWrap);
   const mode: string = p.mode ?? 'fit';
   const note = ui.note(overlay);
@@ -42,6 +42,31 @@ const widget: Widget = (host, p, ctx) => {
     },
     up: () => (drag = null),
   });
+  const keep = ([x, y]: [number, number]): Pt => [Math.max(0, Math.min(11, x)), Math.max(0, Math.min(13, y))];
+  const cursor: Pt = [5, 6];
+  keys(
+    s,
+    [
+      ...[0, 1].map((i) =>
+        plotKey(pl, {
+          name: `Your line, end ${i + 1}`,
+          get: () => user[i] as [number, number],
+          set: (q) => (user[i] = keep(q)),
+          step: 0.25,
+          big: 1,
+        }),
+      ),
+      {
+        ...plotKey(pl, { name: 'New point', get: () => cursor as [number, number], set: (q) => ((cursor[0] = keep(q)[0]), (cursor[1] = keep(q)[1])), step: 0.5, big: 2 }),
+        text: () => `(${nfmt(cursor[0])}, ${nfmt(cursor[1])}): Space adds a data point here`,
+        press: () => {
+          pts.push([cursor[0], cursor[1]]);
+          sfx.pop();
+        },
+      },
+    ],
+    { hint: 'Arrow keys move it; hold Shift for bigger steps. On the new point, Space adds it to the data.' },
+  );
   s.draw = () => {
     pl.fit();
     pl.grid(1);

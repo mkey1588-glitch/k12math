@@ -1,12 +1,12 @@
 /** Circle lab: unroll π, inscribed vs central angles, tangents, sectors & radians, equation of a circle. */
-import { Surface, Plot, frame, ui, C, DFONT, approach, nfmt, type Widget } from '../kit';
+import { Surface, Plot, frame, ui, C, DFONT, approach, nfmt, type Widget, keys, type KeyHandle } from '../kit';
 import { sfx } from '../../core/audio';
 
 type Pt = [number, number];
 const D = Math.PI / 180;
 
 const widget: Widget = (host, p, ctx) => {
-  const { canvasWrap, overlay, controls } = frame(host);
+  const { canvasWrap, overlay, controls } = frame(host, ctx);
   const s = new Surface(canvasWrap);
   const mode: string = p.mode ?? 'pi';
   const note = ui.note(overlay);
@@ -70,6 +70,30 @@ const widget: Widget = (host, p, ctx) => {
       },
       up: () => (drag = -1),
     });
+    const names = mode === 'inscribed' ? ['Point A', 'Point B', 'Point P'] : ['Point T'];
+    const deg = (a: number) => Math.round(((((a / D) % 360) + 360) % 360));
+    const handles: KeyHandle[] = ang.map((_, i) => ({
+      kind: 'value' as const,
+      name: names[i],
+      min: 0,
+      max: 359,
+      value: () => deg(ang[i]),
+      text: () => `${deg(ang[i])} degrees around the circle`,
+      step: (d: number, big: boolean) => (ang[i] += d * (big ? 30 : 5) * D),
+      at: () => [pl.X(Math.cos(ang[i])), pl.Y(Math.sin(ang[i]))] as [number, number],
+    }));
+    if (mode === 'tangent')
+      handles.push({
+        kind: 'point',
+        name: 'Outside point E',
+        text: () => `(${nfmt(ext[0], 2)}, ${nfmt(ext[1], 2)})`,
+        nudge: (dx, dy, big) => {
+          const k = big ? 0.25 : 0.05;
+          ext = [Math.max(-1.55, Math.min(1.55, ext[0] + dx * k)), Math.max(-1.25, Math.min(1.25, ext[1] + dy * k))];
+        },
+        at: () => [pl.X(ext[0]), pl.Y(ext[1])],
+      });
+    keys(s, handles);
     s.draw = () => {
       pl.fit();
       s.circle(pl.X(0), pl.Y(0), pl.unit, { stroke: ctx.color, lw: 3, fill: 'rgba(255,255,255,.03)' });
@@ -165,6 +189,28 @@ const widget: Widget = (host, p, ctx) => {
     },
     up: () => (drag = -1),
   });
+  keys(s, [
+    {
+      kind: 'point',
+      name: 'Center',
+      text: () => `(${c[0]}, ${c[1]})`,
+      nudge: (dx, dy, big) => {
+        const k = big ? 3 : 1;
+        c = [Math.max(-9, Math.min(9, c[0] + dx * k)), Math.max(-7, Math.min(7, c[1] + dy * k))];
+      },
+      at: () => [g.X(c[0]), g.Y(c[1])],
+    },
+    {
+      kind: 'value',
+      name: 'Radius',
+      min: 1,
+      max: 12,
+      value: () => R,
+      text: () => `radius ${R}`,
+      step: (d, big) => (R = Math.max(1, Math.min(12, R + d * (big ? 3 : 1)))),
+      at: () => [g.X(c[0] + R), g.Y(c[1])],
+    },
+  ]);
   s.draw = () => {
     g.fit();
     g.grid(1);

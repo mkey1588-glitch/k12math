@@ -1,5 +1,5 @@
 /** Coin shop: drop coins on the tray to make a price exactly. */
-import { Surface, frame, ui, C, DFONT, approach, answer, SPECS, type Widget, type AnswerCtx, type AnswerHandle } from '../kit';
+import { Surface, frame, ui, C, DFONT, approach, answer, hitR, SPECS, type Widget, type AnswerCtx, type AnswerHandle } from '../kit';
 import { sfx } from '../../core/audio';
 import { sparks } from '../../core/fx';
 import { COIN_NAMES, MAX_COINS, type States, type TaskOf } from '../answers';
@@ -97,7 +97,7 @@ const COINS: { v: number; label: string; color: string; r: number }[] = [
 
 const widget: Widget = (host, p, ctx) => {
   if (ctx.answer) return coinsMode(host, ctx.answer);
-  const { canvasWrap, overlay, controls } = frame(host);
+  const { canvasWrap, overlay, controls } = frame(host, ctx);
   const s = new Surface(canvasWrap);
   const note = ui.note(overlay);
   const readout = ui.readout(controls);
@@ -120,6 +120,14 @@ const widget: Widget = (host, p, ctx) => {
       celebrated = false;
     });
   }
+  // Keyboard and switch users take a coin back with a button (a tap on a tray coin does it too).
+  ui.button(controls, '↩ Take one back', () => {
+    if (!tray.length) return;
+    tray.splice(tray.length - 1, 1);
+    layout();
+    sfx.tick();
+    celebrated = false;
+  });
   ui.button(controls, '🏷️ New price', () => {
     target = [15, 20, 26, 35, 41, 50, 62, 75, 87, 99][Math.floor(Math.random() * 10)];
     tray.length = 0;
@@ -128,7 +136,7 @@ const widget: Widget = (host, p, ctx) => {
   }, 'primary');
   s.pointer({
     down: (x, y) => {
-      const i = tray.findIndex((t) => Math.hypot(t.x - x, t.y - y) < 28);
+      const i = tray.findIndex((t) => Math.hypot(t.x - x, t.y - y) < hitR(28));
       if (i >= 0) {
         tray.splice(i, 1);
         layout();

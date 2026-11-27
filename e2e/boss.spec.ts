@@ -3,7 +3,7 @@ import { test, expect, seed, continueToAtlas, nextProblem, answer, readSave, exp
 /** Open a realm boss from the atlas side panel (collapsed on phones). */
 async function openBoss(page: Page, grade: number) {
   const side = page.locator('aside.side');
-  if (await side.evaluate((el) => el.classList.contains('collapsed'))) await page.locator('button[title="Toggle panel"]').click();
+  if (await side.evaluate((el) => el.classList.contains('collapsed'))) await page.getByRole('button', { name: 'Realms, strands and threads panel' }).click();
   await page.locator('.realm-item').nth(grade).locator('.boss-ic').click();
   await expect(page.locator('.boss-stage')).toBeVisible();
 }

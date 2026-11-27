@@ -1,10 +1,10 @@
 /** Sorting & Venn diagrams: sort objects by a rule, the quadrilateral family tree, conditionals, probability regions, prime factors (GCF/LCM). */
-import { Surface, frame, ui, C, DFONT, approach, nfmt, type Widget } from '../kit';
+import { Surface, frame, ui, C, DFONT, approach, nfmt, type Widget, keys, hitR, labelWith } from '../kit';
 import { sfx } from '../../core/audio';
 import { Frac } from '../../core/frac';
 
 const widget: Widget = (host, p, ctx) => {
-  const { canvasWrap, overlay, controls } = frame(host);
+  const { canvasWrap, overlay, controls } = frame(host, ctx);
   const s = new Surface(canvasWrap);
   const mode: string = p.mode ?? 'sort';
   const note = ui.note(overlay);
@@ -35,8 +35,26 @@ const widget: Widget = (host, p, ctx) => {
       });
     ui.seg(controls, [{ label: 'Sort by kind', value: 'kind' }, { label: 'Sort by color', value: 'color' }], rule, (v) => ((rule = v as any), home()));
     ui.button(controls, '↺ Reset', home);
+    // Spoken result of each sort (screen readers): "Not toy: back it goes."
+    const heard = ui.say(controls);
+    /** Put an item in group `b` (0 or 1): it stays if it belongs, else it goes back to the top. */
+    const drop = (it: (typeof items)[number], b: number) => {
+      if (fits(it, b)) {
+        it.bin = b;
+        const inBin = items.filter((o) => o.bin === b).length - 1;
+        it.tx = (b === 0 ? s.w * 0.25 : s.w * 0.75) + ((inBin % 4) - 1.5) * 44;
+        it.ty = s.h * 0.62 + Math.floor(inBin / 4) * 46;
+        sfx.correct(1);
+        heard.set(`${it.e} goes in ${bins()[b]}. Sorted ${items.filter((i) => i.bin >= 0).length} of ${items.length}.`);
+      } else {
+        sfx.wrong();
+        it.tx = s.w * 0.12 + (it.home % 9) * ((s.w * 0.76) / 8);
+        it.ty = s.h * 0.17;
+        heard.set(`${it.e} is not ${bins()[b]}: it goes back. Try the other group.`);
+      }
+    };
     s.pointer({
-      down: (x, y) => (drag = items.findIndex((it) => Math.hypot(it.x - x, it.y - y) < 26)),
+      down: (x, y) => (drag = items.findIndex((it) => Math.hypot(it.x - x, it.y - y) < hitR(26))),
       move: (x, y) => {
         if (drag >= 0 && s.dragging) {
           items[drag].x = items[drag].tx = x;
@@ -47,22 +65,29 @@ const widget: Widget = (host, p, ctx) => {
         if (drag < 0) return;
         const it = items[drag];
         const b = y > s.h * 0.4 ? (x < s.w / 2 ? 0 : 1) : -1;
-        if (b >= 0) {
-          if (fits(it, b)) {
-            it.bin = b;
-            const inBin = items.filter((o) => o.bin === b).length - 1;
-            it.tx = (b === 0 ? s.w * 0.25 : s.w * 0.75) + ((inBin % 4) - 1.5) * 44;
-            it.ty = s.h * 0.62 + Math.floor(inBin / 4) * 46;
-            sfx.correct(1);
-          } else {
-            sfx.wrong();
-            it.tx = s.w * 0.12 + (it.home % 9) * ((s.w * 0.76) / 8);
-            it.ty = s.h * 0.17;
-          }
-        }
+        if (b >= 0) drop(it, b);
         drag = -1;
       },
     });
+    // Keyboard and switch users sort the next item with a button for each group.
+    const sortBtns = [0, 1].map((b) =>
+      ui.button(controls, '', () => {
+        const it = items.find((o) => o.bin < 0);
+        if (it) drop(it, b);
+      }),
+    );
+    let btnText = '';
+    const syncBtns = () => {
+      const it = items.find((o) => o.bin < 0);
+      const t = it ? `${it.e}|${bins().join('|')}` : 'done';
+      if (t === btnText) return;
+      btnText = t;
+      sortBtns.forEach((btn, b) => {
+        btn.replaceChildren();
+        labelWith(btn, it ? `${it.e} → ${bins()[b]}` : `${bins()[b]} ✓`);
+        btn.disabled = !it;
+      });
+    };
     let first = true;
     s.draw = (t, dt) => {
       if (first && s.w) {
@@ -83,6 +108,7 @@ const widget: Widget = (host, p, ctx) => {
         }
         s.glyph(it.e, it.x, it.y, 36);
       }
+      syncBtns();
       const done = items.filter((i) => i.bin >= 0).length;
       readout.set(`Sorted **${done}** of ${items.length} · ${B[0]}: ${items.filter((i) => i.bin === 0).length}, ${B[1]}: ${items.filter((i) => i.bin === 1).length}`);
       note.set(done === items.length ? '🎉 All sorted! Now try sorting by a **different rule**.' : 'Drag each item into the group where it belongs.');
@@ -100,6 +126,28 @@ const widget: Widget = (host, p, ctx) => {
       { name: 'Rhombuses', def: '4 equal sides', box: [0.3, 0.44, 0.33, 0.44], color: C.pink },
     ];
     let hover = -1;
+    keys(
+      s,
+      [
+        {
+          kind: 'value',
+          name: 'Family of shapes',
+          min: 0,
+          max: regions.length - 1,
+          value: () => Math.max(0, hover),
+          text: () => (hover < 0 ? 'none chosen' : `${regions[hover].name}: ${regions[hover].def}`),
+          step: (d) => {
+            hover = Math.max(0, Math.min(regions.length - 1, hover + d));
+            sfx.pop();
+          },
+          at: () => {
+            const [bx, by] = regions[Math.max(0, hover)].box;
+            return [bx * s.w + 30, by * s.h + 16];
+          },
+        },
+      ],
+      { hint: 'Arrow keys choose a family of shapes.' },
+    );
     s.pointer({
       down: (x, y) => {
         for (let i = regions.length - 1; i >= 0; i--) {

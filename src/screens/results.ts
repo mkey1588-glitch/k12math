@@ -15,7 +15,7 @@ route('results', 'dim', (root, a: { id: string; mode: 'quest' | 'blitz'; outcome
   const c = get(a.id)!;
   const o = a.outcome;
   const top = hud();
-  const starEls = [0, 1, 2].map(() => h('span', { class: 'star' }, '★'));
+  const starEls = [0, 1, 2].map(() => h('span', { class: 'star', 'aria-hidden': 'true' }, '★'));
   const title = a.mode === 'blitz' ? `Blitz: ${a.correct} correct!` : a.failed ? 'Out of hearts…' : o.stars === 3 ? 'Perfect Quest!' : o.stars >= 1 ? 'Quest Complete!' : 'Keep Practicing!';
   const sub = a.failed
     ? 'Every expert was once a beginner. Revisit a lens and try again: you will get there.'
@@ -32,8 +32,8 @@ route('results', 'dim', (root, a: { id: string; mode: 'quest' | 'blitz'; outcome
   const card = h(
     'div',
     { class: 'res-card panel scroll', style: { '--dom': DOMAINS[c.domain].color } },
-    h('h2', null, title),
-    a.mode === 'quest' ? h('div', { class: 'big-stars' }, ...starEls) : h('div', { style: { fontSize: '4rem', margin: '16px 0' } }, '⚡'),
+    h('h1', null, title),
+    a.mode === 'quest' ? h('div', { class: 'big-stars', role: 'img', 'aria-label': `${o.stars} of 3 stars` }, ...starEls) : h('div', { style: { fontSize: '4rem', margin: '16px 0' }, 'aria-hidden': 'true' }, '⚡'),
     h('p', { class: 'muted' }, sub),
     h(
       'div',
@@ -42,12 +42,12 @@ route('results', 'dim', (root, a: { id: string; mode: 'quest' | 'blitz'; outcome
       h('div', null, h('b', null, `${a.bestCombo}×`), h('small', null, 'Best combo')),
       h('div', null, h('b', { style: { color: 'var(--gold)' } }, `+${o.xp}`), h('small', null, 'XP')),
     ),
-    o.leveledUp ? h('div', { class: 'unlocks' }, h('h4', null, `🎉 Level up! You reached level ${o.level}`)) : null,
+    o.leveledUp ? h('div', { class: 'unlocks' }, h('h2', null, `🎉 Level up! You reached level ${o.level}`)) : null,
     weak
       ? h(
           'div',
           { class: 'unlocks weak-step' },
-          h('h4', null, '🧱 Build up first'),
+          h('h2', null, '🧱 Build up first'),
           h('p', { class: 'muted', style: { margin: '0 0 8px' } }, `“${c.title}” builds on “${weak.title}”, and that is the building block you are least sure of. A quest there will make this one easier.`),
           h('div', { class: 'chips', style: { justifyContent: 'center' } }, conceptChip(weak.id, (id) => go('lesson', id))),
         )
@@ -56,7 +56,7 @@ route('results', 'dim', (root, a: { id: string; mode: 'quest' | 'blitz'; outcome
       ? h(
           'div',
           { class: 'unlocks' },
-          h('h4', null, `✨ New star${o.unlocked.length > 1 ? 's' : ''} lit in the Atlas`),
+          h('h2', null, `✨ New star${o.unlocked.length > 1 ? 's' : ''} lit in the Atlas`),
           h('div', { class: 'chips', style: { justifyContent: 'center' } }, ...o.unlocked.map((u) => conceptChip(u.id, (id) => go('lesson', id)))),
         )
       : null,
@@ -64,7 +64,7 @@ route('results', 'dim', (root, a: { id: string; mode: 'quest' | 'blitz'; outcome
       ? h(
           'div',
           { class: 'unlocks' },
-          h('h4', null, '🏅 Badge earned'),
+          h('h2', null, '🏅 Badge earned'),
           ...o.badges.map((b) => {
             const info = badgeInfo(b)!;
             return h('div', null, `${info.icon} ${info.name}: `, h('span', { class: 'muted' }, info.desc));

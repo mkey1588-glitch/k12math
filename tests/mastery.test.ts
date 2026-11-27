@@ -234,7 +234,8 @@ describe('save migration', () => {
     expect(s.bosses).toEqual(v1.bosses);
     expect(s.badges).toEqual(v1.badges);
     expect(s.stats).toEqual(v1.stats);
-    expect(s.settings).toEqual(v1.settings);
+    // Its settings are kept; the display options (milestone 3) start automatic.
+    expect(s.settings).toEqual({ ...v1.settings, graphics: 'auto', readable: false, contrast: 'auto' });
     for (const [id, p] of Object.entries(v1.progress)) {
       expect(s.progress[id]).toMatchObject(p);
     }

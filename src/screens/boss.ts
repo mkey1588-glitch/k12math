@@ -1,6 +1,7 @@
 /** Realm boss battle: mixed questions from the whole grade. */
 import { h, clear } from '../core/dom';
 import { route, go } from '../app';
+import { announce } from '../ui/a11y';
 import { sfx } from '../core/audio';
 import { say, hush } from '../core/speech';
 import { learnerStage } from '../core/state';
@@ -52,17 +53,26 @@ route('boss', 'dim', (root, grade: number) => {
   const bossBar = h('i', { style: { width: '100%' } });
   const meBar = h('i', { style: { width: '100%' } });
   const taunt = h('div', { class: 'boss-taunt' }, `“${realm.boss.taunts[0]}”`);
+  const meter = (label: string) => h('div', { role: 'progressbar', 'aria-label': label, 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': 100 });
+  const bossHpEl = meter(`${realm.boss.name}’s health`);
+  const meHpEl = meter('Your shield');
+  bossHpEl.className = 'hp';
+  meHpEl.className = 'hp me';
+  meHpEl.style.maxWidth = '180px';
+  bossHpEl.appendChild(bossBar);
+  meHpEl.appendChild(meBar);
   stage.append(
-    h('div', { class: 'boss-bars' }, h('div', { class: 'boss-name' }, '☠ ' + realm.boss.name), h('div', { class: 'hp' }, bossBar), h('div', { class: 'boss-name', style: { fontSize: '.9rem' } }, '🛡 You'), h('div', { class: 'hp me', style: { maxWidth: '180px' } }, meBar)),
+    h('div', { class: 'boss-bars' }, h('div', { class: 'boss-name', 'aria-hidden': 'true' }, '☠ ' + realm.boss.name), bossHpEl, h('div', { class: 'boss-name', style: { fontSize: '.9rem' }, 'aria-hidden': 'true' }, '🛡 You'), meHpEl),
     taunt,
   );
   const tbar = h('i', null);
-  const timerBar = h('div', { class: 'timer-bar' }, tbar);
+  const timerBar = h('div', { class: 'timer-bar', 'aria-hidden': 'true' }, tbar);
   const area = h('div', { style: { width: 'min(980px,100%)', flex: '1', minHeight: '0', display: 'flex', flexDirection: 'column', gap: '10px' } });
-  const wrap = h('div', { class: 'boss' }, stage, TIME ? timerBar : null, area);
+  const wrap = h('div', { class: 'boss' }, h('h1', { class: 'sr-only' }, `Boss battle: ${realm.boss.name}, guardian of ${realm.title}`), stage, TIME ? timerBar : null, area);
   root.append(top, wrap);
   const scene = new BossScene(stage, realm.boss.shape, realm.boss.color);
   stage.insertBefore(scene.renderer.domElement, stage.firstChild);
+  scene.renderer.domElement.setAttribute('aria-hidden', 'true');
 
   const setTaunt = (s: string) => {
     taunt.textContent = s;
@@ -98,6 +108,7 @@ route('boss', 'dim', (root, grade: number) => {
     });
     area.appendChild(view.el);
     qStart = performance.now();
+    view.focus();
     if (st.voice) say(spokenPrompt(p, stageId));
   }
 
@@ -113,6 +124,8 @@ route('boss', 'dim', (root, grade: number) => {
       const dmg = DMG + Math.min(10, combo * 2);
       bossHp = Math.max(0, bossHp - dmg);
       bossBar.style.width = bossHp + '%';
+      bossHpEl.setAttribute('aria-valuenow', String(bossHp));
+      announce(bossHp > 0 ? `Hit! ${dmg} damage. ${realm.boss.name} has ${bossHp}% health left.` : `${realm.boss.name} is out of health!`);
       sfx.bossHit();
       sfx.correct(combo);
       scene.hit();
@@ -124,6 +137,7 @@ route('boss', 'dim', (root, grade: number) => {
       tookDamage = true;
       hp = Math.max(0, hp - HURT);
       meBar.style.width = hp + '%';
+      meHpEl.setAttribute('aria-valuenow', String(hp));
       sfx.bossAttack();
       sfx.wrong();
       scene.attack();
@@ -136,15 +150,14 @@ route('boss', 'dim', (root, grade: number) => {
         h(
           'div',
           { class: 'feedback panel no' },
-          h('div', { class: 'big' }, timedOut ? '⏱' : '💥'),
+          h('div', { class: 'big', 'aria-hidden': 'true' }, timedOut ? '⏱' : '💥'),
           h('div', { class: 'msg' }, timedOut ? h('b', null, 'Time ran out!') : null, answerReveal(p, 'was'), mis ? misNote(mis) : null, p.explain ? explainBlock(p.explain) : null),
           cont,
         ),
       );
-      if (st.voice) {
-        const ans = answerText(p).startsWith('<') ? 'shown on screen' : answerText(p);
-        say([mis?.say, `The answer was ${ans}.`, p.explain].filter(Boolean).join(' '));
-      }
+      const ans = answerText(p).startsWith('<') ? 'shown on screen' : answerText(p);
+      if (st.voice) say([mis?.say, `The answer was ${ans}.`, p.explain].filter(Boolean).join(' '));
+      announce(`${timedOut ? 'Time ran out! ' : ''}The boss hits you. Your shield is at ${hp}%. The answer was ${ans}.`, { assertive: timedOut });
     }
     if (bossHp <= 0) return win();
     if (hp <= 0) return lose();

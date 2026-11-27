@@ -1,11 +1,11 @@
 /** Pythagoras lab: squares on the sides (drag the triangle) and the rearrangement proof. */
-import { Surface, Plot, frame, ui, C, DFONT, approach, nfmt, ease, type Widget } from '../kit';
+import { Surface, Plot, frame, ui, C, DFONT, approach, nfmt, ease, keys, handleR, snapTo, type Widget } from '../kit';
 import { sfx } from '../../core/audio';
 
 type Pt = [number, number];
 
 const widget: Widget = (host, p, ctx) => {
-  const { canvasWrap, overlay, controls } = frame(host);
+  const { canvasWrap, overlay, controls } = frame(host, ctx);
   const s = new Surface(canvasWrap);
   const mode: string = p.mode ?? 'squares';
   const note = ui.note(overlay);
@@ -16,8 +16,8 @@ const widget: Widget = (host, p, ctx) => {
   if (mode === 'proof') {
     let k = 0;
     let target = 0;
-    ui.slider(controls, { label: '$a$', min: 1, max: 6, value: a, onInput: (v) => (a = v) });
-    ui.slider(controls, { label: '$b$', min: 1, max: 6, value: b, onInput: (v) => (b = v) });
+    ui.slider(controls, { label: '$a$', aria: 'Side a', min: 1, max: 6, value: a, onInput: (v) => (a = v) });
+    ui.slider(controls, { label: '$b$', aria: 'Side b', min: 1, max: 6, value: b, onInput: (v) => (b = v) });
     ui.button(controls, '🔀 Rearrange', () => ((target = target ? 0 : 1), sfx.whoosh()), 'primary');
     s.draw = (t, dt) => {
       k = approach(k, target, dt, 2);
@@ -71,13 +71,18 @@ const widget: Widget = (host, p, ctx) => {
     },
     move: (x, y) => {
       if (drag < 0 || !s.dragging) return;
-      if (drag === 0) a = Math.max(1, Math.min(8, Math.round(pl.ix(x) * 2) / 2));
-      else b = Math.max(1, Math.min(8, Math.round(pl.iy(y) * 2) / 2));
+      // Half units with a mouse, whole units with a finger.
+      if (drag === 0) a = Math.max(1, Math.min(8, snapTo(pl.ix(x), 0.5, 1)));
+      else b = Math.max(1, Math.min(8, snapTo(pl.iy(y), 0.5, 1)));
     },
     up: () => (drag = -1),
   });
-  const sa = ui.slider(controls, { label: '$a$', min: 1, max: 8, step: 0.5, value: a, onInput: (v) => (a = v) });
-  const sb = ui.slider(controls, { label: '$b$', min: 1, max: 8, step: 0.5, value: b, onInput: (v) => (b = v) });
+  const sa = ui.slider(controls, { label: '$a$', aria: 'Side a', min: 1, max: 8, step: 0.5, value: a, onInput: (v) => (a = v) });
+  const sb = ui.slider(controls, { label: '$b$', aria: 'Side b', min: 1, max: 8, step: 0.5, value: b, onInput: (v) => (b = v) });
+  keys(s, [
+    { kind: 'value', name: 'Corner on side a', min: 1, max: 8, value: () => a, text: () => `a = ${nfmt(a)}`, step: (d, big) => (a = Math.max(1, Math.min(8, a + d * (big ? 2 : 0.5)))), at: () => [pl.X(a), pl.Y(0)] },
+    { kind: 'value', name: 'Corner on side b', min: 1, max: 8, value: () => b, text: () => `b = ${nfmt(b)}`, step: (d, big) => (b = Math.max(1, Math.min(8, b + d * (big ? 2 : 0.5)))), at: () => [pl.X(0), pl.Y(b)] },
+  ]);
   s.draw = () => {
     sa.set(a);
     sb.set(b);
@@ -96,8 +101,8 @@ const widget: Widget = (host, p, ctx) => {
     pl.label(a / 2, -a / 2, `a² = ${nfmt(a * a)}`, { color: C.cyan, size: 15 });
     pl.label(-b / 2, b / 2, `b² = ${nfmt(b * b)}`, { color: C.pink, size: 15 });
     pl.label((a + b) / 2, (a + b) / 2, `c² = ${nfmt(c * c)}`, { color: C.gold, size: 15 });
-    pl.pt(a, 0, C.cyan, 8);
-    pl.pt(0, b, C.pink, 8);
+    pl.pt(a, 0, C.cyan, handleR(8));
+    pl.pt(0, b, C.pink, handleR(8));
     readout.set(`$${nfmt(a)}^2 + ${nfmt(b)}^2 = ${nfmt(a * a + b * b)} = c^2 \\Rightarrow c = ${nfmt(c, 3)}$`);
     note.set('Drag the corners. The two smaller squares **always** add up to the biggest one.');
   };

@@ -105,11 +105,11 @@ describe('explorers on one device', () => {
     expect(save().progress['g5-volume'].stars).toBe(1);
   });
 
-  it('a new explorer keeps the device’s sound and motion settings, not the rest', () => {
+  it('a new explorer keeps the device’s sound, motion and display settings, not the rest', () => {
     addExplorer('Ada');
-    Object.assign(save().settings, { sfx: false, music: false, motion: false, freeRoam: true });
+    Object.assign(save().settings, { sfx: false, music: false, motion: false, freeRoam: true, graphics: 'low', readable: true, contrast: 'on' });
     addExplorer('Bo');
-    expect(save().settings).toMatchObject({ sfx: false, music: false, motion: false, freeRoam: false });
+    expect(save().settings).toMatchObject({ sfx: false, music: false, motion: false, freeRoam: false, graphics: 'low', readable: true, contrast: 'on' });
   });
 
   it('lists the explorer who played last first', () => {

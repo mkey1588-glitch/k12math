@@ -21,34 +21,44 @@ route('map', 'hidden', (root) => {
   const legend = h(
     'div',
     { class: 'row wrap', style: { gap: '14px', fontSize: '.85rem', color: 'var(--text-2)', marginBottom: '10px', padding: '0 4px' } },
-    h('b', { style: { fontFamily: 'var(--font-display)', fontSize: '1.1rem', color: 'var(--text)' } }, 'K–12 Scope & Sequence'),
-    h('span', null, touch ? 'Tap a concept to trace its wiring:' : 'Hover a concept to trace its wiring:'),
+    h('h1', { class: 'map-title' }, 'K–12 Scope & Sequence'),
+    h('span', null, touch ? 'Tap a concept to trace its wiring:' : 'Hover or Tab to a concept to trace its wiring:'),
     h('span', { style: { color: '#22d3ee' } }, '■ builds on'),
     h('span', { style: { color: '#fb923c' } }, '■ leads to'),
     h('span', { class: 'map-key' }, h('span', { style: { color: 'var(--gold)' } }, '★'), ' mastered'),
     h('span', { class: 'map-key' }, h('span', { class: 'map-key-fading' }, '★'), ' fading'),
     h('span', { class: 'map-key' }, h('span', { style: { color: 'var(--assumed)' } }, '☆'), ' assumed known'),
-    h('span', null, touch ? 'Tap again to open' : 'Click to open'),
+    h('span', null, touch ? 'Tap again to open' : 'Click or press Enter to open'),
   );
   const cols = REALMS.length;
+  // The chart is a grid for the eye; for a screen reader every concept is a button named with its grade and strand.
   const grid = h('div', { class: 'map-grid', style: { gridTemplateColumns: `var(--strand-w) repeat(${cols}, minmax(128px, 1fr))` } });
-  grid.appendChild(h('div', { class: 'map-hcell' }, 'Strand'));
-  for (const r of REALMS) grid.appendChild(h('div', { class: 'map-hcell' }, r.name.replace('Precalculus & Calculus', 'Precalc & Calc'), h('div', { class: 'faint', style: { fontSize: '.7rem', fontFamily: 'var(--font-body)' } }, r.title)));
+  grid.appendChild(h('div', { class: 'map-hcell', 'aria-hidden': 'true' }, 'Strand'));
+  for (const r of REALMS) grid.appendChild(h('div', { class: 'map-hcell', 'aria-hidden': 'true' }, r.name.replace('Precalculus & Calculus', 'Precalc & Calc'), h('div', { class: 'faint', style: { fontSize: '.7rem', fontFamily: 'var(--font-body)' } }, r.title)));
   const chips = new Map<string, HTMLElement>();
   for (const d of DOMAIN_ORDER) {
     const dom = DOMAINS[d];
-    grid.appendChild(h('div', { class: 'map-rcell', style: { color: dom.color } }, dom.icon, ' ', dom.short));
+    grid.appendChild(h('h2', { class: 'map-rcell', style: { color: dom.color } }, h('span', { 'aria-hidden': 'true' }, dom.icon + ' '), dom.short));
     for (const r of REALMS) {
       const cell = h('div', { class: 'map-cell' });
       for (const c of ALL.filter((x) => x.domain === d && x.grade === r.grade)) {
-        const chip = h('div', { class: 'map-chip' + chipState(c.id), style: { '--c': dom.color }, title: c.summary.replace(/\$/g, ''), dataset: { id: c.id } }, c.title);
+        const mark = mastered(c.id) ? (isFading(c.id) ? ', earned, fading' : ', earned') : assumed(c.id) ? ', assumed known' : '';
+        const chip = h(
+          'button',
+          { type: 'button', class: 'map-chip' + chipState(c.id), style: { '--c': dom.color }, title: c.summary.replace(/\$/g, ''), dataset: { id: c.id }, 'aria-label': `${c.title}, ${r.name}${mark}` },
+          c.title,
+        );
         chip.onmouseenter = () => hl(c.id);
         chip.onmouseleave = () => {
           traced = null;
           hl(null);
         };
-        chip.onclick = () => {
-          if (touch && traced !== c.id) {
+        // Keyboard focus traces the wiring too.
+        chip.onfocus = () => hl(c.id);
+        chip.onblur = () => hl(null);
+        chip.onclick = (e: MouseEvent) => {
+          // A tap traces first on touch screens; Enter (a click with no pointer) always opens.
+          if (touch && traced !== c.id && e.detail !== 0) {
             traced = c.id;
             sfx.tick();
             return hl(c.id);

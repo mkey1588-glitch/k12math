@@ -5,7 +5,7 @@ import { sfx } from '../../core/audio';
 type Pt = [number, number];
 
 const widget: Widget = (host, p, ctx) => {
-  const { canvasWrap, overlay, controls } = frame(host);
+  const { canvasWrap, overlay, controls } = frame(host, ctx);
   const s = new Surface(canvasWrap);
   const mode: string = p.mode ?? 'translate';
   const note = ui.note(overlay);

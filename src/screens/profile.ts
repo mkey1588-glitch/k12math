@@ -1,5 +1,8 @@
 import { h } from '../core/dom';
 import { route, go } from '../app';
+import { announce } from '../ui/a11y';
+import { applyDisplay, autoGraphics, onDisplay, systemContrast } from '../core/display';
+import type { Settings } from '../core/save';
 import { sfx } from '../core/audio';
 import { save, persist, levelInfo, learnerStage, activeExplorer, bus } from '../core/state';
 import { hud } from '../ui/hud';
@@ -23,7 +26,8 @@ function radar(): string {
     const a = -Math.PI / 2 + (i / n) * Math.PI * 2;
     return [c + Math.cos(a) * r, c + Math.sin(a) * r];
   };
-  let s = `<svg class="radar" viewBox="0 0 ${W} ${W}">`;
+  const said = DOMAIN_ORDER.map((d) => `${DOMAINS[d].name} ${Math.round(domainProgress(d).pct * 100)}%`).join(', ');
+  let s = `<svg class="radar" viewBox="0 0 ${W} ${W}" role="img" aria-label="Strand mastery: ${said}">`;
   for (const k of [0.25, 0.5, 0.75, 1]) {
     s += `<polygon points="${DOMAIN_ORDER.map((_, i) => pt(i, R * k).join(',')).join(' ')}" fill="none" stroke="rgba(150,170,255,.15)"/>`;
   }
@@ -52,28 +56,73 @@ route('profile', 'dim', (root) => {
   const totalStars = Object.values(s.progress).reduce((a, x) => a + x.stars, 0);
   const masteredN = ALL.filter((c) => mastered(c.id)).length;
 
-  const toggleRow = (key: keyof typeof s.settings, title: string, sub: string) => {
-    const sw = h('button', { class: 'switch' + (s.settings[key] ? ' on' : ''), 'aria-label': title }) as HTMLButtonElement;
+  let rowId = 0;
+  type OnOff = { [K in keyof Settings]: Settings[K] extends boolean ? K : never }[keyof Settings];
+  /** An on/off setting: a switch named by the row's title and described by its line below. */
+  const toggleRow = (key: OnOff, title: string, sub: string) => {
+    const id = `set-${++rowId}`;
+    const sw = h('button', { type: 'button', class: 'switch' + (s.settings[key] ? ' on' : ''), role: 'switch', 'aria-checked': String(s.settings[key]), 'aria-labelledby': id, 'aria-describedby': `${id}-d` }) as HTMLButtonElement;
     sw.onclick = () => {
       s.settings[key] = !s.settings[key];
       sw.classList.toggle('on', s.settings[key]);
+      sw.setAttribute('aria-checked', String(s.settings[key]));
       persist();
       sfx.wake();
       sfx.click();
       if (key === 'music') sfx.refreshMusic();
       if (key === 'freeRoam') world.galaxy?.refreshStatus();
+      if (key === 'readable') applyDisplay();
     };
-    return h('div', { class: 'toggle-row' }, h('div', null, h('b', null, title), h('small', null, sub)), sw);
+    sw.dataset.setting = key;
+    return h('div', { class: 'toggle-row' }, h('div', null, h('b', { id }, title), h('small', { id: `${id}-d` }, sub)), sw);
+  };
+  /** A setting with a few choices (Automatic and two more): buttons, one pressed. */
+  /** The "Automatic: …" lines, refreshed when the device's answer changes (the system contrast, a slow galaxy). */
+  const whys: (() => void)[] = [];
+  const choiceRow = <K extends 'graphics' | 'contrast'>(key: K, title: string, sub: string, options: [Settings[K], string][], why: () => string) => {
+    const id = `set-${++rowId}`;
+    const whyEl = h('span', { class: 'why', id: `${id}-w` }, why());
+    whys.push(() => (whyEl.textContent = why()));
+    const row = h('div', { class: 'opt-row', role: 'group', 'aria-labelledby': id, 'aria-describedby': `${id}-d ${id}-w` });
+    const paint = () => row.querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.value === s.settings[key])));
+    for (const [value, label] of options) {
+      const b = h('button', { type: 'button', dataset: { value: String(value), setting: key } }, label) as HTMLButtonElement;
+      b.onclick = () => {
+        (s.settings as unknown as Record<string, unknown>)[key] = value;
+        persist();
+        applyDisplay();
+        paint();
+        whyEl.textContent = why();
+        sfx.click();
+        announce(`${title}: ${label}. ${why()}`);
+      };
+      row.appendChild(b);
+    }
+    paint();
+    return h('div', { class: 'toggle-row' }, h('div', null, h('b', { id }, title), h('small', { id: `${id}-d` }, sub), whyEl), row);
+  };
+  const graphicsWhy = () => {
+    const a = autoGraphics();
+    if (s.settings.graphics === 'low') return 'Low power is on.';
+    if (s.settings.graphics === 'full') return 'Full effects are on.';
+    return a.low ? `Automatic: low power on this device, because ${a.why}.` : 'Automatic: full effects on this device.';
+  };
+  const contrastWhy = () => {
+    if (s.settings.contrast === 'on') return 'High contrast is on.';
+    if (s.settings.contrast === 'off') return 'High contrast is off.';
+    return systemContrast() ? 'Automatic: on, because your device asks for more contrast.' : 'Automatic: off (your device does not ask for more contrast).';
   };
 
   const stageSel = h(
     'div',
-    { class: 'row wrap', style: { gap: '6px', marginTop: '8px' } },
+    { class: 'row wrap', style: { gap: '6px', marginTop: '8px' }, role: 'group', 'aria-label': 'Learning style' },
     ...([1, 2, 3, 4] as StageId[]).map((id) =>
       h(
         'button',
         {
+          type: 'button',
           class: 'chip' + (learnerStage() === id ? ' on' : ''),
+          'aria-pressed': String(learnerStage() === id),
           style: learnerStage() === id ? { borderColor: STAGES[id].color, background: 'rgba(255,255,255,.12)' } : {},
           onclick: () => {
             p.stage = id;
@@ -82,7 +131,8 @@ route('profile', 'dim', (root) => {
             go('profile');
           },
         },
-        `${STAGES[id].icon} ${STAGES[id].name}`,
+        h('span', { 'aria-hidden': 'true' }, STAGES[id].icon + ' '),
+        STAGES[id].name,
       ),
     ),
   );
@@ -92,7 +142,7 @@ route('profile', 'dim', (root) => {
   const placementPanel = h(
     'div',
     { class: 'panel placement-panel' },
-    h('div', { class: 'sec-title' }, '🧭 Starting point'),
+    h('h2', { class: 'sec-title' }, h('span', { 'aria-hidden': 'true' }, '🧭 '), 'Starting point'),
     pl
       ? h(
           'div',
@@ -116,7 +166,7 @@ route('profile', 'dim', (root) => {
   const reviewPanel = h(
     'div',
     { class: 'panel review-panel' },
-    h('div', { class: 'sec-title' }, '🪐 Review Orbit'),
+    h('h2', { class: 'sec-title' }, h('span', { 'aria-hidden': 'true' }, '🪐 '), 'Review Orbit'),
     h(
       'div',
       { class: 'muted', style: { fontSize: '.9rem' } },
@@ -135,7 +185,7 @@ route('profile', 'dim', (root) => {
   const savesPanel = h(
     'div',
     { class: 'panel saves-panel' },
-    h('div', { class: 'sec-title' }, '💾 Saves & explorers'),
+    h('h2', { class: 'sec-title' }, h('span', { 'aria-hidden': 'true' }, '💾 '), 'Saves & explorers'),
     where,
     h(
       'div',
@@ -157,26 +207,47 @@ route('profile', 'dim', (root) => {
     h(
       'div',
       { class: 'panel prof-head' },
-      h('span', { html: avatarSvg(p.avatar, 'av') }),
-      h('h2', null, p.name),
+      h('span', { html: avatarSvg(p.avatar, 'av'), 'aria-hidden': 'true' }),
+      h('h1', null, p.name),
       h('div', { class: 'muted' }, `Level ${L.level} · ${s.xp} XP`),
-      h('div', { class: 'bar', style: { margin: '10px 0' } }, h('i', { style: { width: `${L.pct * 100}%` } })),
+      h('div', { class: 'bar', style: { margin: '10px 0' }, role: 'img', 'aria-label': `${Math.round(L.pct * 100)}% of the way to level ${L.level + 1}` }, h('i', { style: { width: `${L.pct * 100}%` } })),
       h('div', { class: 'res-stats', style: { margin: '8px 0 0' } }, h('div', null, h('b', null, String(totalStars)), h('small', null, 'Stars')), h('div', null, h('b', null, String(masteredN)), h('small', null, 'Mastered')), h('div', null, h('b', null, String(s.stats.days.length)), h('small', null, 'Days'))),
-      h('div', { class: 'row wrap', style: { justifyContent: 'center', gap: '6px', marginTop: '12px' } }, ...AVATARS.map((_, i) => h('button', { class: 'icon-btn', style: { width: '40px', height: '40px', borderColor: i === p.avatar ? 'var(--accent-2)' : '' }, html: avatarSvg(i), onclick: () => ((p.avatar = i), persist(), sfx.pop(), go('profile')) }))),
+      h(
+        'div',
+        { class: 'row wrap', style: { justifyContent: 'center', gap: '6px', marginTop: '12px' }, role: 'group', 'aria-label': 'Shape companion' },
+        ...AVATARS.map((a, i) =>
+          h('button', {
+            type: 'button',
+            class: 'icon-btn av-pick',
+            style: { borderColor: i === p.avatar ? 'var(--accent-2)' : '' },
+            'aria-label': a.name,
+            'aria-pressed': String(i === p.avatar),
+            html: avatarSvg(i),
+            onclick: () => {
+              p.avatar = i;
+              persist();
+              sfx.pop();
+              go('profile');
+              document.querySelectorAll<HTMLElement>('.screen-profile .av-pick')[i]?.focus();
+            },
+          }),
+        ),
+      ),
     ),
     h(
       'div',
       { class: 'panel' },
-      h('div', { class: 'sec-title' }, '🧠 Learning style'),
-      h('div', { class: 'stage-card', style: { '--sc': st.color } }, h('div', { class: 'big' }, st.icon), h('div', null, h('h3', null, st.name), h('div', { style: { fontSize: '.88rem' } }, st.how), h('div', { class: 'faint', style: { fontSize: '.74rem', marginTop: '4px' } }, st.theory))),
+      h('h2', { class: 'sec-title' }, h('span', { 'aria-hidden': 'true' }, '🧠 '), 'Learning style'),
+      h('div', { class: 'stage-card', style: { '--sc': st.color } }, h('div', { class: 'big', 'aria-hidden': 'true' }, st.icon), h('div', null, h('h3', null, st.name), h('div', { style: { fontSize: '.88rem' } }, st.how), h('div', { class: 'faint', style: { fontSize: '.74rem', marginTop: '4px' } }, st.theory))),
       stageSel,
       h(
         'div',
         { class: 'row', style: { marginTop: '10px', gap: '8px' } },
-        h('span', { class: 'faint', style: { fontSize: '.85rem' } }, 'Grade:'),
+        h('label', { class: 'faint', style: { fontSize: '.85rem' }, for: 'prof-grade' }, 'Grade:'),
         h(
           'select',
           {
+            id: 'prof-grade',
             style: { background: 'var(--panel-solid)', color: 'var(--text)', border: '1px solid var(--line-2)', borderRadius: '8px', padding: '4px 8px' },
             onchange: (e: Event) => {
               p.grade = +(e.target as HTMLSelectElement).value;
@@ -184,6 +255,7 @@ route('profile', 'dim', (root) => {
               persist();
               world.galaxy?.refreshStatus();
               go('profile');
+              (document.getElementById('prof-grade') as HTMLElement | null)?.focus();
             },
           },
           ...REALMS.map((r) => h('option', { value: r.grade, selected: r.grade === p.grade }, r.name)),
@@ -195,43 +267,56 @@ route('profile', 'dim', (root) => {
     h(
       'div',
       { class: 'panel settings-list' },
-      h('div', { class: 'sec-title' }, '⚙️ Settings'),
+      h('h2', { class: 'sec-title' }, h('span', { 'aria-hidden': 'true' }, '⚙️ '), 'Settings'),
       toggleRow('music', 'Music', 'Generative ambient soundtrack'),
       toggleRow('sfx', 'Sound effects', 'Synthesized game sounds'),
       toggleRow('voice', 'Read aloud', 'Narrates stories and questions (great for pre-readers)'),
       toggleRow('freeRoam', 'Free roam', 'Unlock every concept regardless of prerequisites'),
       toggleRow('motion', 'Effects & motion', 'Confetti, sparks and screen shake'),
+      h('h3', { class: 'sec-title set-sub' }, 'Seeing and reading'),
+      toggleRow('readable', 'Easy-to-read font', 'Atkinson Hyperlegible, a typeface made to tell letters apart'),
+      choiceRow('contrast', 'High contrast', 'Solid panels, white text and clear edges', [['auto', 'Automatic'], ['on', 'On'], ['off', 'Off']], contrastWhy),
+      choiceRow('graphics', 'Graphics', 'Low power draws fewer particles and no glow, for slower devices and longer battery', [['auto', 'Automatic'], ['full', 'Full'], ['low', 'Low power']], graphicsWhy),
     ),
     savesPanel,
   );
 
+  // A column that scrolls on its own (on wide screens): focusable, so the keyboard can scroll it.
   const right = h(
     'div',
-    { class: 'col scroll', style: { minHeight: 0 } },
+    { class: 'col scroll', style: { minHeight: 0 }, tabindex: 0, role: 'region', 'aria-label': 'Strand mastery and badges' },
     h(
       'div',
       { class: 'panel' },
-      h('div', { class: 'sec-title' }, '🧬 Strand mastery'),
+      h('h2', { class: 'sec-title' }, h('span', { 'aria-hidden': 'true' }, '🧬 '), 'Strand mastery'),
       h('div', { class: 'row wrap', style: { alignItems: 'flex-start', gap: '20px' } }, h('div', { style: { flex: '1 1 300px' }, html: radar() }), h(
         'div',
         { class: 'grade-bars', style: { flex: '1 1 300px' } },
         ...REALMS.map((r) => {
           const g = gradeProgress(r.grade);
-          return h('div', { class: 'gb' }, h('span', { style: { fontWeight: 800 } }, r.name), h('div', { class: 'bar' }, h('i', { style: { width: `${g.pct * 100}%` } })), h('span', { class: 'faint', style: { textAlign: 'right' } }, `${g.done}/${g.total}`));
+          return h('div', { class: 'gb' }, h('span', { style: { fontWeight: 800 } }, r.name), h('div', { class: 'bar', 'aria-hidden': 'true' }, h('i', { style: { width: `${g.pct * 100}%` } })), h('span', { class: 'faint', style: { textAlign: 'right' } }, `${g.done}/${g.total}`, h('span', { class: 'sr-only' }, ' mastered')));
         }),
       )),
     ),
     h(
       'div',
       { class: 'panel' },
-      h('div', { class: 'sec-title' }, `🏅 Badges · ${s.badges.length}/${BADGES.length}`),
-      h('div', { class: 'badges' }, ...BADGES.map((b) => h('div', { class: 'badge' + (s.badges.includes(b.id) ? ' on' : '') }, h('div', { class: 'ic' }, b.icon), h('div', { class: 'nm' }, b.name), h('div', { class: 'ds' }, b.desc)))),
+      h('h2', { class: 'sec-title' }, h('span', { 'aria-hidden': 'true' }, '🏅 '), `Badges · ${s.badges.length}/${BADGES.length}`),
+      h(
+        'ul',
+        { class: 'badges' },
+        ...BADGES.map((b) =>
+          h('li', { class: 'badge' + (s.badges.includes(b.id) ? ' on' : '') }, h('div', { class: 'ic', 'aria-hidden': 'true' }, b.icon), h('div', { class: 'nm' }, b.name, h('span', { class: 'sr-only' }, s.badges.includes(b.id) ? ' (earned)' : ' (not yet)')), h('div', { class: 'ds' }, b.desc)),
+        ),
+      ),
     ),
   );
   root.classList.add('profile');
   root.append(top, h('div', { class: 'col scroll', style: { minHeight: 0 } }, left), right);
+  const offDisplay = onDisplay(() => whys.forEach((f) => f()));
   return () => {
     top.destroy();
     offStorage();
+    offDisplay();
   };
 });

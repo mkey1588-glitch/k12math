@@ -42,7 +42,7 @@ test('explorers are added, switched and deleted without mixing progress', async 
   await openLesson(page, 'Putting Together: Addition');
   await page.getByRole('button', { name: /Start Quest/ }).click();
   await playQuest(page, 'all');
-  await expect(page.locator('.res-card h2')).toHaveText('Perfect Quest!');
+  await expect(page.locator('.res-card h1')).toHaveText('Perfect Quest!');
   expect((await readSave(page)).progress['k-add'].stars).toBe(3);
 
   // Back on the title, both are listed: whoever played last first.

@@ -78,7 +78,7 @@ Answers are multiple choice, a typed number or a point on a number line. The len
 - **QA** checks that each canonical answer passes its checker, the start state and every known wrong answer fail, and targets are reachable within the widget's or grid's limits; it also enforces the 40-concept and every-band criteria.
 - **Tests:** unit tests for the parser, equivalence, forms and every checker, plus a sample of every converted concept; e2e tests for each kind through real touch, mouse and keyboard input at phone, tablet and desktop sizes.
 
-## 5. Accessible on every device · P1
+## 5. Accessible on every device · P1 · ✅ done in M3 (part 3), except the hand check with VoiceOver
 
 Some controls are clickable `div`s; the onboarding grade picker, for example, is not exposed as buttons. Canvas widgets have no text alternative, and some drag handles are small for fingers.
 
@@ -87,6 +87,15 @@ Some controls are clickable `div`s; the onboarding grade picker, for example, is
 - Automatic low-power graphics (fewer particles, no bloom) on weak devices, a dyslexia-friendly font option and a high-contrast theme.
 
 **Done when:** axe-core reports no serious or critical issues on any screen, a full quest can be played by keyboard alone and with VoiceOver, and the Lighthouse accessibility score is ≥ 95.
+
+**Status (M3 part 3, November 2026): done**, except that nobody has yet played a quest with VoiceOver by hand. See DESIGN.md §2.5.
+- **Keyboard and screen readers on every screen** (title and explorer picker, onboarding, placement, Atlas, lesson, quest, results, boss, Review Orbit, scope chart, profile, dialogs). Clickable boxes became buttons, radio groups, switches and tabs; icon-only buttons are named; focus is always visible and moves to a new screen's heading, a new question and the Next button. Dialogs and the search keep Tab inside, close with Escape and return focus. Live regions say answers, hearts and combo, boss damage, the Blitz clock, toasts and search results. Math is rendered with MathML, and buttons that show math are read as words. Problem pictures describe what they show without giving the answer away.
+- **The galaxy's alternative path:** each realm in the side panel lists its concepts; search and the scope chart reach every concept too.
+- **Interactives:** every widget and mode is a named group with a polite readout of its state; every drag has a keyboard handle (arrow keys, Shift for bigger steps; Space where a tap acts); 3D models turn with the arrow keys; taps that change state have buttons.
+- **Touch:** every control is at least 44 × 44 px under a finger; handles are bigger, grabbed from farther away and snap more coarsely; the number line and graph pad get nudge buttons, a shaded bar gets "+ part" and "− part".
+- **Options** in the profile, kept with the settings: an easy-to-read font (Atkinson Hyperlegible Next, bundled), high contrast (also following `prefers-contrast: more`) and graphics (Automatic, Full, Low power: fewer particles, no bloom, lower pixel ratio and frame rate; Automatic picks it for weak devices and when the galaxy runs slowly).
+- **Tests:** axe-core scans of every screen and dialog at phone, tablet and desktop sizes (no serious or critical issues); a full quest by keyboard alone with hands-on questions; every widget's readout and keyboard handles; touch target sizes on the phone; the display options working and persisting; unit tests for the TeX reader, low-power detection and the settings.
+- **Lighthouse accessibility score:** 100 on the title screen (first visit and explorer picker), the Atlas, a lesson and a quest, measured on the production build.
 
 ## 6. Progress that lasts, adults in the loop · P1 · cloud save, save codes and profiles ✅ done in M3; teacher view in M4
 
@@ -164,6 +173,8 @@ Still open from §2: the profile's "patterns to watch", the teacher view, and ta
 Publishing now needs the `db` and `user` capabilities ([PUBLISHING.md](PUBLISHING.md)).
 
 **M3 merge (November 2026).** §4 and §6 are merged into `main` and pass together: QA at RUNS=600 with 0 errors and 0 warnings, 1,563 unit tests, the build, and all 99 e2e tests at phone, tablet and desktop sizes. Testing them together exposed a navigation race from v1: a screen left and re-entered within its 300 ms fade-out briefly existed twice. Navigation now removes any screen still fading out, and a fading screen is hidden from keyboards and screen readers. §5 (accessibility and touch) is next.
+
+**M3 status (November 2026), §5 accessibility and touch.** Done (see the status note under §5) on a branch, not yet merged: `npm run ci` passes with 1,606 unit tests, QA at RUNS=600 reports 0 errors and 0 warnings, and all 132 e2e tests pass at phone, tablet and desktop sizes (33 new: axe scans, a keyboard-only quest, the widget sweep, touch sizes, display options). Still open: a quest played with VoiceOver by hand, and a way to lengthen or turn off the boss and placement clocks.
 
 ## Risks
 

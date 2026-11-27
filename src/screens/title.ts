@@ -59,11 +59,11 @@ route('title', 'title', (root) => {
               {
                 class: 'explorer-card panel' + (i === 0 ? ' first' : ''),
                 'data-explorer': x.id,
-                'aria-label': `Continue as ${x.name}, ${spokenExplorer(x)}`,
                 onclick: () => play(x.id),
               },
               h('span', { class: 'av', html: avatarSvg(x.avatar), 'aria-hidden': 'true' }),
-              h('span', { class: 'who' }, h('b', null, `Continue as ${x.name}`), h('small', null, describeExplorer(x))),
+              // The spoken details sit inside the title, so the name reads "Continue as Ada, Grade 3, level 2, 14 stars".
+              h('span', { class: 'who' }, h('b', null, `Continue as ${x.name}`, h('span', { class: 'sr-only' }, `, ${spokenExplorer(x)}`)), h('small', { 'aria-hidden': 'true' }, describeExplorer(x))),
               h('span', { class: 'go', 'aria-hidden': 'true' }, '▶'),
             ),
             h('button', { class: 'icon-btn explorer-del', 'data-explorer-del': x.id, 'aria-label': `Delete ${x.name}`, title: `Delete ${x.name}`, onclick: () => (sfx.click(), confirmDeleteExplorer(x.id, render)) }, '✕'),
@@ -115,7 +115,8 @@ route('title', 'title', (root) => {
   const key = (e: KeyboardEvent) => {
     if (e.key !== 'Enter' || $('#modal-root').childElementCount) return;
     const t = e.target as HTMLElement | null;
-    if (t && t !== document.body && t.closest('button, input, textarea, select, a, [tabindex]')) return;
+    // (The heading takes focus when the screen opens; it is not a control.)
+    if (t && t !== document.body && t.closest('button, input, textarea, select, a, [tabindex]:not([tabindex="-1"])')) return;
     const first = explorers()[0];
     if (first) play(first.id);
     else start('onboarding');

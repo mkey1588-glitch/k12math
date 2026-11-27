@@ -1,5 +1,6 @@
 /** Widget registry: lazily loads `./w/<type>.ts` modules (code-split per widget). */
 import { h } from '../core/dom';
+import { plainLabel } from '../core/words';
 import type { WidgetRef, WidgetTask } from '../data/types';
 import type { AnswerHandle, AnswerCtx, Widget, WidgetCtx } from './kit';
 import { specOf } from './answers';
@@ -57,7 +58,7 @@ export async function mountWidget(host: HTMLElement, ref: WidgetRef, ctx: Widget
   }
   try {
     const mod = await load();
-    const cleanup = mod.default(host, ref.params ?? {}, ctx);
+    const cleanup = mod.default(host, ref.params ?? {}, { ...ctx, label: ctx.label ?? plainLabel(widgetLabel(ref)) });
     return typeof cleanup === 'function' ? cleanup : () => {};
   } catch (e) {
     console.error('widget failed', ref, e);
