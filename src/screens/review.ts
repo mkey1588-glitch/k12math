@@ -6,6 +6,7 @@
  */
 import { h, clear } from '../core/dom';
 import { route, go } from '../app';
+import { announce, focusOn } from '../ui/a11y';
 import { md } from '../core/markup';
 import { sfx } from '../core/audio';
 import { say, hush } from '../core/speech';
@@ -38,10 +39,10 @@ route('review', 'dim', (root) => {
   let hinted = false;
 
   const top = hud({ back: { label: 'Atlas', onClick: () => go('atlas') } });
-  const track = h('div', { class: 'track' });
+  const track = h('div', { class: 'track', 'aria-hidden': 'true' });
   const area = h('div', { class: 'rev-area' });
   const head = h('div', { class: 'chal-top panel' }, h('span', { class: 'tag', style: { '--c': '#fcd34d' } }, '🪐 Review Orbit'), track);
-  const wrap = h('div', { class: 'chal rev', style: { '--dom': '#fcd34d' } }, head, area);
+  const wrap = h('div', { class: 'chal rev', style: { '--dom': '#fcd34d' } }, h('h1', { class: 'sr-only' }, 'Review Orbit'), head, area);
   root.append(top, wrap);
 
   function renderTrack() {
@@ -73,13 +74,16 @@ route('review', 'dim', (root) => {
       const hint = h('button', { class: 'btn btn-sm hint-btn', style: { alignSelf: 'center' } }, '💡 Hint');
       hint.onclick = () => {
         sfx.click();
-        hint.replaceWith(h('div', { class: 'hint-text', role: 'status', html: md('💡 ' + p.hint!) }));
+        const text = h('div', { class: 'hint-text', html: md('💡 ' + p.hint!) });
+        hint.replaceWith(text);
+        focusOn(text);
         hinted = true;
         if (st.voice) say(p.hint!);
       };
       view.el.appendChild(hint);
     }
     renderTrack();
+    view.focus();
     if (st.voice) say(spokenPrompt(p, st.id));
   }
 
@@ -103,7 +107,7 @@ route('review', 'dim', (root) => {
       h(
         'div',
         { class: 'feedback panel ' + (ok ? 'ok' : 'no') },
-        h('div', { class: 'big' }, ok ? '🌟' : '🤔'),
+        h('div', { class: 'big', 'aria-hidden': 'true' }, ok ? '🌟' : '🤔'),
         h(
           'div',
           { class: 'msg' },
@@ -115,11 +119,10 @@ route('review', 'dim', (root) => {
         cont,
       ),
     );
-    if (st.voice) {
-      const ans = answerText(p).startsWith('<') ? 'shown on screen' : answerText(p);
-      say(ok ? `${c.title} shines again!` : [mis?.say, `The answer is ${ans}.`, p.explain].filter(Boolean).join(' '));
-    }
+    const ans = answerText(p).startsWith('<') ? 'shown on screen' : answerText(p);
+    if (st.voice) say(ok ? `${c.title} shines again!` : [mis?.say, `The answer is ${ans}.`, p.explain].filter(Boolean).join(' '));
     setTimeout(() => cont.focus(), 50);
+    announce(ok ? `Correct! ${c.title} shines again.` : `Not quite. The answer is ${ans}. This star comes back tomorrow.`);
   }
 
   function end() {
@@ -141,10 +144,10 @@ route('review', 'dim', (root) => {
       'div',
       { class: 'res-card panel scroll rev-done' },
       h('h2', null, restored.length === concepts.length ? 'Every star shines!' : 'Orbit complete'),
-      h('div', { style: { fontSize: '3.4rem', margin: '10px 0' } }, '🪐'),
+      h('div', { style: { fontSize: '3.4rem', margin: '10px 0' }, 'aria-hidden': 'true' }, '🪐'),
       h('p', { class: 'muted' }, `You answered ${right} of ${results.length} right and earned ${xp} XP. Each review makes a memory last longer: the next one waits days, then weeks.`),
-      restored.length ? h('div', { class: 'unlocks' }, h('h4', null, `🌟 Restored`), chipRow(restored)) : null,
-      missed.size ? h('div', { class: 'unlocks' }, h('h4', null, '🔁 Back tomorrow'), chipRow([...missed])) : null,
+      restored.length ? h('div', { class: 'unlocks' }, h('h3', null, `🌟 Restored`), chipRow(restored)) : null,
+      missed.size ? h('div', { class: 'unlocks' }, h('h3', null, '🔁 Back tomorrow'), chipRow([...missed])) : null,
       h('p', { class: 'faint', style: { fontSize: '.85rem' } }, left ? `${left} review question${left === 1 ? '' : 's'} left today.` : 'That is all the reviewing for today. Come back tomorrow!'),
       h(
         'div',
@@ -156,6 +159,7 @@ route('review', 'dim', (root) => {
     clear(area);
     head.remove();
     area.appendChild(card);
+    focusOn(card.querySelector('h2'));
     if (st.voice) say(`Orbit complete! You answered ${right} of ${results.length} right.`);
   }
 
@@ -166,7 +170,7 @@ route('review', 'dim', (root) => {
         'div',
         { class: 'res-card panel rev-done' },
         h('h2', null, fading ? 'Done for today' : 'All stars are bright'),
-        h('div', { style: { fontSize: '3.4rem', margin: '10px 0' } }, fading ? '🌙' : '✨'),
+        h('div', { style: { fontSize: '3.4rem', margin: '10px 0' }, 'aria-hidden': 'true' }, fading ? '🌙' : '✨'),
         h('p', { class: 'muted' }, fading ? `You reviewed the most stars allowed for one day. ${fading} more will wait until tomorrow.` : 'Nothing is fading right now. Stars you earn start to dim after a day; come back then to keep them bright.'),
         h('div', { class: 'res-actions' }, h('button', { class: 'btn btn-primary', onclick: () => go('atlas') }, '🌌 Atlas')),
       ),

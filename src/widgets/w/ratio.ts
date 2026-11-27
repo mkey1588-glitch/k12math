@@ -4,7 +4,7 @@ import { sfx } from '../../core/audio';
 import { Frac, gcd } from '../../core/frac';
 
 const widget: Widget = (host, p, ctx) => {
-  const { canvasWrap, overlay, controls } = frame(host);
+  const { canvasWrap, overlay, controls } = frame(host, ctx);
   const s = new Surface(canvasWrap);
   const mode: string = p.mode ?? 'tape';
   const note = ui.note(overlay);
@@ -111,9 +111,9 @@ const widget: Widget = (host, p, ctx) => {
     let a2 = a * 2;
     let b2 = b * 2 + 1;
     ui.slider(controls, { label: '🍋 Jug 1', min: 1, max: 10, value: a, onInput: (v) => (a = v) });
-    ui.slider(controls, { label: '💧', min: 1, max: 10, value: b, onInput: (v) => (b = v) });
+    ui.slider(controls, { label: '💧', aria: 'Water in jug 1', min: 1, max: 10, value: b, onInput: (v) => (b = v) });
     ui.slider(controls, { label: '🍋 Jug 2', min: 1, max: 20, value: a2, onInput: (v) => (a2 = v) });
-    ui.slider(controls, { label: '💧', min: 1, max: 20, value: b2, onInput: (v) => (b2 = v) });
+    ui.slider(controls, { label: '💧', aria: 'Water in jug 2', min: 1, max: 20, value: b2, onInput: (v) => (b2 = v) });
     const color = (x: number, y: number) => {
       const t = x / (x + y);
       const r = Math.round(120 + 135 * t);
@@ -146,7 +146,7 @@ const widget: Widget = (host, p, ctx) => {
   // percent bar
   let pct: number = p.p ?? 40;
   let whole = 20;
-  ui.slider(controls, { label: '%', min: 0, max: 100, value: pct, onInput: (v) => ((pct = v), sfx.tick()) });
+  ui.slider(controls, { label: '%', aria: 'Percent', min: 0, max: 100, value: pct, onInput: (v) => ((pct = v), sfx.tick()) });
   ui.slider(controls, { label: 'Whole', min: 10, max: 200, step: 10, value: whole, onInput: (v) => (whole = v) });
   let shown = pct;
   s.draw = (t, dt) => {

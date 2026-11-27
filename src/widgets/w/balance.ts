@@ -9,7 +9,7 @@ interface Side {
 }
 
 const widget: Widget = (host, p, ctx) => {
-  const { canvasWrap, overlay, controls } = frame(host);
+  const { canvasWrap, overlay, controls } = frame(host, ctx);
   const s = new Surface(canvasWrap);
   const mode: string = p.mode ?? 'solve';
   const note = ui.note(overlay);
@@ -23,7 +23,7 @@ const widget: Widget = (host, p, ctx) => {
     const mult = !!p.mult;
     let guess = 0;
     const answer = mult ? c / a : c - a;
-    ui.slider(controls, { label: '? =', min: 0, max: Math.max(12, Math.ceil(answer) + 4), value: 0, onInput: (v) => ((guess = v), sfx.tick()) });
+    ui.slider(controls, { label: '? =', aria: 'Your guess for the mystery number', min: 0, max: Math.max(12, Math.ceil(answer) + 4), value: 0, onInput: (v) => ((guess = v), sfx.tick()) });
     s.draw = (t, dt) => {
       const left = mult ? a * guess : a + guess;
       tilt = approach(tilt, Math.max(-0.28, Math.min(0.28, (left - c) * 0.03)), dt, 4);

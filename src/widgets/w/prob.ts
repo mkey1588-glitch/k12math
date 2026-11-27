@@ -1,10 +1,10 @@
 /** Chance simulator: coins, dice, two dice, spinners, trees, two-way tables, expected value, counting arrangements. */
-import { Surface, frame, ui, C, DFONT, approach, nfmt, PALETTE, type Widget } from '../kit';
+import { Surface, frame, ui, C, DFONT, approach, nfmt, PALETTE, type Widget, keys } from '../kit';
 import { sfx } from '../../core/audio';
 import { Frac } from '../../core/frac';
 
 const widget: Widget = (host, p, ctx) => {
-  const { canvasWrap, overlay, controls } = frame(host);
+  const { canvasWrap, overlay, controls } = frame(host, ctx);
   const s = new Surface(canvasWrap);
   const mode: string = p.mode ?? 'dice';
   const note = ui.note(overlay);
@@ -41,7 +41,7 @@ const widget: Widget = (host, p, ctx) => {
     ui.button(controls, '×10', () => roll(10));
     ui.button(controls, '×100', () => roll(100));
     ui.button(controls, '×10,000', () => roll(10000));
-    ui.button(controls, '↺', () => ((counts = Array(sides).fill(0)), (total = 0), (bank = 0), (last = -1)));
+    ui.button(controls, '↺', () => ((counts = Array(sides).fill(0)), (total = 0), (bank = 0), (last = -1))).setAttribute('aria-label', 'Reset');
     let shownSpin = 0;
     s.draw = (t, dt) => {
       shownSpin = approach(shownSpin, spin, dt, 4);
@@ -149,6 +149,23 @@ const widget: Widget = (host, p, ctx) => {
         }
       },
     });
+    keys(
+      s,
+      [
+        {
+          kind: 'point',
+          name: 'Chosen cell',
+          text: () => `${rowL[pickR]} and ${colL[pickC]}`,
+          nudge: (dx, dy) => {
+            pickC = Math.max(0, Math.min(1, pickC + dx));
+            pickR = Math.max(0, Math.min(1, pickR - dy));
+            sfx.pop();
+          },
+          at: () => [geo.x0 + (pickC + 0.5) * geo.cw, geo.y0 + (pickR + 0.5) * geo.ch],
+        },
+      ],
+      { hint: 'Arrow keys choose a cell of the table.' },
+    );
     s.draw = () => {
       const cw = Math.min(150, (s.w - 160) / 3);
       const ch = 54;

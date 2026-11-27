@@ -1,10 +1,10 @@
 /** Number line: hops, addition/subtraction, skip counting, fractions, decimals, integers, rounding, inequalities, absolute value. */
-import { Surface, frame, ui, C, DFONT, approach, clamp, nfmt, type Widget } from '../kit';
+import { Surface, frame, ui, C, DFONT, approach, clamp, nfmt, keys, type Widget } from '../kit';
 import { sfx } from '../../core/audio';
 import { Frac } from '../../core/frac';
 
 const widget: Widget = (host, p, ctx) => {
-  const { canvasWrap, overlay, controls } = frame(host);
+  const { canvasWrap, overlay, controls } = frame(host, ctx);
   const s = new Surface(canvasWrap);
   const mode: string = p.mode ?? 'hop';
   let min: number = p.min ?? (mode === 'integer' || mode === 'absolute' ? -10 : 0);
@@ -22,7 +22,10 @@ const widget: Widget = (host, p, ctx) => {
   let incl = true;
   let dir: '>' | '<' = '>';
   let dragging = false;
-  const note = ui.note(overlay);
+  const shownNote = ui.note(overlay);
+  // The note says what the line shows; screen readers hear it once it settles.
+  const heard = ui.say(controls);
+  const note = { set: (m: string) => (shownNote.set(m), heard.set(m)) };
   const big = ui.note(overlay, 'w-big');
   if (mode === 'round') {
     min = p.min ?? 30;
@@ -75,6 +78,30 @@ const widget: Widget = (host, p, ctx) => {
     },
     up: () => (dragging = false),
   });
+  /** The marker as a learner reads it. */
+  const said = (v: number) => (mode === 'fraction' ? new Frac(Math.round(v * denom), denom, false).str() : nfmt(v, mode === 'decimal' ? (step === 0.01 ? 2 : 1) : 2));
+  const moves = () => mode === 'round' || mode === 'absolute' || mode === 'fraction' || mode === 'decimal' || mode === 'integer' || mode === 'inequality' || mode === 'hop';
+  keys(s, [
+    {
+      kind: 'value',
+      name: 'Marker',
+      min,
+      max,
+      value: () => marker,
+      text: () => said(marker),
+      step: (d, isBig) => {
+        const st = mode === 'fraction' ? 1 / denom : mode === 'decimal' ? step : 1;
+        const v = snapTo(marker + d * st * (isBig ? (mode === 'round' && k === 100 ? 10 : 5) : 1));
+        if (v === marker) return;
+        marker = v;
+        if (moves()) a = marker;
+        sfx.tick();
+      },
+      home: () => ((marker = snapTo(min)), moves() && (a = marker)),
+      end: () => ((marker = snapTo(max)), moves() && (a = marker)),
+      at: () => [X(mpos), lineY()],
+    },
+  ]);
 
   /* ---------------- controls per mode ---------------- */
   if (mode === 'hop') {

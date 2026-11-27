@@ -1,5 +1,5 @@
 /** Analog clock with draggable hands; elapsed-time mode shows the jumps on a time line. */
-import { Surface, frame, ui, C, DFONT, answer, SPECS, type Widget, type AnswerCtx, type AnswerHandle } from '../kit';
+import { Surface, frame, ui, C, DFONT, answer, keys, snapTo, SPECS, type Widget, type AnswerCtx, type AnswerHandle } from '../kit';
 import { sfx } from '../../core/audio';
 import { clockText, type States, type TaskOf } from '../answers';
 
@@ -130,7 +130,7 @@ function setMode(host: HTMLElement, a: AnswerCtx): AnswerHandle<States['clock']>
 
 const widget: Widget = (host, p, ctx) => {
   if (ctx.answer) return setMode(host, ctx.answer);
-  const { canvasWrap, overlay, controls } = frame(host);
+  const { canvasWrap, overlay, controls } = frame(host, ctx);
   const s = new Surface(canvasWrap);
   const mode: string = p.mode ?? 'read';
   const note = ui.note(overlay);
@@ -160,9 +160,36 @@ const widget: Widget = (host, p, ctx) => {
     },
     up: () => {
       lastAng = null;
-      total = Math.round(total);
+      // A finger lands on the nearest 5 minutes.
+      total = snapTo(total, 1, 5);
     },
   });
+  keys(
+    s,
+    [
+      {
+        kind: 'value',
+        name: 'Minute hand',
+        min: mode === 'elapsed' ? start : 0,
+        max: mode === 'elapsed' ? start + 720 : 719,
+        value: () => Math.round(total),
+        text: () => (mode === 'elapsed' ? `${fmtT(total)}, ${Math.round(total - start)} minutes after ${fmtT(start)}` : `${fmtT(total)} ${pm ? 'p.m.' : 'a.m.'}`),
+        step: (d, big) => {
+          total = Math.round(total) + d * (big ? 60 : 5);
+          if (mode === 'elapsed') total = Math.max(start, total);
+          sfx.tick();
+        },
+        at: () => {
+          const cx = mode === 'elapsed' ? s.w * 0.3 : s.w / 2;
+          const cy = s.h * 0.46;
+          const R = Math.min(s.h * 0.4, mode === 'elapsed' ? s.w * 0.26 : s.w * 0.4);
+          const ma = (((((total % 720) + 720) % 720) % 60) / 60) * Math.PI * 2;
+          return [cx + Math.sin(ma) * R * 0.82, cy - Math.cos(ma) * R * 0.82];
+        },
+      },
+    ],
+    { hint: 'Arrow keys move the minute hand 5 minutes; hold Shift to move a whole hour.' },
+  );
   ui.button(controls, '−5 min', () => ((total = Math.max(mode === 'elapsed' ? start : -1e9, total - 5)), sfx.tick()));
   ui.button(controls, '+5 min', () => ((total += 5), sfx.tick()));
   ui.button(controls, '+1 hour', () => ((total += 60), sfx.tick()));

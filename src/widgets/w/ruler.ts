@@ -1,9 +1,9 @@
 /** Measuring lab: compare lengths, weigh on a balance, measure with units, convert units, read liquid volume. */
-import { Surface, frame, ui, C, DFONT, approach, nfmt, type Widget } from '../kit';
+import { Surface, frame, ui, C, DFONT, approach, nfmt, keys, type Widget } from '../kit';
 import { sfx } from '../../core/audio';
 
 const widget: Widget = (host, p, ctx) => {
-  const { canvasWrap, overlay, controls } = frame(host);
+  const { canvasWrap, overlay, controls } = frame(host, ctx);
   const s = new Surface(canvasWrap);
   const mode: string = p.mode ?? 'measure';
   const note = ui.note(overlay);
@@ -33,6 +33,25 @@ const widget: Widget = (host, p, ctx) => {
       },
       up: () => (drag = -1),
     });
+    const names = ['Snake', 'Pencil'];
+    keys(
+      s,
+      items.map((it, i) => ({
+        kind: 'value' as const,
+        name: names[i],
+        min: 0,
+        max: 100,
+        value: () => Math.round(((it.x - 60) / Math.max(1, s.w - 60)) * 100),
+        text: () => (Math.abs(it.x - 60) < 2 ? 'at the start line' : `${Math.round(Math.abs(it.x - 60) / U())} units ${it.x > 60 ? 'after' : 'before'} the start line`),
+        step: (d: number, big: boolean) => {
+          aligned = false;
+          it.x = Math.max(10, Math.min(s.w - 40, it.x + d * U() * (big ? 2 : 0.5)));
+          // Close to the start line counts as on it.
+          if (Math.abs(it.x - 60) < U() * 0.3) it.x = 60;
+        },
+        at: () => [it.x + 20, s.h * (0.33 + i * 0.3)] as [number, number],
+      })),
+    );
     ui.button(controls, '📐 Line up the ends', () => {
       aligned = true;
       sfx.whoosh();
@@ -57,7 +76,7 @@ const widget: Widget = (host, p, ctx) => {
       });
       const fair = Math.abs(items[0].x - base) < 2 && Math.abs(items[1].x - base) < 2;
       const longer = items[0].len === items[1].len ? 'same' : items[0].len > items[1].len ? '🐍 snake' : '✏️ pencil';
-      readout.set(fair ? (longer === 'same' ? 'They are the **same length**!' : `The **${longer}** is longer.`) : '');
+      readout.set(fair ? (longer === 'same' ? 'They are the **same length**!' : `The **${longer}** is longer.`) : 'Not lined up yet');
       note.set(fair ? 'Both start at the same line, so the comparison is **fair**.' : 'Drag the objects, or press **Line up the ends** to compare fairly.');
     };
     return () => s.destroy();
@@ -200,6 +219,22 @@ const widget: Widget = (host, p, ctx) => {
       sfx.tick();
     },
   });
+  keys(s, [
+    {
+      kind: 'value',
+      name: 'Object',
+      min: 0,
+      max: N,
+      value: () => start,
+      text: () => `starts at ${nfmt(start)}, ends at ${nfmt(start + len)}`,
+      step: (d, big) => {
+        start = Math.max(0, Math.min(N - len, start + d * (big ? 2 : 0.5)));
+        sfx.tick();
+      },
+      home: () => (start = 0),
+      at: () => [40 + start * U() + 18, s.h * 0.38],
+    },
+  ]);
   ui.button(controls, '🔀 New object', () => {
     len = unit === 'units' ? 2 + Math.floor(Math.random() * 7) : 2 + Math.round(Math.random() * 18) / 2;
     start = Math.round(Math.random() * Math.max(0, N - len - 1));

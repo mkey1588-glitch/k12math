@@ -1,11 +1,11 @@
 /** Coordinate plane: plot points, quadrants & reflections, treasure hunt, distance (hidden right triangle), midpoint & slope. */
-import { Surface, Plot, frame, ui, C, DFONT, nfmt, type Widget } from '../kit';
+import { Surface, Plot, frame, ui, C, DFONT, nfmt, keys, plotKey, type Widget } from '../kit';
 import { sfx } from '../../core/audio';
 import { sparks } from '../../core/fx';
 import { Frac } from '../../core/frac';
 
 const widget: Widget = (host, p, ctx) => {
-  const { canvasWrap, overlay, controls } = frame(host);
+  const { canvasWrap, overlay, controls } = frame(host, ctx);
   const s = new Surface(canvasWrap);
   const mode: string = p.mode ?? 'plot';
   const note = ui.note(overlay);
@@ -21,9 +21,8 @@ const widget: Widget = (host, p, ctx) => {
     let tries = 0;
     let found = false;
     let last: [number, number] | null = null;
-    s.pointer({
-      down: (x, y) => {
-        const q: [number, number] = [snap(pl.ix(x)), snap(pl.iy(y))];
+    /** Plot a point (or dig, in the treasure hunt) at grid point `q`. */
+    const plotAt = (q: [number, number]) => {
         if (Math.abs(q[0]) > 10 || Math.abs(q[1]) > 10 || (firstQuad && (q[0] < 0 || q[1] < 0))) return;
         sfx.pop();
         if (mode === 'treasure') {
@@ -41,8 +40,28 @@ const widget: Widget = (host, p, ctx) => {
         pts.push(q);
         if (pts.length > 6) pts.shift();
         mirror = null;
-      },
-    });
+    };
+    s.pointer({ down: (x, y) => plotAt([snap(pl.ix(x)), snap(pl.iy(y))]) });
+    // Keyboard: a cursor on the grid; Space plots (or digs) where it is.
+    const cur: [number, number] = firstQuad ? [5, 5] : [0, 0];
+    const lo = firstQuad ? 0 : -10;
+    keys(
+      s,
+      [
+        {
+          ...plotKey(pl, {
+            name: mode === 'treasure' ? 'Dig spot' : 'Cursor',
+            get: () => cur,
+            set: ([x, y]) => ((cur[0] = Math.max(lo, Math.min(10, Math.round(x)))), (cur[1] = Math.max(lo, Math.min(10, Math.round(y))))),
+            step: 1,
+            big: 5,
+          }),
+          text: () => `(${cur[0]}, ${cur[1]}): Space ${mode === 'treasure' ? 'digs' : 'plots a point'} here`,
+          press: () => plotAt([cur[0], cur[1]]),
+        },
+      ],
+      { hint: `Arrow keys move the cursor one square (Shift: 5); Space ${mode === 'treasure' ? 'digs there' : 'plots a point there'}.` },
+    );
     if (mode === 'quadrants') {
       ui.button(controls, '🪞 Reflect over x-axis', () => {
         const q = pts[pts.length - 1];
@@ -123,6 +142,18 @@ const widget: Widget = (host, p, ctx) => {
     },
     up: () => (drag = -1),
   });
+  keys(
+    s,
+    ['A', 'B'].map((nm, i) =>
+      plotKey(pl, {
+        name: `Point ${nm}`,
+        get: () => P[i],
+        set: ([x, y]) => (P[i] = [Math.max(-10, Math.min(10, Math.round(x))), Math.max(-10, Math.min(10, Math.round(y)))]),
+        step: 1,
+        big: 4,
+      }),
+    ),
+  );
   s.draw = () => {
     pl.fit();
     pl.grid(1);

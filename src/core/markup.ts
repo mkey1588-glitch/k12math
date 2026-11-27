@@ -10,6 +10,7 @@
 import katex from 'katex';
 import { escapeHtml } from './dom';
 
+
 const cache = new Map<string, string>();
 
 export function tex(src: string, display = false): string {
@@ -18,7 +19,8 @@ export function tex(src: string, display = false): string {
   if (hit) return hit;
   let out: string;
   try {
-    out = katex.renderToString(src, { displayMode: display, throwOnError: false, strict: 'ignore', output: 'html' });
+    // MathML alongside the HTML: screen readers read the MathML, the HTML is hidden from them.
+    out = katex.renderToString(src, { displayMode: display, throwOnError: false, strict: 'ignore', output: 'htmlAndMathml' });
   } catch {
     out = `<code>${escapeHtml(src)}</code>`;
   }
@@ -62,36 +64,5 @@ export function md(s: string): string {
     .join('');
 }
 
-/** Strip markup to plain words for text-to-speech. */
-export function speakable(s: string): string {
-  return s
-    .replace(/([^.!?:;,\s])[ \t]*\n+/g, '$1.\n') // each line of a worked explanation is its own sentence
-    .replace(/\\\$/g, ' dollars ')
-    .replace(/\$\$?([^$]+)\$\$?/g, (_, t: string) => texToWords(t))
-    .replace(/\*\*?/g, '')
-    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-function texToWords(t: string): string {
-  return t
-    .replace(/\\frac\{([^}]*)\}\{([^}]*)\}/g, '$1 over $2')
-    .replace(/\\tfrac\{([^}]*)\}\{([^}]*)\}/g, '$1 over $2')
-    .replace(/\^2/g, ' squared')
-    .replace(/\^3/g, ' cubed')
-    .replace(/\^\{?([^}\s]+)\}?/g, ' to the power $1')
-    .replace(/\\times|\\cdot/g, ' times ')
-    .replace(/\\div/g, ' divided by ')
-    .replace(/=/g, ' equals ')
-    .replace(/</g, ' is less than ')
-    .replace(/>/g, ' is greater than ')
-    .replace(/\\le/g, ' is at most ')
-    .replace(/\\ge/g, ' is at least ')
-    .replace(/\\sqrt\{([^}]*)\}/g, 'square root of $1')
-    .replace(/\\pi/g, 'pi')
-    .replace(/-/g, ' minus ')
-    .replace(/\+/g, ' plus ')
-    .replace(/\\[a-zA-Z]+/g, ' ')
-    .replace(/[{}]/g, '');
-}
+/** Plain words for read-aloud and screen readers (see words.ts). */
+export { speakable, texToWords, plainLabel } from './words';

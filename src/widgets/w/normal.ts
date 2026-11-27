@@ -12,7 +12,7 @@ const erf = (x: number) => {
 const cdf = (z: number) => 0.5 * (1 + erf(z / Math.SQRT2));
 
 const widget: Widget = (host, p, ctx) => {
-  const { canvasWrap, overlay, controls } = frame(host);
+  const { canvasWrap, overlay, controls } = frame(host, ctx);
   const s = new Surface(canvasWrap);
   const mode: string = p.mode ?? 'curve';
   const note = ui.note(overlay);
@@ -24,7 +24,7 @@ const widget: Widget = (host, p, ctx) => {
     const balls: { r: number; k: number; t: number; path: number[] }[] = [];
     let rate = 8;
     ui.slider(controls, { label: 'Drop rate', min: 1, max: 40, value: rate, onInput: (v) => (rate = v) });
-    ui.button(controls, '↺', () => (bins.fill(0), (balls.length = 0)));
+    ui.button(controls, '↺', () => (bins.fill(0), (balls.length = 0))).setAttribute('aria-label', 'Reset');
     let acc = 0;
     s.draw = (t, dt) => {
       acc += dt * rate;
@@ -124,8 +124,8 @@ const widget: Widget = (host, p, ctx) => {
   let mu: number = p.mu ?? 0;
   let sd: number = p.sigma ?? 1;
   let k = 1;
-  ui.slider(controls, { label: 'μ', min: -3, max: 3, step: 0.5, value: mu, onInput: (v) => (mu = v) });
-  ui.slider(controls, { label: 'σ', min: 0.5, max: 2.5, step: 0.25, value: sd, onInput: (v) => (sd = v) });
+  ui.slider(controls, { label: 'μ', aria: 'Mean, mu', min: -3, max: 3, step: 0.5, value: mu, onInput: (v) => (mu = v) });
+  ui.slider(controls, { label: 'σ', aria: 'Standard deviation, sigma', min: 0.5, max: 2.5, step: 0.25, value: sd, onInput: (v) => (sd = v) });
   ui.seg(controls, [{ label: '±1σ', value: 1 }, { label: '±2σ', value: 2 }, { label: '±3σ', value: 3 }], 1, (v) => ((k = v), sfx.click()));
   const pl = new Plot(s, { x0: -7, x1: 7, y0: -0.05, y1: 0.85 }, { pad: 26 });
   s.draw = () => {

@@ -13,7 +13,7 @@ import { Emitter } from './dom';
 import type { StageId } from '../data/types';
 import { stageForGrade } from '../data/meta';
 import { emptyBook, explorerOrder, latest, mergeBooks, mergeSaves, newExplorer, newExplorerId, readBook, summarize, type Book, type Explorer, type ExplorerSummary } from './book';
-import { freshSave, levelFor, migrate, xpForLevel, type ConceptProgress, type Profile, type Save } from './save';
+import { DEVICE_SETTINGS, freshSave, levelFor, migrate, xpForLevel, type ConceptProgress, type Profile, type Save, type Settings } from './save';
 import { BOOK_KEY, LEGACY_KEY, openCloudStore, pickDeviceStore, StoreError, type ClaudeRuntime, type CloudStore, type DeviceStore } from './storage';
 
 export { migrate, xpForLevel, freshSave };
@@ -168,8 +168,13 @@ export function beginExplorer() {
   const keep = S.settings;
   S = freshSave();
   scratch = true;
-  Object.assign(S.settings, { sfx: keep.sfx, music: keep.music, motion: keep.motion });
+  keepDeviceSettings(keep);
   bus.emit('change', undefined);
+}
+
+/** A new explorer on this device keeps its sound, motion and display settings. */
+function keepDeviceSettings(from: Settings) {
+  for (const k of DEVICE_SETTINGS) (S.settings as unknown as Record<string, unknown>)[k] = from[k];
 }
 
 /** Leave a new explorer's setup without saving it: back to whoever played last. */
@@ -207,7 +212,7 @@ export function deleteExplorer(id: string): boolean {
     const keep = S.settings;
     S = freshSave();
     scratch = true;
-    Object.assign(S.settings, { sfx: keep.sfx, music: keep.music, motion: keep.motion });
+    keepDeviceSettings(keep);
   }
   if (book.active === id) book.active = latest(book);
   writeDevice();

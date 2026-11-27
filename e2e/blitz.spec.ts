@@ -38,7 +38,7 @@ test('Blitz: a 60-second fluency round records the best score and gives no stars
   }
 
   await expect(results).toBeVisible();
-  const title = (await results.locator('h2').textContent()) ?? '';
+  const title = (await results.locator('h1').textContent()) ?? '';
   const scored = Number(/Blitz: (\d+) correct!/.exec(title)?.[1] ?? NaN);
   expect(missChecked).toBe(true);
   expect(scored).toBeGreaterThanOrEqual(5);

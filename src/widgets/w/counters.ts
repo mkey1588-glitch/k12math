@@ -1,5 +1,5 @@
 /** Integer chips with zero pairs (add, multiply) and a draggable thermometer. */
-import { Surface, frame, ui, C, DFONT, approach, type Widget } from '../kit';
+import { Surface, frame, ui, C, DFONT, approach, type Widget, keys } from '../kit';
 import { sfx } from '../../core/audio';
 import { sparks } from '../../core/fx';
 
@@ -14,7 +14,7 @@ interface Chip {
 }
 
 const widget: Widget = (host, p, ctx) => {
-  const { canvasWrap, overlay, controls } = frame(host);
+  const { canvasWrap, overlay, controls } = frame(host, ctx);
   const s = new Surface(canvasWrap);
   const mode: string = p.mode ?? 'add';
   const note = ui.note(overlay);
@@ -39,7 +39,7 @@ const widget: Widget = (host, p, ctx) => {
   if (mode === 'thermo') {
     let temp = -3;
     let shown = -3;
-    const sl = ui.slider(controls, { label: '°C', min: -20, max: 40, value: temp, onInput: (v) => (temp = v) });
+    const sl = ui.slider(controls, { label: '°C', aria: 'Temperature in degrees Celsius', min: -20, max: 40, value: temp, onInput: (v) => (temp = v) });
     ui.button(controls, '❄️ −5°', () => ((temp = Math.max(-20, temp - 5)), sl.set(temp), sfx.tick()));
     ui.button(controls, '🔥 +5°', () => ((temp = Math.min(40, temp + 5)), sl.set(temp), sfx.tick()));
     s.pointer({
@@ -52,6 +52,22 @@ const widget: Widget = (host, p, ctx) => {
         sl.set(temp);
       },
     });
+    keys(s, [
+      {
+        kind: 'value',
+        name: 'Thermometer',
+        min: -20,
+        max: 40,
+        value: () => temp,
+        text: () => `${temp} degrees Celsius`,
+        step: (d, big) => {
+          temp = Math.max(-20, Math.min(40, temp + d * (big ? 5 : 1)));
+          sl.set(temp);
+          sfx.tick();
+        },
+        at: () => [s.w / 2, s.h - 60 - ((shown + 20) / 60) * (s.h - 100)],
+      },
+    ]);
     s.draw = (t, dt) => {
       shown = approach(shown, temp, dt, 6);
       const top = 40;
@@ -164,7 +180,7 @@ const widget: Widget = (host, p, ctx) => {
   ui.slider(controls, { label: 'First', min: -10, max: 10, value: a, onInput: (v) => ((a = v), layout()) });
   ui.slider(controls, { label: 'Add', min: -10, max: 10, value: b, onInput: (v) => ((b = v), layout()) });
   ui.button(controls, '🤝 Combine', combine, 'primary');
-  ui.button(controls, '↺', layout);
+  ui.button(controls, '↺', layout).setAttribute('aria-label', 'Reset');
   let first = true;
   s.draw = (t, dt) => {
     if (first && s.w > 0) {

@@ -1,5 +1,5 @@
 /** Arrays & area models: equal groups, unit squares, distributive split, partial products, sharing, fraction × fraction. */
-import { Surface, frame, ui, C, DFONT, approach, nfmt, answer, gridSizer, SPECS, type Widget, type AnswerCtx, type AnswerHandle } from '../kit';
+import { Surface, frame, ui, C, DFONT, approach, nfmt, answer, gridSizer, SPECS, type Widget, type AnswerCtx, type AnswerHandle, keys, handleR } from '../kit';
 import { sfx } from '../../core/audio';
 import { Frac } from '../../core/frac';
 import { GRID_MAX, type States, type TaskOf } from '../answers';
@@ -34,7 +34,7 @@ function buildMode(host: HTMLElement, a: AnswerCtx, color: string): AnswerHandle
 
 const widget: Widget = (host, p, ctx) => {
   if (ctx.answer) return buildMode(host, ctx.answer, ctx.color);
-  const { canvasWrap, overlay, controls } = frame(host);
+  const { canvasWrap, overlay, controls } = frame(host, ctx);
   const s = new Surface(canvasWrap);
   const mode: string = p.mode ?? 'array';
   const note = ui.note(overlay);
@@ -130,6 +130,26 @@ const widget: Widget = (host, p, ctx) => {
         }
       },
     });
+    keys(s, [
+      {
+        kind: 'value',
+        name: 'Gold divider',
+        min: 1,
+        max: total - 1,
+        value: () => b,
+        text: () => `${a} times ${b} plus ${a} times ${c}`,
+        step: (d, big) => {
+          b = Math.max(1, Math.min(total - 1, b + d * (big ? 3 : 1)));
+          c = total - b;
+          sl.set(b);
+          sfx.tick();
+        },
+        at: () => {
+          const cell = Math.min((s.w - 100) / total, (s.h - 110) / a, 48);
+          return [s.w / 2 - (cell * total) / 2 + b * cell, s.h / 2 - (cell * a) / 2 + 10 - 16];
+        },
+      },
+    ]);
     s.draw = (t) => {
       const cell = Math.min((s.w - 100) / total, (s.h - 110) / a, 48);
       const W = cell * total;
@@ -143,7 +163,7 @@ const widget: Widget = (host, p, ctx) => {
         }
       const sx = x0 + b * cell;
       s.line(sx, y0 - 14, sx, y0 + H + 14, C.gold, 4);
-      s.circle(sx, y0 - 16, 7, { fill: C.gold, glow: C.gold });
+      s.circle(sx, y0 - 16, handleR(7), { fill: C.gold, glow: C.gold });
       s.text(alg ? 'x' : String(b), x0 + (b * cell) / 2, y0 - 22, { size: 16, font: DFONT, color: C.cyan });
       s.text(String(c), sx + (c * cell) / 2, y0 - 22, { size: 16, font: DFONT, color: C.pink });
       s.text(String(a), x0 - 20, y0 + H / 2, { size: 16, font: DFONT, color: C.gold });
@@ -273,10 +293,10 @@ const widget: Widget = (host, p, ctx) => {
     let d1: number = p.d1 ?? 3;
     let n2: number = p.n2 ?? 3;
     let d2: number = p.d2 ?? 4;
-    ui.slider(controls, { label: '$a$', min: 1, max: 10, value: n1, onInput: (v) => (n1 = Math.min(v, d1)) });
-    ui.slider(controls, { label: '/', min: 1, max: 10, value: d1, onInput: (v) => ((d1 = v), (n1 = Math.min(n1, v))) });
-    ui.slider(controls, { label: '$b$', min: 1, max: 10, value: n2, onInput: (v) => (n2 = Math.min(v, d2)) });
-    ui.slider(controls, { label: '/', min: 1, max: 10, value: d2, onInput: (v) => ((d2 = v), (n2 = Math.min(n2, v))) });
+    ui.slider(controls, { label: '$a$', aria: 'Numerator of a', min: 1, max: 10, value: n1, onInput: (v) => (n1 = Math.min(v, d1)) });
+    ui.slider(controls, { label: '/', aria: 'Denominator of a', min: 1, max: 10, value: d1, onInput: (v) => ((d1 = v), (n1 = Math.min(n1, v))) });
+    ui.slider(controls, { label: '$b$', aria: 'Numerator of b', min: 1, max: 10, value: n2, onInput: (v) => (n2 = Math.min(v, d2)) });
+    ui.slider(controls, { label: '/', aria: 'Denominator of b', min: 1, max: 10, value: d2, onInput: (v) => ((d2 = v), (n2 = Math.min(n2, v))) });
     s.draw = () => {
       const S = Math.min(s.w - 120, s.h - 130);
       const x0 = s.w / 2 - S / 2;

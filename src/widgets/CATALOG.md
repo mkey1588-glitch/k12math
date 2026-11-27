@@ -4,6 +4,17 @@ Every concept's `explore` list references widgets by `type` and `params.mode`.
 Each widget lives in `src/widgets/w/<type>.ts` and falls back to its first mode
 when given an unknown one. 3D widgets use Three.js through `three-kit.ts`.
 
+**Accessibility** (DESIGN.md §2.5). Every widget is a named group (`frame(host, ctx)`)
+with a readout that screen readers hear once the state settles (`ui.readout`,
+`ui.say`). Whatever can be dragged on a canvas gets a keyboard handle from
+`keys(surface, [...])`: a `value` handle is a slider (arrows, Shift or Page
+Up/Down for bigger steps, Home/End), a `point` handle moves in two directions
+and says where it went (`plotKey` for a point on a `Plot`); `press` runs on
+Space or Enter (plot, dig, drop). Taps that change state also get a button.
+3D models turn with the arrow keys (`keyOrbit`). Use `hitR`, `handleR` and
+`snapTo` so fingers get wider hit areas, bigger handles and coarser snapping.
+`e2e/widgets-a11y.spec.ts` checks all of this for every widget and mode.
+
 **Answer modes.** Nine widgets can also be the answer to a problem (roadmap §4,
 DESIGN.md §2.7). The problem's `WidgetTask` picks the widget and mode; the
 widget runs with `ctx.answer` and returns an `AnswerHandle`, and

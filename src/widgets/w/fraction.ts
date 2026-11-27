@@ -1,5 +1,5 @@
 /** Fraction lab: bars & pies, equivalence, comparing, adding, mixed numbers, whole × fraction, dividing. */
-import { Surface, frame, ui, C, DFONT, approach, nfmt, answer, svgEl, SPECS, type Widget, type AnswerCtx, type AnswerHandle } from '../kit';
+import { Surface, frame, ui, C, DFONT, approach, nfmt, answer, svgEl, keys, coarse, SPECS, type Widget, type AnswerCtx, type AnswerHandle } from '../kit';
 import { sfx } from '../../core/audio';
 import { Frac, lcm } from '../../core/frac';
 import type { States, TaskOf } from '../answers';
@@ -65,13 +65,30 @@ function shadeMode(host: HTMLElement, a: AnswerCtx, color: string): AnswerHandle
       a.change(state());
     },
   });
+  // Fingers also get buttons: on a phone, a bar of 10 or 12 parts has parts narrower than a fingertip.
+  if (coarse()) {
+    svg.dataset.touchAlt = 'buttons';
+    const shadeOne = (v: boolean) => () => {
+      if (locked()) return;
+      const i = v ? on.indexOf(false) : on.lastIndexOf(true);
+      if (i < 0) return;
+      on[i] = v;
+      sfx.pop();
+      paint();
+      a.change(state());
+    };
+    answer.buttons(root, [
+      { label: '− part', aria: 'Unshade one part', on: shadeOne(false) },
+      { label: '+ part', aria: 'Shade one more part', on: shadeOne(true) },
+    ]);
+  }
   paint();
   return handle;
 }
 
 const widget: Widget = (host, p, ctx) => {
   if (ctx.answer) return shadeMode(host, ctx.answer, ctx.color);
-  const { canvasWrap, overlay, controls } = frame(host);
+  const { canvasWrap, overlay, controls } = frame(host, ctx);
   const s = new Surface(canvasWrap);
   const mode: string = p.mode ?? 'bar';
   const note = ui.note(overlay);
@@ -127,6 +144,33 @@ const widget: Widget = (host, p, ctx) => {
         sfx.pop();
       },
     });
+    keys(s, [
+      {
+        kind: 'value',
+        name: 'Shaded parts',
+        min: 0,
+        max: 12,
+        value: () => n,
+        text: () => `${n} of ${d} parts shaded`,
+        step: (dd) => {
+          n = Math.max(0, Math.min(d, n + dd));
+          ns.set(n);
+          sfx.pop();
+        },
+        home: () => ((n = 0), ns.set(n)),
+        end: () => ((n = d), ns.set(n)),
+        at: () => {
+          const i = Math.max(0, n - 1);
+          if (shape === 'bar') {
+            const w = Math.min(s.w - 80, 560);
+            return [(s.w - w) / 2 + ((i + 0.5) / d) * w, s.h / 2];
+          }
+          const r = Math.min(s.w, s.h) * 0.34;
+          const a = ((i + 0.5) / d) * Math.PI * 2 - Math.PI / 2;
+          return [s.w / 2 + Math.cos(a) * r * 0.6, s.h / 2 + 6 + Math.sin(a) * r * 0.6];
+        },
+      },
+    ]);
     s.draw = () => {
       if (shape === 'bar') {
         const w = Math.min(s.w - 80, 560);
@@ -168,10 +212,10 @@ const widget: Widget = (host, p, ctx) => {
     let n2: number = p.n2 ?? 2;
     let d2: number = p.d2 ?? 5;
     let common = false;
-    ui.slider(controls, { label: 'A', min: 0, max: 12, value: n1, onInput: (v) => (n1 = Math.min(v, d1)) });
-    ui.slider(controls, { label: '/', min: 1, max: 12, value: d1, onInput: (v) => ((d1 = v), (n1 = Math.min(n1, v))) });
-    ui.slider(controls, { label: 'B', min: 0, max: 12, value: n2, onInput: (v) => (n2 = Math.min(v, d2)) });
-    ui.slider(controls, { label: '/', min: 1, max: 12, value: d2, onInput: (v) => ((d2 = v), (n2 = Math.min(n2, v))) });
+    ui.slider(controls, { label: 'A', aria: 'Numerator of A', min: 0, max: 12, value: n1, onInput: (v) => (n1 = Math.min(v, d1)) });
+    ui.slider(controls, { label: '/', aria: 'Denominator of A', min: 1, max: 12, value: d1, onInput: (v) => ((d1 = v), (n1 = Math.min(n1, v))) });
+    ui.slider(controls, { label: 'B', aria: 'Numerator of B', min: 0, max: 12, value: n2, onInput: (v) => (n2 = Math.min(v, d2)) });
+    ui.slider(controls, { label: '/', aria: 'Denominator of B', min: 1, max: 12, value: d2, onInput: (v) => ((d2 = v), (n2 = Math.min(n2, v))) });
     ui.button(controls, '✂️ Common pieces', () => ((common = !common), sfx.click()));
     s.draw = () => {
       const w = Math.min(s.w - 100, 560);
@@ -291,10 +335,10 @@ const widget: Widget = (host, p, ctx) => {
     let n2: number = p.n2 ?? 1;
     let d2: number = p.d2 ?? 8;
     let shown = 0;
-    ui.slider(controls, { label: 'Amount', min: 1, max: 12, value: n, onInput: (v) => ((n = v), (shown = 0)) });
-    ui.slider(controls, { label: '/', min: 1, max: 8, value: d, onInput: (v) => ((d = v), (shown = 0)) });
-    ui.slider(controls, { label: 'Piece', min: 1, max: 6, value: n2, onInput: (v) => ((n2 = v), (shown = 0)) });
-    ui.slider(controls, { label: '/', min: 1, max: 12, value: d2, onInput: (v) => ((d2 = v), (shown = 0)) });
+    ui.slider(controls, { label: 'Amount', aria: 'Amount numerator', min: 1, max: 12, value: n, onInput: (v) => ((n = v), (shown = 0)) });
+    ui.slider(controls, { label: '/', aria: 'Amount denominator', min: 1, max: 8, value: d, onInput: (v) => ((d = v), (shown = 0)) });
+    ui.slider(controls, { label: 'Piece', aria: 'Piece numerator', min: 1, max: 6, value: n2, onInput: (v) => ((n2 = v), (shown = 0)) });
+    ui.slider(controls, { label: '/', aria: 'Piece denominator', min: 1, max: 12, value: d2, onInput: (v) => ((d2 = v), (shown = 0)) });
     s.draw = (t, dt) => {
       const total = n / d;
       const piece = n2 / d2;

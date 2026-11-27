@@ -49,7 +49,7 @@ function withEdges(g: THREE.BufferGeometry, color: string, opacity = 0.42): THRE
 }
 
 const widget: Widget = (host, p, ctx) => {
-  const { canvasWrap, overlay, controls } = frame(host);
+  const { canvasWrap, overlay, controls } = frame(host, ctx);
   const mode: string = p.mode ?? 'explore';
   const st = stage3d(canvasWrap, { cam: [5, 4.2, 6.5], target: [0, 0.8, 0] });
   const note = ui.note(overlay);
@@ -218,7 +218,7 @@ const widget: Widget = (host, p, ctx) => {
       readout.set(`$V = \\ell \\times w \\times h = ${l} \\times ${w} \\times ${h} = ${l * w * h}$ cubic units`);
       note.set(`Each layer holds $${l} \\times ${w} = ${per}$ cubes · layers filled: **${layers}** of ${h} · cubes so far: **${layers * per}**`);
     };
-    ui.slider(controls, { label: 'ℓ', min: 1, max: 8, value: l, onInput: (v) => ((l = v), layout(), (fill = 0), (target = 1)) });
+    ui.slider(controls, { label: 'ℓ', aria: 'Length', min: 1, max: 8, value: l, onInput: (v) => ((l = v), layout(), (fill = 0), (target = 1)) });
     ui.slider(controls, { label: 'w', min: 1, max: 8, value: w, onInput: (v) => ((w = v), layout(), (fill = 0), (target = 1)) });
     ui.slider(controls, { label: 'h', min: 1, max: 8, value: h, onInput: (v) => ((h = v), layout(), (fill = 0), (target = 1)) });
     ui.button(controls, '▶ Fill layer by layer', () => ((fill = 0), (target = 1), sfx.whoosh()), 'primary');
@@ -309,6 +309,7 @@ const widget: Widget = (host, p, ctx) => {
       if (uniq.length < 3) {
         cap.visible = capLine.visible = false;
         note.set('Move the plane through the solid to see a cross section.');
+        readout.set('No cross section here');
         return;
       }
       cap.visible = capLine.visible = true;
@@ -342,12 +343,12 @@ const widget: Widget = (host, p, ctx) => {
       }
       if (shape === 'cylinder' && !curved && corners.length === 4) name = 'rectangle';
       note.set(`Cross section: **${name}**`);
+      readout.set(`Cross section: **${name}**`);
     };
     ui.seg(controls, ['cube', 'pyramid', 'cylinder', 'cone', 'sphere'].map((s) => ({ label: INFO[s].name.replace('Square p', 'P'), value: s })), shape, (v) => ((shape = v), build()));
     ui.slider(controls, { label: 'Height', min: 0, max: 100, value: 50, onInput: (v) => (height = v / 100) });
     ui.slider(controls, { label: 'Tilt', min: 0, max: 80, value: 0, fmt: (v) => v + '°', onInput: (v) => (tilt = v) });
     ui.slider(controls, { label: 'Turn', min: 0, max: 90, value: 0, fmt: (v) => v + '°', onInput: (v) => (spin = (v * Math.PI) / 180) });
-    readout.set('');
     build();
     st.onFrame(() => section());
     return () => st.dispose();

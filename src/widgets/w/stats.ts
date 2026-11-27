@@ -1,9 +1,9 @@
 /** Data lab: picture & bar graphs, dot plots, histograms, box plots, mean as balance point, MAD, standard deviation, comparing groups, sampling. */
-import { Surface, frame, ui, C, DFONT, approach, nfmt, PALETTE, type Widget } from '../kit';
+import { Surface, frame, ui, C, DFONT, approach, nfmt, PALETTE, type Widget, keys, hitR } from '../kit';
 import { sfx } from '../../core/audio';
 
 const widget: Widget = (host, p, ctx) => {
-  const { canvasWrap, overlay, controls } = frame(host);
+  const { canvasWrap, overlay, controls } = frame(host, ctx);
   const s = new Surface(canvasWrap);
   const mode: string = p.mode ?? 'dot';
   const note = ui.note(overlay);
@@ -28,6 +28,22 @@ const widget: Widget = (host, p, ctx) => {
         sfx.tick();
       }
     };
+    keys(
+      s,
+      cats.map(([, lab], i) => ({
+        kind: 'value' as const,
+        name: `${lab} bar`,
+        min: 0,
+        max: 10 * scale,
+        value: () => vals[i],
+        text: () => `${lab}: ${vals[i]}`,
+        step: (d: number, big: boolean) => {
+          vals[i] = Math.max(0, Math.min(10 * scale, vals[i] + d * scale * (big ? 3 : 1)));
+          sfx.tick();
+        },
+        at: () => [geo.x0 + (i + 0.5) * geo.bw, geo.base - (shown[i] / geo.max) * geo.H] as [number, number],
+      })),
+    );
     s.draw = (t, dt) => {
       const max = 10 * scale;
       const x0 = 60;
@@ -168,7 +184,7 @@ const widget: Widget = (host, p, ctx) => {
     down: (x, y) => {
       const base = s.h * 0.62;
       const pos = positions();
-      drag = data.findIndex((v, i) => Math.hypot(X(v) - x, base - pos[i] * 18 - y) < 12);
+      drag = data.findIndex((v, i) => Math.hypot(X(v) - x, base - pos[i] * 18 - y) < hitR(12));
     },
     move: (x) => {
       if (drag >= 0 && s.dragging) {
@@ -179,6 +195,34 @@ const widget: Widget = (host, p, ctx) => {
     },
     up: () => (drag = -1),
   });
+  // Keyboard: choose a data point (it is ringed), then move it along the line.
+  let pick = 0;
+  /** The chosen point stays in range when values are removed or the data is new. */
+  const chosen = () => (pick = Math.max(0, Math.min(pick, data.length - 1)));
+  keys(
+    s,
+    [
+      {
+        kind: 'point',
+        name: 'Data point',
+        text: () => `point ${chosen() + 1} of ${data.length}: value ${data[chosen()]}. Up and down choose another point.`,
+        nudge: (dx, dy, big) => {
+          chosen();
+          if (dy) pick = (pick - dy + data.length) % data.length;
+          if (dx) {
+            const nv = Math.max(lo, Math.min(hi, data[pick] + dx * step * (big ? 5 : 1)));
+            if (nv !== data[pick]) sfx.tick();
+            data[pick] = nv;
+          }
+        },
+        at: () => {
+          const pos = positions();
+          return data.length ? [X(data[chosen()]), s.h * 0.62 - pos[chosen()] * 18] : null;
+        },
+      },
+    ],
+    { hint: 'Left and right move the chosen data point; up and down choose another one.' },
+  );
   s.draw = (t, dt) => {
     const base = s.h * 0.62;
     const n = data.length;

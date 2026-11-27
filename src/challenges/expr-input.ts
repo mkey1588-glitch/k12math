@@ -29,7 +29,7 @@ const FN_KEYS: Record<string, Key> = {
   sin: { label: 'sin', aria: 'sine', ins: 'sin(' },
   cos: { label: 'cos', aria: 'cosine', ins: 'cos(' },
   tan: { label: 'tan', aria: 'tangent', ins: 'tan(' },
-  ln: { label: 'ln', aria: 'natural log', ins: 'ln(' },
+  ln: { label: 'ln', aria: 'ln, natural log', ins: 'ln(' },
   log: { label: 'log', aria: 'log', ins: 'log(' },
   abs: { label: '|x|', aria: 'absolute value bar', ins: '|' },
 };
@@ -52,7 +52,8 @@ export function keysFor(p: ExprProblem): { digits: Key[]; extra: Key[] } {
     { label: '⌫', aria: 'delete', act: 'back', cls: 'op' },
     ...p.vars.map((v) => ({ label: v, aria: v, ins: v, cls: 'var' })),
     ...(p.plusC ? [{ label: 'C', aria: 'constant C', ins: 'C', cls: 'var' }] : []),
-    { label: `${p.vars[0] ?? 'x'}²`, aria: 'squared', ins: '^2' },
+    // Named by what it shows ("x²", read "x squared"), like the other keys.
+    { label: `${p.vars[0] ?? 'x'}²`, aria: '', ins: '^2' },
     ...[...fns].map((f) => FN_KEYS[f]).filter(Boolean),
     { label: '←', aria: 'move left', act: 'left', cls: 'op' },
     { label: '→', aria: 'move right', act: 'right', cls: 'op' },
@@ -78,7 +79,7 @@ export function exprPad(p: ExprProblem, o: PadOpts): Pad<string> {
   const preview = h('div', { class: 'expr-preview', id: 'expr-preview', 'aria-live': 'polite' });
   const { digits, extra } = keysFor(p);
   const mk = (k: Key) => {
-    const b = h('button', { type: 'button', class: 'mk-key ' + (k.cls ?? ''), 'aria-label': k.aria, tabindex: -1 }, k.label) as HTMLButtonElement;
+    const b = h('button', { type: 'button', class: 'mk-key ' + (k.cls ?? ''), 'aria-label': k.aria || undefined, tabindex: -1 }, k.label) as HTMLButtonElement;
     // Keep the caret in the box: do not take focus on press.
     b.addEventListener('pointerdown', (e) => e.preventDefault());
     b.onclick = () => press(k);

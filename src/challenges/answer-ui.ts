@@ -156,7 +156,7 @@ function makePad(p: DoProblem, o: PadOpts): Pad {
 /* ------------------------------ widgets ------------------------------ */
 
 function widgetPad(p: WidgetProblem, o: PadOpts): Pad<WidgetState> {
-  const el = h('div', { class: 'ans-widget' });
+  const el = h('div', { class: 'ans-widget', role: 'group', 'aria-label': 'Your answer' });
   let handle: AnswerHandle | null = null;
   let pending: WidgetState | null = null;
   let locked = false;

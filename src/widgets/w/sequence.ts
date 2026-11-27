@@ -3,7 +3,7 @@ import { Surface, frame, ui, C, DFONT, approach, nfmt, PALETTE, type Widget } fr
 import { sfx } from '../../core/audio';
 
 const widget: Widget = (host, p, ctx) => {
-  const { canvasWrap, overlay, controls } = frame(host);
+  const { canvasWrap, overlay, controls } = frame(host, ctx);
   const s = new Surface(canvasWrap);
   const mode: string = p.mode ?? 'repeat';
   const note = ui.note(overlay);

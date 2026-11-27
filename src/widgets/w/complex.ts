@@ -1,5 +1,5 @@
 /** Complex plane: points & conjugates, multiplication as rotate-and-scale, roots of unity. */
-import { Surface, Plot, frame, ui, C, DFONT, nfmt, type Widget } from '../kit';
+import { Surface, Plot, frame, ui, C, DFONT, nfmt, keys, plotKey, type Widget } from '../kit';
 import { sfx } from '../../core/audio';
 
 type Z = [number, number];
@@ -11,7 +11,7 @@ const arg = (z: Z) => {
 };
 
 const widget: Widget = (host, p, ctx) => {
-  const { canvasWrap, overlay, controls } = frame(host);
+  const { canvasWrap, overlay, controls } = frame(host, ctx);
   const s = new Surface(canvasWrap);
   const mode: string = p.mode ?? 'plane';
   const note = ui.note(overlay);
@@ -21,12 +21,26 @@ const widget: Widget = (host, p, ctx) => {
   let drag = -1;
   let n = 6;
   s.pointer({
-    down: (x, y) => (drag = Zs.findIndex((z) => pl.near(x, y, z[0], z[1], 22))),
+    down: (x, y) => (drag = mode === 'roots' ? -1 : Zs.findIndex((z) => pl.near(x, y, z[0], z[1], 22))),
     move: (x, y) => {
       if (drag >= 0 && s.dragging) Zs[drag] = [Math.round(pl.ix(x) * 2) / 2, Math.round(pl.iy(y) * 2) / 2];
     },
     up: () => (drag = -1),
   });
+  keys(
+    s,
+    ['z', 'w'].map((nm, i) =>
+      plotKey(pl, {
+        name: `Point ${nm}`,
+        get: () => Zs[i],
+        set: ([x, y]) => (Zs[i] = [Math.max(-5, Math.min(5, x)), Math.max(-4, Math.min(4, y))]),
+        step: 0.5,
+        big: 2,
+        text: () => `${nm} = ${zs(Zs[i])}`,
+        show: () => mode !== 'roots',
+      }),
+    ),
+  );
   if (mode === 'multiply') {
     ui.button(controls, '× i (rotate 90°)', () => {
       Zs[0] = mul(Zs[0], [0, 1]);

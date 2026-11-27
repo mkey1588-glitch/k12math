@@ -1,5 +1,5 @@
 /** Shape studio: identify attributes, regular polygons & angle sums, live quadrilateral classifier, lines of symmetry. */
-import { Surface, frame, ui, C, DFONT, approach, nfmt, PALETTE, type Widget } from '../kit';
+import { Surface, frame, ui, C, DFONT, approach, nfmt, PALETTE, type Widget, keys, hitR, handleR } from '../kit';
 import { sfx } from '../../core/audio';
 
 type Pt = [number, number];
@@ -7,7 +7,7 @@ const regular = (n: number, cx: number, cy: number, r: number, rot = -Math.PI / 
 const dist = (a: Pt, b: Pt) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
 const widget: Widget = (host, p, ctx) => {
-  const { canvasWrap, overlay, controls } = frame(host);
+  const { canvasWrap, overlay, controls } = frame(host, ctx);
   const s = new Surface(canvasWrap);
   const mode: string = p.mode ?? 'identify';
   const note = ui.note(overlay);
@@ -46,6 +46,26 @@ const widget: Widget = (host, p, ctx) => {
         }
       },
     });
+    keys(
+      s,
+      [
+        {
+          kind: 'point',
+          name: 'Chosen shape',
+          text: () => (sel < 0 ? 'none yet' : kinds[sel].n ? `${kinds[sel].name}: ${kinds[sel].n} sides, ${kinds[sel].n} corners` : 'circle: round, no sides, no corners'),
+          nudge: (dx, dy) => {
+            const cur = Math.max(0, sel);
+            const col = Math.max(0, Math.min(2, (cur % 3) + (sel < 0 ? 0 : dx)));
+            const row = Math.max(0, Math.min(1, Math.floor(cur / 3) - (sel < 0 ? 0 : dy)));
+            sel = row * 3 + col;
+            selT = 0;
+            sfx.select();
+          },
+          at: () => pos(Math.max(0, sel)),
+        },
+      ],
+      { hint: 'Arrow keys choose a shape.' },
+    );
     ui.button(controls, '🔄 Spin them all', () => ((spinT = spin + Math.PI / 3), sfx.whoosh()), 'primary');
     s.draw = (t, dt) => {
       spin = approach(spin, spinT, dt, 3);
@@ -76,7 +96,10 @@ const widget: Widget = (host, p, ctx) => {
         const k = kinds[sel];
         readout.set(k.n ? `**${k.name}**: ${k.n} sides, ${k.n} corners` : '**circle**: round, no sides, no corners');
         note.set('Spin the shapes: turning a shape **never** changes its name.');
-      } else note.set('Tap a shape to count its **sides** and **corners**.');
+      } else {
+        readout.set('Choose a shape');
+        note.set('Tap a shape to count its **sides** and **corners**.');
+      }
     };
     return () => s.destroy();
   }
@@ -121,13 +144,28 @@ const widget: Widget = (host, p, ctx) => {
     };
     ui.seg(controls, ['square', 'rectangle', 'rhombus', 'parallelogram', 'trapezoid', 'kite'].map((k) => ({ label: k, value: k })), 'parallelogram', (v) => (reset(v), sfx.pop()));
     const snap = (v: number) => Math.round(v / 10) * 10;
+    const keep = (x: number, y: number): Pt => [Math.max(10, Math.min(s.w - 10, snap(x))), Math.max(10, Math.min(s.h - 10, snap(y)))];
     s.pointer({
-      down: (x, y) => (drag = pts.findIndex((q) => dist(q, [x, y]) < 22)),
+      down: (x, y) => (drag = pts.findIndex((q) => dist(q, [x, y]) < hitR(22))),
       move: (x, y) => {
-        if (drag >= 0 && s.dragging) pts[drag] = [snap(x), snap(y)];
+        if (drag >= 0 && s.dragging) pts[drag] = keep(x, y);
       },
       up: () => (drag = -1),
     });
+    keys(
+      s,
+      ['A', 'B', 'C', 'D'].map((nm, i) => ({
+        kind: 'point' as const,
+        name: `Corner ${nm}`,
+        text: () => (pts.length ? `now a ${classify().name}` : ''),
+        nudge: (dx: number, dy: number, big: boolean) => {
+          if (!pts[i]) return;
+          const k = big ? 40 : 10;
+          pts[i] = keep(pts[i][0] + dx * k, pts[i][1] - dy * k);
+        },
+        at: () => (pts[i] ? [pts[i][0], pts[i][1]] : null),
+      })),
+    );
     const classify = () => {
       const side = pts.map((q, i) => dist(q, pts[(i + 1) % 4]));
       const vec = pts.map((q, i) => [pts[(i + 1) % 4][0] - q[0], pts[(i + 1) % 4][1] - q[1]] as Pt);
@@ -170,7 +208,7 @@ const widget: Widget = (host, p, ctx) => {
       });
       pts.forEach((q, i) => {
         if (k.perp(k.vec[(i + 3) % 4], k.vec[i])) s.rect(q[0] - 7, q[1] - 7, 14, 14, { stroke: C.pink, lw: 2 });
-        s.circle(q[0], q[1], 10, { fill: C.white, stroke: ctx.color, lw: 3 });
+        s.circle(q[0], q[1], handleR(10), { fill: C.white, stroke: ctx.color, lw: 3 });
       });
       const props = [k.p1 && k.p2 ? '2 pairs of parallel sides' : k.p1 || k.p2 ? '1 pair of parallel sides' : 'no parallel sides', k.rightAll ? '4 right angles' : '', k.allEq ? '4 equal sides' : ''].filter(Boolean);
       readout.set(`**${k.name}**`);

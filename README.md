@@ -7,8 +7,8 @@ npm install
 npm run dev      # http://localhost:5199
 npm run build    # type-check + production build into dist/
 npm run qa       # validate graph and misconceptions, fuzz every generator, check feedback, compile all TeX
-npm test         # unit tests (Vitest): graph rules, progression, mastery, placement, review, explorers and saves, K–12 feedback, problem builder, expression parser, answer checkers
-npm run e2e      # end-to-end tests (Playwright) at phone, tablet and desktop sizes
+npm test         # unit tests (Vitest): graph rules, progression, mastery, placement, review, explorers and saves, K–12 feedback, problem builder, expression parser, answer checkers, accessibility logic
+npm run e2e      # end-to-end tests (Playwright) at phone, tablet and desktop sizes, with axe-core accessibility scans
 npm run ci       # type-check + QA (RUNS=150) + unit tests + build
 npm run map      # regenerate docs/CURRICULUM_MAP.md
 ```
@@ -26,6 +26,7 @@ The first `npm run e2e` needs Playwright's browser: `npx playwright install chro
 | **36 interactives** | 2D animations (number lines, fraction lab, balance scale, grapher, unit circle, Galton board, Riemann sums, slope fields…) and 3D models (base-ten blocks, folding nets, unit-cube volume, live cross-sections, solids of revolution, cone-vs-cylinder pouring, conic slicer). |
 | **Answer by doing** | Besides multiple choice, typed numbers and number-line taps, learners answer with the interactives themselves (shade a fraction, set a clock, build a number with 3D base-ten blocks, open a protractor, fill a ten-frame, pay with coins, build arrays and rectangles, shade hundredths), type expressions on a math keyboard (graded by equivalence, with checks for expanded and factored forms), graph points, lines, parabolas and inequalities, and put steps and two-column proofs in order. A wrong answer that matches a known misconception gets a targeted note. |
 | **Game layer** | Adaptive quests with hearts, combos and levels; 60-second Blitz fluency rounds; 13 realm bosses (procedural 3D creatures); stars, XP, levels, 15 badges, unlock reveals; synthesized music and sound effects. |
+| **Accessible on every device** | Playable by keyboard alone and with a screen reader: real buttons, focus that follows the game, live announcements, math read as words, and a keyboard handle on everything an interactive lets you drag. Touch targets of at least 44 px, bigger handles for fingers. Profile options for an easy-to-read font (Atkinson Hyperlegible), high contrast (also following the system setting) and low-power graphics (automatic on slower devices). |
 | **Start in the right place, remember** | A mastery estimate per concept (Bayesian Knowledge Tracing) updated by every answer. An optional 10–15-question placement check walks the prerequisite graph and marks what the learner already knows as *assumed known* (☆), so paths skip it. Earned stars fade along a forgetting curve (reviews after 1, 3, 7, 14, 30 days) and come back in a daily Review Orbit. |
 
 ## Project layout

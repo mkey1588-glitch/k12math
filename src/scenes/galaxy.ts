@@ -19,6 +19,7 @@ import { DOMAINS, DOMAIN_ORDER, REALMS } from '../data/meta';
 import { THREADS } from '../data/threads';
 import type { GalaxyMode } from '../app';
 import type { DomainId } from '../data/types';
+import { FrameProbe, LOW_POWER_SHARE } from '../core/power';
 
 const RING0 = 14;
 const RING_STEP = 7;
@@ -144,7 +145,16 @@ export class Galaxy {
   private threadTube: THREE.Mesh | null = null;
   private threadDots: THREE.Points | null = null;
   private stars!: THREE.Points;
+  private dust!: THREE.Points;
   private core!: THREE.Group;
+  /** Low-power graphics: a share of each particle field, no bloom, pixel ratio 1, about 30 frames a second. */
+  private low = false;
+  /** Watches frame times until it knows whether this device keeps up (automatic low power). */
+  private probe: FrameProbe | null = new FrameProbe();
+  private lastFrameAt = 0;
+  private lastTick = 0;
+  /** The galaxy cannot keep up on this device (set by main.ts). */
+  onSlow: () => void = () => {};
   private hiEdgeIdx: number[] = [];
 
   mode: GalaxyMode = 'title';
@@ -304,7 +314,8 @@ export class Galaxy {
     };
     this.stars = mk(pos, col, size, alpha, phase, 0.6);
     this.scene.add(this.stars);
-    this.scene.add(mk(dpos, dcol, dsize, dalpha, dphase, 0.3));
+    this.dust = mk(dpos, dcol, dsize, dalpha, dphase, 0.3);
+    this.scene.add(this.dust);
 
     const neb = [
       ['#7c5cff', -380, -120, -520, 900],
@@ -717,6 +728,23 @@ export class Galaxy {
     if (m === 'dim') this.renderOnce();
   }
 
+  /** Low-power graphics on or off (display.ts decides; the particle fields are random, so their first part is a fair sample). */
+  setLowPower(low: boolean) {
+    this.low = low;
+    if (low) this.probe = null;
+    const share = low ? LOW_POWER_SHARE : 1;
+    for (const pts of [this.stars, this.dust, this.core.getObjectByName('disk') as THREE.Points, this.pulses]) {
+      if (!pts) continue;
+      const n = pts.geometry.getAttribute('position').count;
+      pts.geometry.setDrawRange(0, Math.ceil(n * share));
+    }
+    this.bloom.enabled = !low;
+    const pr = low ? 1 : Math.min(2, window.devicePixelRatio || 1);
+    this.renderer.setPixelRatio(pr);
+    this.composer.setPixelRatio(pr);
+    this.resize();
+  }
+
   /* ------------------------------ input ------------------------------ */
   private bindInput() {
     const el = this.renderer.domElement;
@@ -786,10 +814,13 @@ export class Galaxy {
     if (this.running) return;
     this.running = true;
     this.clock.getDelta();
-    const tick = () => {
+    const tick = (now: number) => {
       if (!this.running) return;
-      this.frame();
       requestAnimationFrame(tick);
+      // Low power draws about 30 frames a second.
+      if (this.low && now - this.lastTick < 30) return;
+      this.lastTick = now;
+      this.frame();
     };
     requestAnimationFrame(tick);
   }
@@ -803,6 +834,7 @@ export class Galaxy {
   private frame(still = false) {
     const dt = still ? 0 : Math.min(0.05, this.clock.getDelta());
     const t = this.clock.elapsedTime;
+    if (!still) this.measure();
     this.idle += dt;
     if (this.fly) {
       const k = Math.min(1, (performance.now() - this.fly.t0) / this.fly.dur);
@@ -874,7 +906,9 @@ export class Galaxy {
       const ps = this.pulses.geometry.getAttribute('size') as THREE.BufferAttribute;
       const v = new THREE.Vector3();
       const dimAll = !!(this.focusSet || this.domainFilter);
+      const active = this.low ? Math.ceil(this.pulseData.length * LOW_POWER_SHARE) : this.pulseData.length;
       this.pulseData.forEach((p, i) => {
+        if (i >= active) return;
         p.t += dt * p.v * (p.hi ? 1.6 : 1);
         if (p.t > 1) {
           p.t = 0;
@@ -907,6 +941,18 @@ export class Galaxy {
     this.updateHover();
     this.updateLabels();
     this.composer.render(dt);
+  }
+
+  /** Feed real frame times to the probe while the galaxy is on show; tell main.ts once it is too slow. */
+  private measure() {
+    const now = performance.now();
+    const ms = this.lastFrameAt ? now - this.lastFrameAt : 0;
+    this.lastFrameAt = now;
+    if (!this.probe || (this.mode !== 'hub' && this.mode !== 'title') || document.visibilityState !== 'visible') return;
+    const v = this.probe.add(ms);
+    if (v === 'wait') return;
+    this.probe = null;
+    if (v === 'slow') this.onSlow();
   }
 
   private projectAll() {

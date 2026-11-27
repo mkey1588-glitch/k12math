@@ -1,12 +1,12 @@
 /** Trig lab: right-triangle ratios, unit circle, wave tracing, radians, polar roses, Pythagorean identity, laws of sines & cosines. */
-import { Surface, Plot, frame, ui, C, DFONT, approach, nfmt, type Widget } from '../kit';
+import { Surface, Plot, frame, ui, C, DFONT, approach, nfmt, type Widget, keys, hitR } from '../kit';
 import { sfx } from '../../core/audio';
 
 const D = Math.PI / 180;
 type Pt = [number, number];
 
 const widget: Widget = (host, p, ctx) => {
-  const { canvasWrap, overlay, controls } = frame(host);
+  const { canvasWrap, overlay, controls } = frame(host, ctx);
   const s = new Surface(canvasWrap);
   const mode: string = p.mode ?? 'unit';
   const note = ui.note(overlay);
@@ -15,7 +15,7 @@ const widget: Widget = (host, p, ctx) => {
 
   if (mode === 'triangle') {
     let hyp = 6;
-    ui.slider(controls, { label: 'θ', min: 5, max: 85, value: deg, fmt: (v) => v + '°', onInput: (v) => (deg = v) });
+    ui.slider(controls, { label: 'θ', aria: 'Angle theta', min: 5, max: 85, value: deg, fmt: (v) => v + '°', onInput: (v) => (deg = v) });
     ui.slider(controls, { label: 'Size', min: 2, max: 9, step: 0.5, value: hyp, onInput: (v) => (hyp = v) });
     const pl = new Plot(s, { x0: -1, x1: 10, y0: -1, y1: 8 }, { equal: true, pad: 20 });
     s.draw = () => {
@@ -63,6 +63,26 @@ const widget: Widget = (host, p, ctx) => {
         deg = Math.round(a) % 360;
       },
     });
+    keys(s, [
+      {
+        kind: 'value',
+        name: 'Angle',
+        min: 0,
+        max: 359,
+        value: () => deg,
+        text: () => `${deg} degrees`,
+        // Shift jumps to the next special angle (30°, 45°, 60°…).
+        step: (d, big) => {
+          if (big) {
+            const specials = [0, 30, 45, 60, 90, 120, 135, 150, 180, 210, 225, 240, 270, 300, 315, 330, 360];
+            const next = d > 0 ? specials.find((q) => q > deg) ?? 360 : [...specials].reverse().find((q) => q < deg) ?? 0;
+            deg = ((next % 360) + 360) % 360;
+          } else deg = (deg + d + 360) % 360;
+          sfx.tick();
+        },
+        at: () => [pl.X(Math.cos(deg * D)), pl.Y(Math.sin(deg * D))],
+      },
+    ], { hint: 'Arrow keys turn the angle one degree; Shift jumps to the next special angle.' });
     if (mode === 'radian') ui.button(controls, '🧵 Wrap radii', () => ((wrapT = 6.283), (wrap = 0), sfx.whoosh()), 'primary');
     else ui.button(controls, '🧲 Snap to special angles', () => (snapOn = !snapOn));
     s.draw = (t, dt) => {
@@ -125,6 +145,7 @@ const widget: Widget = (host, p, ctx) => {
     let speed = 0.6;
     let theta = 0;
     let showCos = false;
+    const heard = ui.say(controls);
     ui.slider(controls, { label: 'Speed', min: 0, max: 2, step: 0.1, value: speed, onInput: (v) => (speed = v) });
     ui.button(controls, '+ cosine', () => (showCos = !showCos));
     s.draw = (t, dt) => {
@@ -164,6 +185,8 @@ const widget: Widget = (host, p, ctx) => {
       }
       for (let k = 1; k <= 4; k++) s.text(k % 2 ? `${k}π` : `${k}π`.replace('2π', '2π').replace('4π', '4π'), x0 + k * Math.PI * scale, cy + 18, { size: 12, color: C.dim });
       readout.set(`$\\theta = ${nfmt(theta, 2)}$ · height $= \\sin\\theta = ${nfmt(Math.sin(theta), 3)}$`);
+      // The numbers change every frame while it runs; a screen reader hears what is drawn instead.
+      heard.set(speed ? `A point goes round the circle; its height traces the sine wave${showCos ? ', and the cosine wave too' : ''}.` : `Stopped at theta ${nfmt(theta, 2)}: height, sine theta, is ${nfmt(Math.sin(theta), 3)}.`);
       note.set('The point’s **height** on the circle, traced over time, draws the **sine wave**. One lap = one period, 2π.');
     };
     return () => s.destroy();
@@ -198,13 +221,33 @@ const widget: Widget = (host, p, ctx) => {
   // laws of sines & cosines with a draggable triangle
   let pts: Pt[] = [];
   let drag = -1;
+  const keep = (x: number, y: number): Pt => [Math.max(12, Math.min(s.w - 12, x)), Math.max(12, Math.min(s.h - 12, y))];
   s.pointer({
-    down: (x, y) => (drag = pts.findIndex((q) => Math.hypot(q[0] - x, q[1] - y) < 22)),
+    down: (x, y) => (drag = pts.findIndex((q) => Math.hypot(q[0] - x, q[1] - y) < hitR(22))),
     move: (x, y) => {
-      if (drag >= 0 && s.dragging) pts[drag] = [x, y];
+      if (drag >= 0 && s.dragging) pts[drag] = keep(x, y);
     },
     up: () => (drag = -1),
   });
+  keys(
+    s,
+    ['A', 'B', 'C'].map((nm, i) => ({
+      kind: 'point' as const,
+      name: `Corner ${nm}`,
+      text: () => {
+        if (!pts.length) return '';
+        const len = (u: Pt, v: Pt) => Math.hypot(u[0] - v[0], u[1] - v[1]) / 40;
+        const [A, B, Cc] = pts;
+        return `sides a ${nfmt(len(B, Cc), 1)}, b ${nfmt(len(A, Cc), 1)}, c ${nfmt(len(A, B), 1)}`;
+      },
+      nudge: (dx: number, dy: number, big: boolean) => {
+        if (!pts[i]) return;
+        const k = big ? 30 : 6;
+        pts[i] = keep(pts[i][0] + dx * k, pts[i][1] - dy * k);
+      },
+      at: () => (pts[i] ? [pts[i][0], pts[i][1]] : null),
+    })),
+  );
   s.draw = () => {
     if (!pts.length && s.w) pts = [[s.w * 0.2, s.h * 0.78], [s.w * 0.8, s.h * 0.74], [s.w * 0.42, s.h * 0.18]];
     const [A, B, Cc] = pts;

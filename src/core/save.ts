@@ -48,7 +48,16 @@ export interface Settings {
   voice: boolean;
   freeRoam: boolean;
   motion: boolean;
+  /** Graphics: 'auto' gives slower devices low power (fewer particles, no glow); 'full' and 'low' are chosen by hand. */
+  graphics: 'auto' | 'full' | 'low';
+  /** An easy-to-read font (Atkinson Hyperlegible Next) for all text. */
+  readable: boolean;
+  /** High contrast: 'auto' follows the system's "increase contrast" setting. */
+  contrast: 'auto' | 'on' | 'off';
 }
+
+/** Settings that belong to the device more than to one explorer: a new explorer starts with them. */
+export const DEVICE_SETTINGS = ['sfx', 'music', 'motion', 'graphics', 'readable', 'contrast'] as const;
 
 export interface Save {
   /** Format version: 1 had stars only; 2 adds the mastery estimate, placement and spaced review. */
@@ -72,7 +81,7 @@ export function freshSave(): Save {
   return {
     v: 2,
     profile: null,
-    settings: { sfx: true, music: true, voice: true, freeRoam: false, motion: true },
+    settings: { sfx: true, music: true, voice: true, freeRoam: false, motion: true, graphics: 'auto', readable: false, contrast: 'auto' },
     xp: 0,
     progress: {},
     bosses: {},
@@ -98,7 +107,7 @@ export function migrate(d: any, now = Date.now()): Save {
     ...f,
     ...src,
     v: 2,
-    settings: { ...f.settings, ...src.settings },
+    settings: cleanSettings({ ...f.settings, ...src.settings }),
     stats: { ...f.stats, ...src.stats },
     progress: {},
     bosses: { ...src.bosses },
@@ -129,6 +138,17 @@ export function migrate(d: any, now = Date.now()): Save {
     out.progress[id] = p;
   }
   return out;
+}
+
+/** Settings with every value in range (a damaged or newer save cannot break the display options). */
+function cleanSettings(x: Settings): Settings {
+  const pick = <T extends string>(v: unknown, ok: readonly T[], d: T): T => (ok.includes(v as T) ? (v as T) : d);
+  return {
+    ...x,
+    graphics: pick(x.graphics, ['auto', 'full', 'low'], 'auto'),
+    contrast: pick(x.contrast, ['auto', 'on', 'off'], 'auto'),
+    readable: x.readable === true,
+  };
 }
 
 /* ---------------- XP & levels ---------------- */

@@ -13,7 +13,7 @@
 import { h } from '../core/dom';
 import { md1 } from '../core/markup';
 import { sfx } from '../core/audio';
-import { Surface, Plot, C } from '../widgets/kit';
+import { Surface, Plot, C, coarse, handleR } from '../widgets/kit';
 import { checkGraph, slope, solveGraph, startGraph, type GraphState, type Pt } from './check';
 import type { Pad, PadOpts } from './answer-ui';
 import type { GraphProblem } from '../data/types';
@@ -66,7 +66,10 @@ export function graphPad(p: GraphProblem, o: PadOpts): Pad<GraphState> {
   const live = h('div', { class: 'sr-only', 'aria-live': 'polite' });
   const controls = h('div', { class: 'gp-controls' });
   const help = h('div', { class: 'aw-help' });
-  const el = h('div', { class: 'gp' }, canvasWrap, controls, live, help);
+  // Fingers get a pad of nudge buttons too: grid points are about 20 px apart on a phone.
+  const touch = coarse();
+  const pad = touch ? h('div', { class: 'nudge gp-nudge', role: 'group', 'aria-label': 'Move the selected point' }) : null;
+  const el = h('div', { class: 'gp', role: 'group', 'aria-label': 'Your graph' }, canvasWrap, pad, controls, live, help);
 
   const names = st.g === 'parabola' ? ['vertex', 'point'] : ['point A', 'point B'];
   const segBtn = (label: string, pressed: () => boolean, on: () => void) => {
@@ -114,8 +117,8 @@ export function graphPad(p: GraphProblem, o: PadOpts): Pad<GraphState> {
   }
   help.textContent =
     st.g === 'points'
-      ? 'Tap the grid to plot a point; tap a point to remove it. Keyboard: arrow keys move the cursor, Space plots or removes a point.'
-      : `Tap the grid to place the ${names[0]}, then the ${names[1]} (or drag them).${st.g === 'region' ? ' Then choose the line and the side to shade.' : ''} Keyboard: arrow keys move the selected point; Space switches points.`;
+      ? `Tap the grid to plot a point; tap a point to remove it.${touch ? ' The arrows move a cursor and ✚ plots there.' : ''} Keyboard: arrow keys move the cursor, Space plots or removes a point.`
+      : `Tap the grid to place the ${names[0]}, then the ${names[1]} (or drag them).${touch ? ' The arrows fine-tune the selected point.' : ''}${st.g === 'region' ? ' Then choose the line and the side to shade.' : ''} Keyboard: arrow keys move the selected point; Space switches points.`;
 
   const sync = () => {
     toggles.forEach((x) => {
@@ -128,6 +131,7 @@ export function graphPad(p: GraphProblem, o: PadOpts): Pad<GraphState> {
     s.canvas.setAttribute('aria-label', `Graph grid from ${v.x0} to ${v.x1} across and ${v.y0} to ${v.y1} up. ${text}`);
   };
 
+  s.canvas.removeAttribute('aria-hidden');
   s.canvas.setAttribute('tabindex', '0');
   s.canvas.setAttribute('role', 'application');
   s.canvas.addEventListener('focus', () => ((focused = true), sync()));
@@ -224,29 +228,55 @@ export function graphPad(p: GraphProblem, o: PadOpts): Pad<GraphState> {
     },
   });
 
+  /** Move the selected handle (or the points cursor) one grid step; Shift (on keys) moves 2. */
+  const nudge = (dx: number, dy: number, big = false) => {
+    if (locked) return;
+    const k = big ? 2 : 1;
+    if (st.g === 'points') cursor = clampPt(cursor[0] + dx * k, cursor[1] + dy * k);
+    else {
+      const hp = handles(st)[active];
+      setHandle(active, clampPt(hp[0] + dx * k, hp[1] + dy * k));
+      o.changed();
+    }
+    sfx.tick();
+    sync();
+  };
+  /** Space: switch handles, or plot / remove a point at the cursor. */
+  const press = () => {
+    if (locked) return;
+    if (st.g === 'points') {
+      togglePoint(cursor);
+      o.changed();
+    } else active = 1 - active;
+    sync();
+  };
   s.canvas.addEventListener('keydown', (e) => {
     const d: Record<string, Pt> = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
     if (e.key in d) {
       e.preventDefault();
-      if (locked) return;
-      if (st.g === 'points') cursor = clampPt(cursor[0] + d[e.key][0], cursor[1] + d[e.key][1]);
-      else {
-        const hp = handles(st)[active];
-        setHandle(active, clampPt(hp[0] + d[e.key][0], hp[1] + d[e.key][1]));
-        o.changed();
-      }
-      sfx.tick();
-      sync();
+      nudge(d[e.key][0], d[e.key][1], e.shiftKey);
     } else if (e.key === ' ' || e.key === 'Enter') {
       e.preventDefault();
-      if (locked) return;
-      if (st.g === 'points') {
-        togglePoint(cursor);
-        o.changed();
-      } else active = 1 - active;
-      sync();
+      press();
     }
   });
+  if (pad) {
+    const b = (label: string, aria: string, on: () => void) => {
+      const x = h('button', { type: 'button', class: 'w-btn', 'aria-label': aria }, label) as HTMLButtonElement;
+      x.onclick = () => {
+        // The cursor shows while the pad is in use.
+        focused = true;
+        on();
+      };
+      pad.appendChild(x);
+      return x;
+    };
+    b('◀', 'Left', () => nudge(-1, 0));
+    b('▲', 'Up', () => nudge(0, 1));
+    b('▼', 'Down', () => nudge(0, -1));
+    b('▶', 'Right', () => nudge(1, 0));
+    b(st.g === 'points' ? '✚' : '⇄', st.g === 'points' ? 'Plot or remove a point here' : 'Switch points', press);
+  }
 
   const drawState = (g: GraphState, color: string, o2: { ghost?: boolean } = {}) => {
     const lw = o2.ghost ? 3 : 3.5;
@@ -284,7 +314,7 @@ export function graphPad(p: GraphProblem, o: PadOpts): Pad<GraphState> {
     if (!o2.ghost)
       handles(g).forEach((q, i) => {
         const on = i === active && !locked;
-        pl.pt(q[0], q[1], on ? C.gold : color, on ? 11 : 9);
+        pl.pt(q[0], q[1], on ? C.gold : color, handleR(on ? 11 : 9));
         pl.label(q[0], q[1], g.g === 'parabola' ? (i ? 'P' : 'V') : i ? 'B' : 'A', { dx: 14, dy: -14, size: 12, color: C.dim });
       });
   };
@@ -314,6 +344,7 @@ export function graphPad(p: GraphProblem, o: PadOpts): Pad<GraphState> {
     lock: () => {
       locked = true;
       el.classList.add('locked');
+      pad?.querySelectorAll('button').forEach((x) => ((x as HTMLButtonElement).disabled = true));
       sync();
     },
     destroy: () => s.destroy(),

@@ -1,6 +1,7 @@
 /** Quest & Blitz: adaptive game-based challenge runs. */
 import { h, clear } from '../core/dom';
 import { route, go } from '../app';
+import { announce, dialogOpen, focusOn } from '../ui/a11y';
 import { md } from '../core/markup';
 import { sfx } from '../core/audio';
 import { say, hush } from '../core/speech';
@@ -98,18 +99,21 @@ route('challenge', 'dim', (root, arg: { id: string; mode: 'quest' | 'blitz' }) =
   const results: boolean[] = [];
 
   const top = hud({ back: { label: 'Lesson', onClick: () => go('lesson', c.id) } });
-  const heartsEl = h('div', { class: 'hearts', title: 'Hearts' });
-  const track = h('div', { class: 'track' });
+  const heartsEl = h('div', { class: 'hearts', title: 'Hearts', role: 'img' });
+  const track = h('div', { class: 'track', 'aria-hidden': 'true' });
   const comboEl = h('div', { class: 'combo' });
   const scoreEl = h('div', { class: 'score' });
   const levelEl = h('span', { class: 'tag', style: { '--c': dom.color } });
   const bar = h('i', null);
-  const timerBar = h('div', { class: 'timer-bar' }, bar);
+  const timerBar = h('div', { class: 'timer-bar', 'aria-hidden': 'true' }, bar);
+  /** Seconds of Blitz left that have been said out loud (30 and 10). */
+  const told = new Set<number>();
   const stageArea = h('div', { style: { width: 'min(980px,100%)', flex: '1', minHeight: '0', display: 'flex', flexDirection: 'column', gap: '12px' } });
   const chal = h(
     'div',
     { class: 'chal', style: { '--dom': dom.color } },
-    h('div', { class: 'chal-top panel' }, blitz ? h('span', { class: 'tag', style: { '--c': '#fbbf24' } }, '⚡ BLITZ') : heartsEl, track, levelEl, comboEl, scoreEl),
+    h('h1', { class: 'sr-only' }, `${blitz ? 'Blitz' : 'Quest'}: ${c.title}`),
+    h('div', { class: 'chal-top panel', role: 'group', 'aria-label': blitz ? 'Blitz status' : 'Quest status' }, blitz ? h('span', { class: 'tag', style: { '--c': '#fbbf24' } }, '⚡ BLITZ') : heartsEl, track, levelEl, comboEl, scoreEl),
     st.timed || blitz ? timerBar : null,
     stageArea,
   );
@@ -118,6 +122,7 @@ route('challenge', 'dim', (root, arg: { id: string; mode: 'quest' | 'blitz' }) =
   function renderTop() {
     clear(heartsEl);
     for (let i = 0; i < maxHearts; i++) heartsEl.appendChild(h('span', { class: i < hearts ? '' : 'lost' }, '❤️'));
+    heartsEl.setAttribute('aria-label', `${hearts} of ${maxHearts} hearts left`);
     clear(track);
     if (blitz) {
       track.append(h('div', { class: 'rail' }), h('div', { class: 'fill', style: { width: '100%' } }));
@@ -132,9 +137,10 @@ route('challenge', 'dim', (root, arg: { id: string; mode: 'quest' | 'blitz' }) =
     }
     levelEl.textContent = `LV ${level}`;
     levelEl.title = 'Difficulty adapts to you: 3 in a row levels up';
+    levelEl.setAttribute('aria-label', `Difficulty level ${level} of 3`);
     comboEl.className = 'combo' + (combo >= 5 ? ' hot' : '');
-    comboEl.innerHTML = combo >= 2 ? `<span class="x">${combo}×</span> combo` : '<span class="faint">combo</span>';
-    scoreEl.textContent = String(score);
+    comboEl.innerHTML = combo >= 2 ? `<span class="x" aria-hidden="true">${combo}×</span><span class="sr-only">${combo} in a row</span> combo` : '<span class="faint">combo</span>';
+    scoreEl.innerHTML = `<span class="sr-only">Score </span>${score}`;
   }
 
   function next() {
@@ -152,7 +158,10 @@ route('challenge', 'dim', (root, arg: { id: string; mode: 'quest' | 'blitz' }) =
       const hint = h('button', { class: 'btn btn-sm hint-btn', style: { alignSelf: 'center' } }, '💡 Hint');
       hint.onclick = () => {
         sfx.click();
-        hint.replaceWith(h('div', { class: 'hint-text', role: 'status', html: md('💡 ' + p.hint!) }));
+        const text = h('div', { class: 'hint-text', html: md('💡 ' + p.hint!) });
+        hint.replaceWith(text);
+        // The button is gone: keyboard focus moves to the hint itself, which a screen reader then reads.
+        focusOn(text);
         hinted = true;
         combo = Math.max(0, combo - 1);
         renderTop();
@@ -162,6 +171,8 @@ route('challenge', 'dim', (root, arg: { id: string; mode: 'quest' | 'blitz' }) =
     }
     qStart = performance.now();
     renderTop();
+    // Keyboard and screen-reader users start at the new question.
+    view.focus();
     if (st.voice) say(spokenPrompt(p, stageId));
   }
 
@@ -201,8 +212,11 @@ route('challenge', 'dim', (root, arg: { id: string; mode: 'quest' | 'blitz' }) =
     }
     idx++;
     renderTop();
+    // What a screen reader hears: right or not, the answer, and what changed (hearts, combo).
+    const status = ok ? (combo >= 2 ? `${combo} in a row.` : '') : blitz ? '' : hearts > 0 ? `${hearts} heart${hearts === 1 ? '' : 's'} left.` : 'No hearts left.';
     if (blitz) {
-      if (!ok) stageArea.appendChild(h('div', { class: 'feedback panel no' }, h('div', { class: 'big' }, '❌'), h('div', { class: 'msg', html: `<b>Answer:</b> ${answerHtml(p)}` })));
+      if (!ok) stageArea.appendChild(h('div', { class: 'feedback panel no' }, h('div', { class: 'big', 'aria-hidden': 'true' }, '❌'), h('div', { class: 'msg', html: `<b>Answer:</b> ${answerHtml(p)}` })));
+      announce(ok ? `Right! ${status}` : `Not quite. The answer is ${answerText(p).startsWith('<') ? 'shown on screen' : answerText(p)}.`);
       setTimeout(next, ok ? 450 : 1300);
       return;
     }
@@ -212,7 +226,7 @@ route('challenge', 'dim', (root, arg: { id: string; mode: 'quest' | 'blitz' }) =
     const fb = h(
       'div',
       { class: 'feedback panel ' + (ok ? 'ok' : 'no') },
-      h('div', { class: 'big' }, ok ? (combo >= 5 ? '🔥' : '✨') : '🤔'),
+      h('div', { class: 'big', 'aria-hidden': 'true' }, ok ? (combo >= 5 ? '🔥' : '✨') : '🤔'),
       h(
         'div',
         { class: 'msg' },
@@ -226,6 +240,8 @@ route('challenge', 'dim', (root, arg: { id: string; mode: 'quest' | 'blitz' }) =
     );
     cont.onclick = () => (sfx.click(), next());
     stageArea.appendChild(fb);
+    const shown = answerText(p).startsWith('<') ? 'shown on screen' : answerText(p);
+    announce(ok ? `Correct! ${praise} ${status}` : `Not quite. The answer is ${shown}. ${status} The explanation is above the Next button.`);
     if (st.voice) {
       // Explorers hear the whole lesson of a miss: what went wrong, the answer, and how to get it.
       const ans = answerText(p).startsWith('<') ? 'shown on screen' : answerText(p);
@@ -250,6 +266,12 @@ route('challenge', 'dim', (root, arg: { id: string; mode: 'quest' | 'blitz' }) =
       const left = blitzEnd - performance.now();
       bar.style.width = Math.max(0, (left / 60000) * 100) + '%';
       renderTop();
+      for (const sec of [30, 10]) {
+        if (left <= sec * 1000 && left > 0 && !told.has(sec)) {
+          told.add(sec);
+          announce(`${sec} seconds left`);
+        }
+      }
       if (left <= 0) end();
     } else if (st.timed) {
       const el = (performance.now() - qStart) / 1000;
@@ -258,7 +280,8 @@ route('challenge', 'dim', (root, arg: { id: string; mode: 'quest' | 'blitz' }) =
   }, 250);
 
   const onKey = (e: KeyboardEvent) => {
-    if (e.key === 'Escape') go('lesson', c.id);
+    // Escape leaves the quest, unless something on the page used it (a dialog, a picked-up card).
+    if (e.key === 'Escape' && !e.defaultPrevented && !dialogOpen()) go('lesson', c.id);
   };
   addEventListener('keydown', onKey);
   if (blitz) blitzEnd = performance.now() + 60000;

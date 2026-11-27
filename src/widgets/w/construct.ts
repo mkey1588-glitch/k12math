@@ -1,5 +1,5 @@
 /** Compass & straightedge constructions, animated step by step; plus medians and the centroid. */
-import { Surface, frame, ui, C, DFONT, nfmt, type Widget } from '../kit';
+import { Surface, frame, ui, C, DFONT, nfmt, keys, hitR, handleR, snapTo, type Widget } from '../kit';
 import { sfx } from '../../core/audio';
 
 type Pt = [number, number];
@@ -9,11 +9,13 @@ interface Step {
 }
 
 const widget: Widget = (host, p, ctx) => {
-  const { canvasWrap, overlay, controls } = frame(host);
+  const { canvasWrap, overlay, controls } = frame(host, ctx);
   const s = new Surface(canvasWrap);
   const mode: string = p.mode ?? 'bisect';
   const note = ui.note(overlay);
-  const readout = ui.readout(controls);
+  const readout = ui.readout(controls, { silent: true });
+  // Screen readers hear the step and what it does, once it settles.
+  const say = ui.say(controls);
   let step = 0;
   let prog = 0;
   let auto = false;
@@ -46,7 +48,7 @@ const widget: Widget = (host, p, ctx) => {
     ];
   };
   const dot = (q: Pt, label: string, color = C.white) => {
-    s.circle(q[0], q[1], 6, { fill: color, glow: color });
+    s.circle(q[0], q[1], pts.includes(q) ? handleR(6) : 6, { fill: color, glow: color });
     s.text(label, q[0] + 12, q[1] - 12, { size: 15, font: DFONT, color });
   };
 
@@ -176,14 +178,31 @@ const widget: Widget = (host, p, ctx) => {
     ];
   };
 
+  const keep = (x: number, y: number): Pt => [Math.max(10, Math.min(s.w - 10, x)), Math.max(10, Math.min(s.h - 10, y))];
   s.pointer({
-    down: (x, y) => (drag = pts.findIndex((q) => dist(q, [x, y]) < 20)),
+    down: (x, y) => (drag = pts.findIndex((q) => dist(q, [x, y]) < hitR(20))),
     move: (x, y) => {
-      if (drag >= 0 && s.dragging) pts[drag] = [x, y];
+      // A finger snaps the point to a 10 px grid.
+      if (drag >= 0 && s.dragging) pts[drag] = keep(snapTo(x, 1, 10), snapTo(y, 1, 10));
     },
     up: () => (drag = -1),
   });
-  ui.button(controls, '◀', () => ((step = Math.max(0, step - 1)), (prog = 1)));
+  const names = mode === 'anglebisector' ? ['V', 'A', 'B'] : mode === 'centroid' ? ['A', 'B', 'C'] : ['A', 'B'];
+  keys(
+    s,
+    names.map((nm, i) => ({
+      kind: 'point' as const,
+      name: `Point ${nm}`,
+      text: () => (pts[i] ? `${Math.round((100 * pts[i][0]) / Math.max(1, s.w))}% across, ${Math.round((100 * pts[i][1]) / Math.max(1, s.h))}% down` : ''),
+      nudge: (dx: number, dy: number, big: boolean) => {
+        if (!pts[i]) return;
+        const k = big ? 30 : 6;
+        pts[i] = keep(pts[i][0] + dx * k, pts[i][1] - dy * k);
+      },
+      at: () => (pts[i] ? [pts[i][0], pts[i][1]] : null),
+    })),
+  );
+  ui.button(controls, '◀', () => ((step = Math.max(0, step - 1)), (prog = 1))).setAttribute('aria-label', 'Previous step');
   ui.button(controls, 'Next step ▶', () => {
     const n = build().length;
     if (step < n - 1) {
@@ -193,7 +212,7 @@ const widget: Widget = (host, p, ctx) => {
     }
   }, 'primary');
   ui.button(controls, '⏯ Auto', () => ((auto = !auto), (step = auto ? 0 : step), (prog = 0)));
-  ui.button(controls, '↺', () => ((pts = []), (step = 0), (prog = 0)));
+  ui.button(controls, '↺', () => ((pts = []), (step = 0), (prog = 0))).setAttribute('aria-label', 'Start again');
   let autoT = 0;
   s.draw = (t, dt) => {
     const steps = build();
@@ -212,6 +231,7 @@ const widget: Widget = (host, p, ctx) => {
     if (mode !== 'centroid' || step < 3) readout.set(`Step **${step + 1}** of ${steps.length}`);
     steps[Math.min(step, steps.length - 1)].draw(prog);
     note.set(steps[Math.min(step, steps.length - 1)].text);
+    say.set(`Step ${step + 1} of ${steps.length}: ${steps[Math.min(step, steps.length - 1)].text}`);
   };
   return () => s.destroy();
 };

@@ -182,13 +182,14 @@ test.describe('answer by doing', () => {
     expect(cur.p.task.w).toBe('blocks');
     await expect(page.locator('.ans-widget canvas')).toBeVisible();
     const v = cur.p.task.value;
+    // Each button is named by what it shows, then what it does: "+100, Add a hundred".
     const add = async (label: string, n: number) => {
-      for (let i = 0; i < n; i++) await press(page.getByRole('button', { name: label, exact: true }), isMobile);
+      for (let i = 0; i < n; i++) await press(page.getByRole('button', { name: new RegExp(`, ${label}$`) }), isMobile);
     };
     await add('Add a hundred', Math.floor(v / 100));
     await add('Add a ten', Math.floor(v / 10) % 10);
     await add('Add a one', (v % 10) + 1);
-    await press(page.getByRole('button', { name: 'Take away a one', exact: true }), isMobile); // one too many, then fixed
+    await press(page.getByRole('button', { name: /, Take away a one$/ }), isMobile); // one too many, then fixed
     await expect(page.locator('.ans-widget canvas')).toHaveAttribute('aria-label', new RegExp(`${Math.floor(v / 100)} hundreds?, ${Math.floor(v / 10) % 10} tens?, ${v % 10} ones?`));
     await check(page);
   });
@@ -337,7 +338,7 @@ test.describe('answer by doing', () => {
     await forceKind(page, 'widget');
     await continueToAtlas(page);
     const side = page.locator('aside.side');
-    if (await side.evaluate((el) => el.classList.contains('collapsed'))) await page.locator('button[title="Toggle panel"]').click();
+    if (await side.evaluate((el) => el.classList.contains('collapsed'))) await page.getByRole('button', { name: 'Realms, strands and threads panel' }).click();
     await page.locator('.realm-item').nth(2).locator('.boss-ic').click();
     await expect(page.locator('.boss-stage')).toBeVisible();
 

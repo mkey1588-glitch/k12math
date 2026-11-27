@@ -1,5 +1,5 @@
 /** Decimal grid (tenths & hundredths), percents, and a place-value chart with ×10 / ÷10 shifts. */
-import { Surface, frame, ui, C, DFONT, approach, nfmt, answer, svgEl, SPECS, type Widget, type AnswerCtx, type AnswerHandle } from '../kit';
+import { Surface, frame, ui, C, DFONT, approach, nfmt, answer, svgEl, SPECS, type Widget, type AnswerCtx, type AnswerHandle, keys } from '../kit';
 import { sfx } from '../../core/audio';
 import type { States, TaskOf } from '../answers';
 
@@ -14,7 +14,8 @@ function gridMode(host: HTMLElement, a: AnswerCtx): AnswerHandle<States['grid']>
   const root = answer.root(host, a.big, 'aw-grid');
   let n = 0;
   const S = 30;
-  const svg = svgEl('svg', { viewBox: `0 0 ${10 * S + 6} ${10 * S + 6}`, class: 'aw-svg aw-hgrid' }, root);
+  // Its squares are small on a phone; the buttons below do the same with finger-sized targets.
+  const svg = svgEl('svg', { viewBox: `0 0 ${10 * S + 6} ${10 * S + 6}`, class: 'aw-svg aw-hgrid', 'data-touch-alt': 'buttons' }, root);
   const cells = Array.from({ length: 100 }, (_, i) => svgEl('rect', { x: 3 + Math.floor(i / 10) * S + 1, y: 3 + (i % 10) * S + 1, width: S - 2, height: S - 2, rx: 3, class: 'aw-cell' }, svg));
   svgEl('rect', { x: 3, y: 3, width: 10 * S, height: 10 * S, class: 'aw-frame' }, svg);
   const live = answer.live(root);
@@ -80,7 +81,7 @@ function gridMode(host: HTMLElement, a: AnswerCtx): AnswerHandle<States['grid']>
 
 const widget: Widget = (host, p, ctx) => {
   if (ctx.answer) return gridMode(host, ctx.answer);
-  const { canvasWrap, overlay, controls } = frame(host);
+  const { canvasWrap, overlay, controls } = frame(host, ctx);
   const s = new Surface(canvasWrap);
   const mode: string = p.mode ?? 'grid';
   const note = ui.note(overlay);
@@ -106,6 +107,27 @@ const widget: Widget = (host, p, ctx) => {
         sfx.tick();
       }
     };
+    keys(s, [
+      {
+        kind: 'value',
+        name: mode === 'percent' ? 'Shaded percent' : 'Shaded hundredths',
+        min: 0,
+        max: 100,
+        value: () => v,
+        text: () => (mode === 'percent' ? `${v} percent` : `${v} hundredths, ${(v / 100).toFixed(2)}`),
+        step: (d, big) => {
+          v = Math.max(0, Math.min(100, v + d * (big ? 10 : 1)));
+          sl.set(v);
+          sfx.tick();
+        },
+        home: () => (v = 0),
+        end: () => (v = 100),
+        at: () => {
+          const i = Math.max(0, v - 1);
+          return [geo.x0 + (Math.floor(i / 10) + 0.5) * geo.c, geo.y0 + ((i % 10) + 0.5) * geo.c];
+        },
+      },
+    ]);
     s.draw = (t, dt) => {
       const S = Math.min(s.h - 70, s.w * 0.62);
       const c = S / 10;
@@ -161,7 +183,7 @@ const widget: Widget = (host, p, ctx) => {
     anim = 1;
     sfx.whoosh();
   }, 'primary');
-  ui.button(controls, '↺', () => ((value = p.value ?? 3.452), (anim = 0)));
+  ui.button(controls, '↺', () => ((value = p.value ?? 3.452), (anim = 0))).setAttribute('aria-label', 'Reset');
   s.draw = (t, dt) => {
     anim = Math.max(0, anim - dt * 2.5);
     const cw = Math.min(110, (s.w - 40) / 6);

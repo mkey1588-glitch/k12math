@@ -4,7 +4,7 @@ import { frame, ui, C, type Widget } from '../kit';
 import { stage3d, glassMat } from '../three-kit';
 
 const widget: Widget = (host, p, ctx) => {
-  const { canvasWrap, overlay, controls } = frame(host);
+  const { canvasWrap, overlay, controls } = frame(host, ctx);
   const st = stage3d(canvasWrap, { cam: [5.6, 2.4, 5.6], target: [0, 0, 0] });
   const note = ui.note(overlay);
   const readout = ui.readout(controls);

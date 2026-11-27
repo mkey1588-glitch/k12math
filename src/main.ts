@@ -1,5 +1,7 @@
 import '@fontsource-variable/fredoka';
 import '@fontsource-variable/nunito';
+// The easy-to-read font (a profile setting): bundled, and only downloaded once the setting uses it.
+import '@fontsource-variable/atkinson-hyperlegible-next';
 import 'katex/dist/katex.min.css';
 import './styles/main.css';
 
@@ -8,6 +10,8 @@ import { load, save, bus, learnerStage, connectCloud, flushSaves, onStorageEvent
 import { sfx } from './core/audio';
 import { initFx, confetti } from './core/fx';
 import { toast } from './ui/overlay';
+import { initAnnouncer } from './ui/a11y';
+import { initDisplay, noteSlowDevice, onLowPower, lowPower } from './core/display';
 import { onGalaxyMode, go } from './app';
 import { Galaxy } from './scenes/galaxy';
 import { world } from './world';
@@ -28,12 +32,18 @@ import './screens/review';
 
 // This device's explorers load at once; the Claude account's copy (as an artifact) is merged in when it answers.
 load();
+initAnnouncer();
 initFx(document.body);
 document.body.dataset.stage = String(learnerStage());
 bus.on('change', () => (document.body.dataset.stage = String(learnerStage())));
 
 world.galaxy = new Galaxy($('#galaxy-host'), $('#labels'));
 onGalaxyMode((m) => world.galaxy?.setMode(m));
+// Readable font, high contrast and low-power graphics (profile settings; low power is automatic on slower devices).
+initDisplay(world.galaxy.renderer.getContext());
+world.galaxy.setLowPower(lowPower());
+onLowPower((low) => world.galaxy?.setLowPower(low));
+world.galaxy.onSlow = noteSlowDevice;
 // Another explorer, or progress merged in from another copy: redraw the galaxy, retune the music.
 bus.on('explorers', () => {
   world.galaxy?.refreshStatus();

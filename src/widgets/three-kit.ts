@@ -1,6 +1,7 @@
 /** Shared Three.js stage for 3D model widgets. */
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { lowPower } from '../core/display';
 
 export interface Stage3D {
   scene: THREE.Scene;
@@ -14,11 +15,13 @@ export interface Stage3D {
 }
 
 export function stage3d(host: HTMLElement, o: { cam?: [number, number, number]; target?: [number, number, number]; fov?: number; autoRotate?: boolean } = {}): Stage3D {
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  const low = lowPower();
+  const renderer = new THREE.WebGLRenderer({ antialias: !low, alpha: true });
+  renderer.setPixelRatio(low ? 1 : Math.min(2, window.devicePixelRatio || 1));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.15;
-  renderer.shadowMap.enabled = true;
+  // Low-power graphics: no shadows.
+  renderer.shadowMap.enabled = !low;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   host.insertBefore(renderer.domElement, host.firstChild);
   const scene = new THREE.Scene();
@@ -43,6 +46,8 @@ export function stage3d(host: HTMLElement, o: { cam?: [number, number, number]; 
   const rim = new THREE.DirectionalLight(0x88aaff, 1.2);
   rim.position.set(-6, 4, -6);
   scene.add(rim);
+
+  keyOrbit(renderer.domElement, camera, controls);
 
   const cbs: ((t: number, dt: number) => void)[] = [];
   const clock = new THREE.Clock();
@@ -99,6 +104,58 @@ export function stage3d(host: HTMLElement, o: { cam?: [number, number, number]; 
       renderer.domElement.remove();
     },
   };
+}
+
+/**
+ * Turn and zoom a 3D model by keyboard, like dragging and scrolling it:
+ * arrow keys orbit (Shift: bigger steps), + and − (or Page Up and Page Down)
+ * zoom. Off while the orbit controls are off (answer mode).
+ */
+export function keyOrbit(el: HTMLElement, camera: THREE.PerspectiveCamera, controls: OrbitControls, label = '3D model: arrow keys turn it, plus and minus zoom in and out') {
+  el.setAttribute('tabindex', '0');
+  el.setAttribute('role', 'application');
+  el.setAttribute('aria-roledescription', '3D model');
+  el.setAttribute('aria-label', label);
+  const sph = new THREE.Spherical();
+  const off = new THREE.Vector3();
+  el.addEventListener('keydown', (e) => {
+    if (!controls.enabled) return;
+    off.copy(camera.position).sub(controls.target);
+    sph.setFromVector3(off);
+    const step = ((e.shiftKey ? 30 : 10) * Math.PI) / 180;
+    switch (e.key) {
+      case 'ArrowLeft':
+        sph.theta -= step;
+        break;
+      case 'ArrowRight':
+        sph.theta += step;
+        break;
+      case 'ArrowUp':
+        sph.phi -= step;
+        break;
+      case 'ArrowDown':
+        sph.phi += step;
+        break;
+      case '+':
+      case '=':
+      case 'PageUp':
+        sph.radius /= e.shiftKey ? 1.4 : 1.15;
+        break;
+      case '-':
+      case '_':
+      case 'PageDown':
+        sph.radius *= e.shiftKey ? 1.4 : 1.15;
+        break;
+      default:
+        return;
+    }
+    e.preventDefault();
+    sph.phi = Math.max(Math.max(0.05, controls.minPolarAngle), Math.min(Math.min(Math.PI - 0.05, controls.maxPolarAngle), sph.phi));
+    sph.radius = Math.max(controls.minDistance, Math.min(controls.maxDistance, sph.radius));
+    controls.autoRotate = false;
+    camera.position.copy(controls.target).add(off.setFromSpherical(sph));
+    controls.update();
+  });
 }
 
 /** Billboard text sprite. */
@@ -163,6 +220,9 @@ export function answerStage(st: Stage3D, label: string) {
   st.controls.enabled = false;
   st.controls.autoRotate = false;
   st.el.style.touchAction = 'pan-y';
+  // A fixed picture: no keyboard orbiting, the widget's buttons do the work.
+  st.el.removeAttribute('tabindex');
+  st.el.removeAttribute('aria-roledescription');
   st.el.setAttribute('role', 'img');
   st.el.setAttribute('aria-label', label);
   return {

@@ -7,6 +7,7 @@
  */
 import { h, clear } from '../core/dom';
 import { route, go } from '../app';
+import { focusOn } from '../ui/a11y';
 import { sfx } from '../core/audio';
 import { say, hush } from '../core/speech';
 import { learnerStage, save } from '../core/state';
@@ -69,7 +70,7 @@ export function mountPlacement(host: HTMLElement, o: PlacementOpts): () => void 
       : 'Answer 10–15 quick questions and the Atlas will skip what you already know. It is not a test: there is no score, and you cannot fail.';
     const li = (t: string) => h('li', null, t);
     wrap.append(
-      h('div', { class: 'row', style: { gap: '16px', alignItems: 'flex-start' } }, h('span', { html: mascotSvg('mascot', 'think') }), h('div', null, h('h2', null, '🧭 Find your starting point'), h('p', { class: 'muted', style: { margin: 0 } }, text))),
+      h('div', { class: 'row', style: { gap: '16px', alignItems: 'flex-start' } }, h('span', { html: mascotSvg('mascot', 'think'), 'aria-hidden': 'true' }), h('div', null, h('h2', null, h('span', { 'aria-hidden': 'true' }, '🧭 '), 'Find your starting point'), h('p', { class: 'muted', style: { margin: 0 } }, text))),
       h(
         'ul',
         { class: 'plc-points' },
@@ -112,8 +113,8 @@ export function mountPlacement(host: HTMLElement, o: PlacementOpts): () => void 
     const run = h(
       'div',
       { class: 'plc-run', dataset: { concept: id, grade: String(c.grade) } },
-      h('div', { class: 'plc-top' }, h('span', { class: 'tag', style: { '--c': '#22d3ee' } }, '🧭 Placement'), h('div', { class: 'bar grow' }, fill), h('span', { class: 'faint plc-count' }, `Question ${n + 1}`)),
-      st.timed ? h('div', { class: 'timer-bar' }, bar) : null,
+      h('div', { class: 'plc-top' }, h('span', { class: 'tag', style: { '--c': '#22d3ee' } }, '🧭 Placement'), h('div', { class: 'bar grow', 'aria-hidden': 'true' }, fill), h('span', { class: 'faint plc-count' }, `Question ${n + 1}`, h('span', { class: 'sr-only' }, ` of at most ${PLACEMENT_MAX}`))),
+      st.timed ? h('div', { class: 'timer-bar', 'aria-hidden': 'true' }, bar) : null,
     );
     view = renderProblem(p, { onAnswer: (ok) => answered(id, p, ok, false), stage: st.id, label: `${dom.icon} ${dom.short}`, color: dom.color, onSay: () => say(spokenPrompt(p, st.id), true) });
     run.appendChild(view.el);
@@ -123,6 +124,7 @@ export function mountPlacement(host: HTMLElement, o: PlacementOpts): () => void 
     early.onclick = () => (sfx.click(), finish());
     run.appendChild(h('div', { class: 'plc-actions' }, unsure, n ? early : null));
     wrap.appendChild(run);
+    view.focus();
     qStart = performance.now();
     if (st.timed) {
       // Hands-on answers (widgets, graphs, ordering) get more time.
@@ -181,11 +183,12 @@ export function mountPlacement(host: HTMLElement, o: PlacementOpts): () => void 
         h('h2', null, '✨ You’re placed!'),
         h('p', { class: 'muted' }, said),
         h('div', { class: 'res-stats' }, stat(r.asked, 'Questions'), stat(r.known.length, 'Assumed known ☆'), stat(r.frontier.length, 'Ready next')),
-        front.length ? h('div', null, h('h4', { class: 'sec-title' }, '🚀 Your starting frontier'), h('div', { class: 'chips' }, ...front.map(pill))) : null,
+        front.length ? h('div', null, h('h3', { class: 'sec-title' }, h('span', { 'aria-hidden': 'true' }, '🚀 '), 'Your starting frontier'), h('div', { class: 'chips' }, ...front.map(pill))) : null,
         h('p', { class: 'faint', style: { fontSize: '.85rem' } }, 'Assumed-known ideas count as learned for unlocking. Play their quests any time to earn real stars.'),
         h('div', { class: 'onb-foot' }, h('span'), h('button', { class: 'btn btn-primary btn-lg plc-continue', onclick: () => (sfx.click(), hush(), o.onDone(r)) }, 'Continue →')),
       ),
     );
+    focusOn(wrap.querySelector('h2'));
     if (st.voice) say(`You're placed! ${said}`);
   }
 
@@ -204,7 +207,7 @@ route('placement', 'dim', (root, arg: { from?: 'profile' | 'atlas' } = {}) => {
   root.classList.add('onb', 'plc-screen');
   const top = hud({ back: { label: from === 'profile' ? 'Profile' : 'Atlas', onClick: leave } });
   const card = h('div', { class: 'onb-card panel scroll' });
-  root.append(top, card);
+  root.append(h('h1', { class: 'sr-only' }, 'Placement check'), top, card);
   const stop = mountPlacement(card, { skipLabel: 'Not now', onDone: (r) => (r ? go('atlas') : leave()) });
   return () => {
     stop();

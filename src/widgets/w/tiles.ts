@@ -3,8 +3,8 @@ import { Surface, frame, ui, C, DFONT, approach, type Widget } from '../kit';
 import { sfx } from '../../core/audio';
 import { expr } from '../../core/frac';
 
-const widget: Widget = (host, p) => {
-  const { canvasWrap, overlay, controls } = frame(host);
+const widget: Widget = (host, p, ctx) => {
+  const { canvasWrap, overlay, controls } = frame(host, ctx);
   const s = new Surface(canvasWrap);
   const mode: string = p.mode ?? 'multiply';
   const note = ui.note(overlay);

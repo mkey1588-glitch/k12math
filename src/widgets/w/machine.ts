@@ -5,7 +5,7 @@ import { sfx } from '../../core/audio';
 import { expr } from '../../core/frac';
 
 const widget: Widget = (host, p, ctx) => {
-  const { canvasWrap, overlay, controls } = frame(host);
+  const { canvasWrap, overlay, controls } = frame(host, ctx);
   const s = new Surface(canvasWrap);
   const mode: string = p.mode ?? 'rule';
   const note = ui.note(overlay);
@@ -30,8 +30,8 @@ const widget: Widget = (host, p, ctx) => {
     sfx.whoosh();
   }, 'primary');
   if (mode !== 'guess' && mode !== 'square') {
-    ui.slider(controls, { label: '×', min: -5, max: 12, value: m, onInput: (v) => ((m = v), (rows.length = 0)) });
-    ui.slider(controls, { label: '+', min: -10, max: 10, value: b, onInput: (v) => ((b = v), (rows.length = 0)) });
+    ui.slider(controls, { label: '×', aria: 'Multiply by', min: -5, max: 12, value: m, onInput: (v) => ((m = v), (rows.length = 0)) });
+    ui.slider(controls, { label: '+', aria: 'Then add', min: -10, max: 10, value: b, onInput: (v) => ((b = v), (rows.length = 0)) });
   }
   if (mode === 'guess') {
     const mi = h('input', { type: 'number', placeholder: 'm', style: { width: '56px' }, class: 'answer-box' }) as HTMLInputElement;

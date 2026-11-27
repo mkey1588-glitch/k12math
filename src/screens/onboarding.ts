@@ -1,4 +1,5 @@
 import { h, clear } from '../core/dom';
+import { announce, focusOn } from '../ui/a11y';
 import { route, go } from '../app';
 import { save, setProfile, persist, beginExplorer, cancelExplorer, explorers } from '../core/state';
 import { cleanName } from '../core/book';
@@ -31,11 +32,35 @@ route(
     let committed = false;
     let stopPlacement: (() => void) | null = null;
     const card = h('div', { class: 'onb-card panel scroll' });
-    root.appendChild(card);
+    root.append(h('h1', { class: 'sr-only' }, 'Set up a new explorer'), card);
 
-    const steps = () => h('div', { class: 'onb-steps' }, ...[0, 1, 2, 3].map((i) => h('i', { class: i <= step ? 'on' : '' })));
+    const STEP_NAMES = ['Nickname and companion', 'Grade', 'Placement check', 'How the Atlas works'];
+    const steps = () =>
+      h(
+        'div',
+        { class: 'onb-steps', role: 'img', 'aria-label': `Step ${step + 1} of 4: ${STEP_NAMES[step]}` },
+        ...[0, 1, 2, 3].map((i) => h('i', { class: i <= step ? 'on' : '' })),
+      );
 
-    const render = () => {
+    /** A set of cards to pick one from: real radio buttons, so arrow keys move the choice. */
+    const radios = <T,>(o: { name: string; label: string; cls: string; items: T[]; checked: (x: T) => boolean; pick: (x: T) => void; body: (x: T) => (Node | string)[]; style?: (x: T) => Record<string, string> }) => {
+      const group = h('div', { class: o.cls, role: 'radiogroup', 'aria-label': o.label });
+      const opts = o.items.map((x) => {
+        const input = h('input', { type: 'radio', name: o.name, class: 'sr-only' }) as HTMLInputElement;
+        input.checked = o.checked(x);
+        const lab = h('label', { class: o.cls.replace('-grid', '-opt') + (input.checked ? ' on' : ''), style: o.style?.(x) }, input, ...o.body(x));
+        input.onchange = () => {
+          if (!input.checked) return;
+          o.pick(x);
+          opts.forEach(([l, i]) => l.classList.toggle('on', i.checked));
+        };
+        group.appendChild(lab);
+        return [lab, input] as const;
+      });
+      return group;
+    };
+
+    const render = (focusStep = true) => {
       stopPlacement?.();
       stopPlacement = null;
       clear(card);
@@ -59,17 +84,21 @@ route(
         input.oninput = () => ((name = input.value), checkDup());
         input.onkeydown = (e) => e.key === 'Enter' && next();
         checkDup();
-        const grid = h('div', { class: 'avatar-grid' });
-        AVATARS.forEach((a, i) => {
-          const opt = h('div', { class: 'avatar-opt' + (i === avatar ? ' on' : ''), onclick: () => ((avatar = i), sfx.pop(), render()) }, h('span', { html: avatarSvg(i) }), h('small', null, a.name));
-          grid.appendChild(opt);
+        const grid = radios({
+          name: 'onb-avatar',
+          label: 'Shape companion',
+          cls: 'avatar-grid',
+          items: AVATARS.map((_, i) => i),
+          checked: (i) => i === avatar,
+          pick: (i) => ((avatar = i), sfx.pop()),
+          body: (i) => [h('span', { html: avatarSvg(i), 'aria-hidden': 'true' }), h('small', null, AVATARS[i].name)],
         });
         card.append(
-          h('div', { class: 'row', style: { gap: '16px' } }, h('span', { html: mascotSvg('mascot') }), h('div', null, h('h2', null, 'Welcome, explorer!'), h('p', { class: 'muted', style: { margin: 0 } }, "I'm Axi. I'll guide you through the Atlas, a galaxy where every star is a math idea. What should I call you?"))),
+          h('div', { class: 'row', style: { gap: '16px' } }, h('span', { html: mascotSvg('mascot'), 'aria-hidden': 'true' }), h('div', null, h('h2', null, 'Welcome, explorer!'), h('p', { class: 'muted', style: { margin: 0 } }, "I'm Axi. I'll guide you through the Atlas, a galaxy where every star is a math idea. What should I call you?"))),
           input,
-          h('p', { class: 'name-note faint', id: 'onb-name-note' }, '🔒 A nickname is all the Atlas keeps about you, so no full names, please.'),
+          h('p', { class: 'name-note faint', id: 'onb-name-note' }, h('span', { 'aria-hidden': 'true' }, '🔒 '), 'A nickname is all the Atlas keeps about you, so no full names, please.'),
           dup,
-          h('h4', { class: 'sec-title' }, 'Choose your shape companion'),
+          h('h3', { class: 'sec-title', id: 'onb-companion' }, 'Choose your shape companion'),
           grid,
           h(
             'div',
@@ -80,21 +109,36 @@ route(
         );
         setTimeout(() => input.focus(), 50);
       } else if (step === 1) {
-        const grid = h('div', { class: 'grade-grid' });
-        REALMS.forEach((r) => {
-          const st = STAGES[stageForGrade(r.grade)];
-          const label = r.grade === 0 ? 'K' : r.grade <= 8 ? String(r.grade) : r.short;
-          const sub = r.grade <= 8 ? (r.grade === 0 ? 'age 5–6' : `age ${r.grade + 5}–${r.grade + 6}`) : r.name;
-          grid.appendChild(
-            h('div', { class: 'grade-opt' + (grade === r.grade ? ' on' : ''), style: { '--sc': st.color }, onclick: () => ((grade = r.grade), sfx.pop(), render()) }, label, h('small', null, sub)),
-          );
+        let stage = stageCard(STAGES[stageForGrade(grade)].id);
+        const grid = radios({
+          name: 'onb-grade',
+          label: 'Grade or course',
+          cls: 'grade-grid',
+          items: REALMS,
+          checked: (r) => r.grade === grade,
+          pick: (r) => {
+            grade = r.grade;
+            sfx.pop();
+            // The learning style follows the grade.
+            const id = STAGES[stageForGrade(grade)].id;
+            const next = stageCard(id);
+            stage.replaceWith(next);
+            stage = next;
+            announce(`Your learning style: ${STAGES[id].name}`);
+          },
+          style: (r) => ({ '--sc': STAGES[stageForGrade(r.grade)].color }),
+          body: (r) => {
+            const label = r.grade === 0 ? 'K' : r.grade <= 8 ? String(r.grade) : r.short;
+            const sub = r.grade <= 8 ? (r.grade === 0 ? 'age 5–6' : `age ${r.grade + 5}–${r.grade + 6}`) : r.name;
+            const spoken = r.grade === 0 ? 'Kindergarten' : r.grade <= 8 ? `Grade ${r.grade}` : r.name;
+            return [h('span', { 'aria-hidden': 'true' }, label), h('small', { 'aria-hidden': 'true' }, sub), h('span', { class: 'sr-only' }, `${spoken}, ${sub}`)];
+          },
         });
-        const st = STAGES[stageForGrade(grade)];
         card.append(
           h('h2', null, 'Where are you on your journey?'),
           h('p', { class: 'muted', style: { margin: 0 } }, 'Pick your grade (or course). Everything up to it opens right away. Ideas beyond it unlock as you master what they build on.'),
           grid,
-          stageCard(st.id),
+          stage,
           h('div', { class: 'onb-foot' }, h('button', { class: 'btn', onclick: () => ((step = 0), render()) }, '← Back'), h('button', { class: 'btn btn-primary', onclick: next }, 'Next →')),
         );
       } else if (step === 2) {
@@ -107,13 +151,14 @@ route(
           onDone: () => ((step = 3), render()),
         });
       } else {
-        const free = h('button', { class: 'switch' + (save().settings.freeRoam ? ' on' : '') }) as HTMLButtonElement;
+        const free = h('button', { type: 'button', class: 'switch' + (save().settings.freeRoam ? ' on' : ''), role: 'switch', 'aria-checked': String(save().settings.freeRoam), 'aria-labelledby': 'onb-free', 'aria-describedby': 'onb-free-d' }) as HTMLButtonElement;
         free.onclick = () => {
           save().settings.freeRoam = !save().settings.freeRoam;
           free.classList.toggle('on', save().settings.freeRoam);
+          free.setAttribute('aria-checked', String(save().settings.freeRoam));
           sfx.click();
         };
-        const how = (ic: string, t: string, d: string) => h('div', { class: 'rw-card', style: { alignItems: 'flex-start' } }, h('span', { class: 'ic', style: { fontSize: '1.6rem' } }, ic), h('div', null, h('b', null, t), h('div', { class: 'muted', style: { fontSize: '.88rem' } }, d)));
+        const how = (ic: string, t: string, d: string) => h('div', { class: 'rw-card', style: { alignItems: 'flex-start' } }, h('span', { class: 'ic', style: { fontSize: '1.6rem' }, 'aria-hidden': 'true' }, ic), h('div', null, h('b', null, t), h('div', { class: 'muted', style: { fontSize: '.88rem' } }, d)));
         card.append(
           h('h2', null, 'How the Atlas works'),
           h(
@@ -124,7 +169,7 @@ route(
             how('🎮', 'Quests, bosses & 3D', 'Play quests to earn stars and unlock new stars in the sky. Beat realm bosses and explore interactive animations and 3D models.'),
             how('🧶', 'Big-idea threads', 'Follow one idea (equality, change, shape…) as it spirals from kindergarten to calculus.'),
           ),
-          h('div', { class: 'toggle-row' }, h('div', null, h('b', null, 'Free roam'), h('small', null, 'Unlock every concept now (for teachers, parents and the curious)')), free),
+          h('div', { class: 'toggle-row' }, h('div', null, h('b', { id: 'onb-free' }, 'Free roam'), h('small', { id: 'onb-free-d' }, 'Unlock every concept now (for teachers, parents and the curious)')), free),
           h(
             'div',
             { class: 'onb-foot' },
@@ -133,6 +178,8 @@ route(
           ),
         );
       }
+      // A new step: keyboard and screen-reader users continue from its heading (the nickname box takes focus itself).
+      if (focusStep && step !== 0) focusOn(card.querySelector('h2'));
     };
 
     function stageCard(id: StageId) {
@@ -140,7 +187,7 @@ route(
       return h(
         'div',
         { class: 'stage-card', style: { '--sc': st.color } },
-        h('div', { class: 'big' }, st.icon),
+        h('div', { class: 'big', 'aria-hidden': 'true' }, st.icon),
         h(
           'div',
           null,
@@ -174,7 +221,7 @@ route(
       go('atlas', { tutorial: true });
     }
 
-    render();
+    render(false);
     return () => {
       stopPlacement?.();
       // Left before the grade step: nothing was saved, so whoever played last is back.

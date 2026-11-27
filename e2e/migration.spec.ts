@@ -30,7 +30,8 @@ const v1 = {
 test('a version 1 save from before profiles loads with everything intact', async ({ page }) => {
   await oldSave(page, v1);
   await page.goto('/');
-  const card = page.getByRole('button', { name: /^Continue as Old Timer, Grade 4, level 5, 6 stars$/ });
+  // The spoken details are screen-reader text after the visible title (whitespace may come before the comma).
+  const card = page.getByRole('button', { name: /^Continue as Old Timer\s*, Grade 4, level 5, 6 stars$/ });
   await expect(card).toBeVisible();
   await expect(page.locator('.explorer-card')).toHaveCount(1);
   await expectNoSideScroll(page, 'title after migration');
@@ -40,7 +41,8 @@ test('a version 1 save from before profiles loads with everything intact', async
   const s = book.explorers[book.active].save;
   expect(s.v).toBe(2);
   expect(s.profile).toEqual(v1.profile);
-  expect(s.settings).toEqual(v1.settings);
+  // Its settings are kept; the display options (milestone 3) start automatic.
+  expect(s.settings).toEqual({ ...v1.settings, graphics: 'auto', readable: false, contrast: 'auto' });
   expect(s.xp).toBe(1234);
   expect(s.bosses).toEqual(v1.bosses);
   expect(s.badges).toEqual(v1.badges);

@@ -23,7 +23,7 @@ const SCALES: [number, string, string][] = [
 ];
 
 const widget: Widget = (host, p, ctx) => {
-  const { canvasWrap, overlay, controls } = frame(host);
+  const { canvasWrap, overlay, controls } = frame(host, ctx);
   const s = new Surface(canvasWrap);
   const mode: string = p.mode ?? 'zoom';
   const note = ui.note(overlay);

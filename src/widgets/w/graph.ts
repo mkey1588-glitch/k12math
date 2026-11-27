@@ -1,5 +1,5 @@
 /** The grapher: linear, quadratic, exponential, log, polynomial, rational, trig, piecewise, inequalities, transformations, inverses and story graphs. */
-import { Surface, Plot, frame, ui, C, DFONT, nfmt, type Widget } from '../kit';
+import { Surface, Plot, frame, ui, C, DFONT, nfmt, type Widget, keys, plotKey } from '../kit';
 import { sfx } from '../../core/audio';
 import { expr, Frac } from '../../core/frac';
 
@@ -17,7 +17,7 @@ const sgn = (v: number, x = '') => (v < 0 ? `- ${nfmt(-v)}${x}` : `+ ${nfmt(v)}$
 const lin = (m: number, b: number) => `y = ${expr([m, 'x'], [b, ''])}`.replace('y = 0', 'y = 0');
 
 const widget: Widget = (host, p, ctx) => {
-  const { canvasWrap, overlay, controls } = frame(host);
+  const { canvasWrap, overlay, controls } = frame(host, ctx);
   const s = new Surface(canvasWrap);
   const note = ui.note(overlay);
   const readout = ui.readout(controls);
@@ -335,6 +335,23 @@ const widget: Widget = (host, p, ctx) => {
       },
       up: () => (drag = -1),
     });
+    keys(
+      s,
+      pts.map((_, i) =>
+        plotKey(pl, {
+          name: `Point ${'AB'[i] ?? i + 1}`,
+          get: () => pts[i],
+          set: ([x, y]) => {
+            const nx = Math.max(Math.ceil(pl.x0), Math.min(Math.floor(pl.x1), Math.round(x)));
+            const ny = Math.max(Math.ceil(pl.y0), Math.min(Math.floor(pl.y1), Math.round(y)));
+            if (nx !== pts[i][0] || ny !== pts[i][1]) sfx.tick();
+            pts[i] = [nx, ny];
+          },
+          step: 1,
+          big: 3,
+        }),
+      ),
+    );
   }
   s.draw = (t) => {
     if (fn !== 'compare') pl.fit();

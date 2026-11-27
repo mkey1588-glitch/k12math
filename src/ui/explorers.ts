@@ -8,7 +8,7 @@ import { h, clear } from '../core/dom';
 import { sfx } from '../core/audio';
 import { gradeLabel } from '../data/meta';
 import { avatarSvg } from './art';
-import { modal, toast } from './overlay';
+import { labelDialog, modal, toast } from './overlay';
 import {
   deleteExplorer,
   explorerSummary,
@@ -27,33 +27,14 @@ const nextId = (p: string) => `${p}-${++uid}`;
 /** Append the children that are there (skips null). */
 const add = (parent: HTMLElement, ...kids: (Node | string | null)[]) => parent.append(...(kids.filter((k) => k !== null) as (Node | string)[]));
 
-/**
- * Open a dialog: labelled by its heading, focus on its first control, and
- * focus back where it was when it closes. Escape and the ✕ close it.
- */
+/** Open a dialog (see `modal`): labelled by its heading, focus inside, back where it was on close. */
 function dialog(content: HTMLElement, o: { wide?: boolean; onClose?: () => void } = {}): () => void {
-  const opener = document.activeElement as HTMLElement | null;
-  const close = modal(content, {
-    wide: o.wide,
-    onClose: () => {
-      o.onClose?.();
-      if (opener && opener.isConnected) opener.focus();
-    },
-  });
-  const box = content.parentElement!;
-  box.setAttribute('role', 'dialog');
-  box.setAttribute('aria-modal', 'true');
-  relabel(content);
-  focusFirst(content);
-  return close;
+  return modal(content, o);
 }
 
 /** Name the dialog after its current heading (call again when its content changes). */
 function relabel(content: HTMLElement) {
-  const head = content.querySelector('h2');
-  if (!head || !content.parentElement) return;
-  head.id ||= nextId('dlg');
-  content.parentElement.setAttribute('aria-labelledby', head.id);
+  if (content.parentElement) labelDialog(content.parentElement);
 }
 
 function focusFirst(root: HTMLElement) {

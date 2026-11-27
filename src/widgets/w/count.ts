@@ -100,12 +100,15 @@ function scatter(n: number, w: number, h: number, seed: number): [number, number
 
 const widget: Widget = (host, p, ctx) => {
   if (ctx.answer) return frameMode(host, ctx.answer);
-  const { canvasWrap, overlay, controls } = frame(host);
+  const { canvasWrap, overlay, controls } = frame(host, ctx);
   const s = new Surface(canvasWrap);
   const mode: string = p.mode ?? 'count';
   let emoji = EMOJI[0];
   const big = ui.note(overlay, 'w-big');
-  const note = ui.note(overlay);
+  const shown = ui.note(overlay);
+  // The note says what is happening ("Counted 3… keep going!"); screen readers hear it too.
+  const heard = ui.say(controls);
+  const note = { set: (m: string) => (shown.set(m), heard.set(m)) };
   const speak = (t: string) => ctx.stage === 1 && say(t);
 
   /* ------------------------------ tap to count ------------------------------ */
@@ -157,6 +160,11 @@ const widget: Widget = (host, p, ctx) => {
       },
     });
     const sl = ui.slider(controls, { label: 'How many', min: 1, max: p.max ?? 10, value: n, onInput: (v) => ((n = v), reset()) });
+    // Keyboard and switch users count with a button: it taps the next one, left to right.
+    ui.button(controls, '👆 Count the next one', () => {
+      const next = objs.filter((o) => !o.label).sort((a, b) => a.x - b.x)[0];
+      if (next) tap(next);
+    });
     ui.button(controls, '🔀 Mix them up', () => {
       seed++;
       layout();
@@ -176,7 +184,7 @@ const widget: Widget = (host, p, ctx) => {
     ui.button(controls, '🎨', () => {
       emoji = EMOJI[(EMOJI.indexOf(emoji) + 1) % EMOJI.length];
       objs.forEach((o) => (o.e = emoji));
-    });
+    }).setAttribute('aria-label', 'Change the picture');
     sl.set(n);
     let lastW = 0;
     s.draw = (t, dt) => {
@@ -267,8 +275,8 @@ const widget: Widget = (host, p, ctx) => {
     let a = p.a ?? 6;
     let b = p.b ?? 4;
     let match = 0;
-    ui.slider(controls, { label: '🍎', min: 0, max: 10, value: a, onInput: (v) => ((a = v), (match = 0)) });
-    ui.slider(controls, { label: '🍌', min: 0, max: 10, value: b, onInput: (v) => ((b = v), (match = 0)) });
+    ui.slider(controls, { label: '🍎', aria: 'Apples', min: 0, max: 10, value: a, onInput: (v) => ((a = v), (match = 0)) });
+    ui.slider(controls, { label: '🍌', aria: 'Bananas', min: 0, max: 10, value: b, onInput: (v) => ((b = v), (match = 0)) });
     ui.button(controls, '🔗 Match them up', () => {
       match = 0.001;
       sfx.whoosh();

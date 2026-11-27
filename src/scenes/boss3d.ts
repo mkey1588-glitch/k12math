@@ -5,6 +5,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import type { BossShape } from '../data/meta';
+import { lowPower } from '../core/display';
 
 function geoFor(shape: BossShape): THREE.BufferGeometry {
   switch (shape) {
@@ -59,7 +60,8 @@ export class BossScene {
   ) {
     this.color = new THREE.Color(color);
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
-    this.renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+    const low = lowPower();
+    this.renderer.setPixelRatio(low ? 1 : Math.min(2, devicePixelRatio || 1));
     this.renderer.setClearColor(0x060a20, 1);
     host.appendChild(this.renderer.domElement);
     this.camera.position.set(0, 0.4, 7.5);
@@ -98,8 +100,9 @@ export class BossScene {
       this.shards.push(s);
     }
     // stars
-    const sp = new Float32Array(900 * 3);
-    for (let i = 0; i < 900; i++) sp.set([(Math.random() - 0.5) * 60, (Math.random() - 0.5) * 30, -10 - Math.random() * 30], i * 3);
+    const nStars = low ? 300 : 900;
+    const sp = new Float32Array(nStars * 3);
+    for (let i = 0; i < nStars; i++) sp.set([(Math.random() - 0.5) * 60, (Math.random() - 0.5) * 30, -10 - Math.random() * 30], i * 3);
     const sg = new THREE.BufferGeometry();
     sg.setAttribute('position', new THREE.BufferAttribute(sp, 3));
     this.scene.add(new THREE.Points(sg, new THREE.PointsMaterial({ size: 0.08, color: 0xc7d2fe, transparent: true, opacity: 0.8 })));
@@ -112,7 +115,8 @@ export class BossScene {
 
     this.composer = new EffectComposer(this.renderer);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
-    this.composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.75, 0.45, 0.55));
+    // Low-power graphics: no glow.
+    if (!low) this.composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.75, 0.45, 0.55));
     this.composer.addPass(new OutputPass());
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(host);
