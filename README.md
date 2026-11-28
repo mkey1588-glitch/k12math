@@ -2,6 +2,8 @@
 
 The entire K–12 mathematics curriculum (Common Core K–8, plus Algebra I, Geometry, Algebra II, Precalculus and AP-style Calculus) as one living 3D galaxy of **203 connected concepts**.
 
+**Play it:** https://k12math-peach.vercel.app (deployed on Vercel from `main`).
+
 ```bash
 npm install
 npm run dev      # http://localhost:5199
@@ -54,7 +56,7 @@ docs/CURRICULUM_MAP.md     generated map of every concept, link and thread
 ## Documentation
 
 - [docs/DESIGN.md](docs/DESIGN.md): teaching approach, game design, dependency model, architecture and QA.
-- [docs/PUBLISHING.md](docs/PUBLISHING.md): publishing as a claude.ai artifact, the capabilities to declare and what to check on the live page.
+- [docs/PUBLISHING.md](docs/PUBLISHING.md): publishing as a claude.ai artifact (the capabilities to declare and what to check on the live page) and the Vercel deployment.
 - [docs/CURRICULUM_MAP.md](docs/CURRICULUM_MAP.md): every concept, link and thread (generated).
 - [src/widgets/CATALOG.md](src/widgets/CATALOG.md): the interactives and their modes.
 

@@ -54,3 +54,12 @@ Open the published link, not a local build. The dev-only `window.__axiom` helper
 7. **Nothing waits for the account.** On every load the title screen appears and "Continue as …" works at once, before the account answers.
 
 The `ArtifactData` tool cannot list a viewer's documents without their opaque id, which the page never shows, so these checks go through the page itself.
+
+## Vercel
+
+The game is also deployed on Vercel at https://k12math-peach.vercel.app, built from the GitHub repository https://github.com/mkey1588-glitch/k12math (Vercel project `k12math`).
+
+- Every push to `main` deploys to production. Pushes to other branches get preview deployments.
+- `vercel.json` pins the build: `npm run build` (the type check, then the Vite build) into `dist/`. The content-hashed files in `assets/` are cached for a year as immutable. `index.html` is not cached, so players get a new deployment on their next visit.
+- Vercel has no claude.ai runtime, so account saves are off there. The title screen says "Progress saves on this device", and progress stays in each browser. Save codes still move progress between devices, and between the Vercel site and the artifact.
+- To deploy by hand, use a clean clone, not a checkout with `.claude/worktrees/` inside it. Run `npx vercel link --project k12math` once, then `npx vercel deploy --prod`.
