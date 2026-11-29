@@ -25,6 +25,8 @@ export interface LiveProblem {
   explain?: string;
   min?: number;
   max?: number;
+  /** A number line counted in fractions: the denominator. */
+  denom?: number;
   /** Hands-on kinds: the widget or graph task, the items to order, the typed answer, known wrong answers. */
   task?: any;
   view?: { x0: number; x1: number; y0: number; y1: number };
@@ -241,6 +243,59 @@ export async function answer(page: Page, p: LiveProblem, correct: boolean, o: { 
   return { kind: 'place', correct, mis: null };
 }
 
+/**
+ * Finish the correction loop after a wrong hands-on answer (challenges/correction.ts):
+ * answer the diagnostic question when there is one (right), the guided try (right,
+ * on the same question), then the follow-up (right unless `followUp: false`), and
+ * go on. Returns the sequence number of the last problem the loop showed.
+ */
+export async function finishCorrection(page: Page, o: { followUp?: boolean } = {}): Promise<number> {
+  const panel = page.locator('.feedback.correction');
+  await expect(panel).toBeVisible();
+  let cur = await live(page);
+  if (cur.p?.kind === 'mc') {
+    // An unclear mistake: a quick diagnostic question comes first.
+    await answer(page, cur.p, true);
+    cur = await nextProblem(page, cur.seq);
+  }
+  // The guided try: the same question, with the jumps (or the hands) shown.
+  await answer(page, cur.p!, true);
+  await expect(panel.locator('.cx-next')).toBeFocused();
+  await panel.locator('.cx-next').click();
+  const fu = await nextProblem(page, cur.seq);
+  await answer(page, fu.p, o.followUp ?? true);
+  await expect(panel.locator('.cx-result')).toBeVisible();
+  await expect(panel.locator('.cx-done')).toBeFocused();
+  await panel.locator('.cx-done').click();
+  return fu.seq;
+}
+
+/** Move every time in the device's saves back by `days` (as if that much time had passed), then start over at the title screen. */
+export async function timeTravel(page: Page, days: number) {
+  await page.waitForTimeout(400); // the app writes 150 ms after a change
+  await page.evaluate(
+    ([key, ms]) => {
+      const book = JSON.parse(localStorage.getItem(key as string) ?? 'null');
+      if (!book) return;
+      const shift = (o: any): any => {
+        if (Array.isArray(o)) return o.map(shift);
+        if (o && typeof o === 'object') {
+          for (const k of Object.keys(o)) {
+            const v = o[k];
+            if (typeof v === 'number' && /^(at|last|knowAt|due|practicedAt|confirmedAt|lapsedAt)$/.test(k) && v > 1e12) o[k] = v - (ms as number);
+            else o[k] = shift(v);
+          }
+        }
+        return o;
+      };
+      localStorage.setItem(key as string, JSON.stringify(shift(book)));
+    },
+    [BOOK_KEY, days * DAY] as const,
+  );
+  // Not a reload: the page may have been opened through a ?lesson= link, which would open that lesson again.
+  await page.goto('/');
+}
+
 /** Open a concept's lesson from the atlas search, the way a learner would. */
 export async function openLesson(page: Page, title: string) {
   await expect(page.locator('.screen-atlas')).toBeVisible();
@@ -280,13 +335,19 @@ export async function playQuest(page: Page, plan: Plan, o: { tagged?: boolean; u
     const ok = plan === 'all' ? true : plan === 'fail' ? false : (plan[i] ?? true);
     const a = await answer(page, cur.p, ok, o);
     log.push(a);
-    const fb = page.locator('.feedback');
+    const fb = page.locator('.feedback').first();
     await expect(fb).toBeVisible();
     await expect(fb).toHaveClass(ok ? /\bok\b/ : /\bno\b/);
-    if (cur.p.explain) await expect(fb.locator('.explain')).toBeVisible();
-    if (a.mis) await expect(fb.locator(`.mis-note[data-mis="${a.mis}"]`)).toBeVisible();
-    else await expect(fb.locator('.mis-note')).toHaveCount(0);
-    await fb.locator('.btn-primary').click();
+    if (await fb.evaluate((el) => el.classList.contains('correction'))) {
+      // A fraction placed or a clock set wrong: the correction loop runs before the quest goes on.
+      if (a.mis) await expect(fb.locator(`.mis-note[data-mis="${a.mis}"]`).first()).toBeVisible();
+      seq = await finishCorrection(page);
+    } else {
+      if (cur.p.explain) await expect(fb.locator('.explain')).toBeVisible();
+      if (a.mis) await expect(fb.locator(`.mis-note[data-mis="${a.mis}"]`)).toBeVisible();
+      else await expect(fb.locator('.mis-note')).toHaveCount(0);
+      await fb.locator('.btn-primary').click();
+    }
     await expect.poll(async () => (await res.isVisible()) || (await live(page)).seq > seq).toBe(true);
   }
   await expect(page.locator('.res-card')).toBeVisible();

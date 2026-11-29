@@ -1,6 +1,6 @@
 /** Grade 3 — Array Archipelago. Stage 2 (Builder): concrete → pictorial → abstract. */
 import { def, W, story, hands, visual, symbol, pattern, model, proof } from '../builder';
-import { mc, num, place, emo, fracBar, fracPie, clockSvg, barChart, shapeSvg, tag, tags, steps, widgetQ, orderQ } from '../../challenges/problem';
+import { mc, num, place, fracPlaceQ, emo, fracBar, fracPie, clockSvg, barChart, shapeSvg, tag, tags, steps, widgetQ, orderQ } from '../../challenges/problem';
 import type { Concept } from '../types';
 
 /** "$\tfrac{n}{d}$" */
@@ -503,19 +503,7 @@ const concepts: Concept[] = [
     gen: (r, L) => {
       const d = r.pick(L === 1 ? [2, 4] : [3, 4, 6, 8]);
       const n = r.int(1, L === 3 ? 2 * d - 1 : d - 1);
-      return place(`Place ${tf(n, d)} on the number line.`, n / d, 0, L === 3 ? 2 : 1, {
-        step: 1 / d,
-        tol: 0.5 / d,
-        denom: d,
-        labelEvery: d,
-        hint: `The space from 0 to 1 is cut into ${d} equal jumps. Each jump is ${tf(1, d)}.`,
-        explain:
-          n === d
-            ? steps(`${tf(d, d)} is ${d} jumps of ${tf(1, d)}: one whole.`, 'Put the marker right on **1**.')
-            : n > d
-              ? steps(`Each jump is ${tf(1, d)}, and ${d} jumps reach 1.`, `${tf(n, d)} is ${n - d} more jump${n - d > 1 ? 's' : ''} past 1.`, `Count ${n} jumps from 0 in all and put the marker there.`)
-              : steps(`Each jump is ${tf(1, d)}.`, `Count ${n} jump${n > 1 ? 's' : ''} from 0 to land on ${tf(n, d)}.`),
-      });
+      return fracPlaceQ(n, d, L === 3 ? 2 : 1);
     },
   }),
 

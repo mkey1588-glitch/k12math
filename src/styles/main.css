@@ -966,3 +966,67 @@ body.hc.dim-galaxy #galaxy-host { filter: blur(6px) brightness(0.3); }
 /* A setting with a few choices: its text above, the choices below (the profile column is narrow). */
 .toggle-row:has(> .opt-row) { flex-direction: column; align-items: stretch; gap: 8px; }
 .toggle-row > .opt-row { align-self: flex-start; }
+
+/* ------------------------------------------------------------------ */
+/* Course mastery and the correction loop (docs/MASTERY.md)           */
+/* ------------------------------------------------------------------ */
+.place-wrap.guided canvas { height: 190px; }
+.place-help { font-size: .82rem; max-width: 52ch; }
+.place-row { gap: 10px; }
+
+/* The correction loop: the panel under a wrong hands-on answer. */
+.feedback.correction { display: block; }
+.correction .cx-head { margin: 0 0 4px; font-family: var(--font-display); font-size: 1.2rem; }
+.correction .cx-first { margin: 0 0 6px; color: var(--text-2); }
+.cx-steps { display: flex; flex-direction: column; gap: 12px; margin-top: 10px; }
+.cx-step { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 14px; background: var(--panel-3); border: 1px solid var(--line); }
+.cx-step-head { margin: 0; font-family: var(--font-display); font-size: 1.02rem; }
+.cx-step .prob-card { width: 100%; margin: 0; }
+.cx-how, .cx-msg, .cx-said { font-size: .92rem; }
+.cx-msg:empty { display: none; }
+.cx-result { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; padding: 8px 2px 2px; }
+.cx-result.ok b { color: #6ee7b7; }
+.cx-next, .cx-done { align-self: flex-start; }
+
+/* Learning state: a tag, and the line on concept cards and results. */
+.learn-tag { --c: #94a3b8; }
+.learn-tag.ls-learning { --c: #fdba74; }
+.learn-tag.ls-practiced { --c: #67e8f9; }
+.learn-tag.ls-mastered { --c: #6ee7b7; }
+.learn-tag.due { box-shadow: 0 0 0 1px var(--gold) inset; }
+.learn-line { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; font-size: .85rem; margin: 6px 0 2px; }
+.res-learn { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 4px auto 0; max-width: 46ch; }
+.avail-tag { --c: #34d399; }
+
+/* "Worth reviewing first", in lessons, concept cards and onboarding. */
+.review-first { margin-top: 10px; padding: 9px 12px; border-radius: 12px; background: rgba(103, 232, 249, .07); border-left: 3px solid #67e8f9; font-size: .9rem; }
+.review-first ul { margin: 4px 0 6px; padding-left: 20px; }
+.review-first li { margin: 2px 0; }
+.review-first .path-link { font-weight: 800; }
+
+/* The featured first lesson at the end of onboarding. */
+.first-lesson { margin: 12px 0; padding: 14px; border-radius: 16px; background: color-mix(in srgb, var(--dom) 12%, var(--panel-3)); border: 1px solid color-mix(in srgb, var(--dom) 45%, transparent); display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.first-lesson .fl-title { margin: 2px 0 0; font-family: var(--font-display); font-size: 1.35rem; }
+.first-lesson .fl-why { margin: 0; color: var(--text-2); }
+.onb-how summary { cursor: pointer; font-weight: 800; padding: 6px 0; min-height: 44px; display: flex; align-items: center; }
+
+/* Resume, first in the Atlas row after a reload. */
+.resume-rec { background: linear-gradient(135deg, color-mix(in srgb, var(--c) 18%, transparent), rgba(12, 18, 44, .84)); border-color: color-mix(in srgb, var(--c) 55%, transparent); }
+
+/* The profile's learning record. */
+.learn-record .lr-group { padding: 4px 0; border-top: 1px solid var(--line); }
+.learn-record .lr-group summary { cursor: pointer; min-height: 44px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.learn-record .lr-list { margin: 2px 0 8px; padding-left: 20px; font-size: .9rem; }
+.learn-record .lr-list li { margin: 2px 0; }
+/* While a correction runs, the quest or review area scrolls and the first try keeps its size. */
+.cx-active { overflow-y: auto; overscroll-behavior: contain; }
+.cx-active > .prob-card, .cx-active > .feedback, .cx-step .prob-card { flex: none; overflow: visible; }
+/* A long lesson title wraps inside its Start button; the line's nudge buttons stay finger-sized in a narrow guided card. */
+.first-lesson .fl-start { white-space: normal; max-width: 100%; text-align: center; line-height: 1.25; }
+@media (pointer: coarse) {
+  .nudge .w-btn { min-width: 44px; flex: none; }
+}
+@media (pointer: coarse) {
+  /* The way to the full path stands on its own line: a finger-sized target. */
+  .review-first .path-link { display: inline-flex; align-items: center; min-height: 44px; }
+}

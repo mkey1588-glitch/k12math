@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ALL, TOPO, ancestors, assumed, byId, descendants, known, mastered, pathTo, recommendations, status } from '../src/graph/graph';
+import { ALL, TOPO, ancestors, assumed, byId, descendants, known, earned, pathTo, recommendations, status } from '../src/graph/graph';
 import { PLACEMENT_MAX, PLACEMENT_MIN, Placement, applyPlacement, clearPlacement, type PlacementResult } from '../src/game/placement';
 import { guessFor } from '../src/game/memory';
 import { Rng } from '../src/core/rng';
@@ -222,11 +222,11 @@ describe('applying a placement', () => {
       expect(status(id), id).toBe('assumed');
       expect(assumed(id)).toBe(true);
       expect(known(id)).toBe(true);
-      expect(mastered(id)).toBe(false);
+      expect(earned(id)).toBe(false);
       expect(save().progress[id].know).toBeGreaterThanOrEqual(0.8);
     }
     expect(stars('g3-mult')).toBe(2);
-    expect(status('g3-mult')).toBe('mastered');
+    expect(status('g3-mult')).toBe('earned');
     expect(save().progress['g3-mult'].know).toBeUndefined();
     expect(save().placement).toMatchObject({ at: 1_000, grade: 4, asked: pl.answers.length, assumed: r.known.length });
   });

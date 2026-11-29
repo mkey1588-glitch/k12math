@@ -11,7 +11,7 @@ import {
   gradeProgress,
   isAvailable,
   known,
-  mastered,
+  earned,
   missingPrereqs,
   newlyUnlockedBy,
   pathTo,
@@ -121,7 +121,7 @@ describe('recommendations', () => {
     master(['k-count', 'k-add', 'k-sub', 'g1-addsub20']);
     for (const c of recommendations(40)) {
       expect(isAvailable(c.id), c.id).toBe(true);
-      expect(mastered(c.id), c.id).toBe(false);
+      expect(earned(c.id), c.id).toBe(false);
     }
   });
 
@@ -136,7 +136,7 @@ describe('recommendations', () => {
     learner(0);
     master(['k-count']);
     const list = recommendations(40).filter((c) => c.grade === 0);
-    const ready = list.map((c) => c.prereqs.every((p) => mastered(p)));
+    const ready = list.map((c) => c.prereqs.every((p) => earned(p)));
     const firstUnready = ready.indexOf(false);
     expect(firstUnready).toBeGreaterThan(0);
     expect(ready.slice(firstUnready)).not.toContain(true);
@@ -185,10 +185,10 @@ describe('assumed known (placement)', () => {
     expect(status('k-add')).toBe('assumed');
     expect(assumed('k-add')).toBe(true);
     expect(known('k-add')).toBe(true);
-    expect(mastered('k-add')).toBe(false);
+    expect(earned('k-add')).toBe(false);
     // Earning a star takes over from the assumption.
     master(['k-add']);
-    expect(status('k-add')).toBe('mastered');
+    expect(status('k-add')).toBe('earned');
     expect(assumed('k-add')).toBe(false);
   });
 
@@ -272,13 +272,14 @@ describe('weakest prerequisite', () => {
 
   it('comes first in the recommendations after a failed quest', () => {
     learner(3);
-    const before = recommendations(1)[0].id;
+    // (Multiplication as Equal Groups is also a new Grade 3 learner's first lesson: it builds only on Grade 2.)
+    const before = repairSteps();
     recordRun({ id: 'g3-area', mode: 'quest', correct: 1, total: 6, failed: true, bestCombo: 1, level: 1 });
     const weak = weakestPrereq('g3-area')!;
     expect(weak.id).toBe('g3-mult'); // a Grade 3 learner is least sure of the Grade 3 prerequisite
     expect(repairSteps()).toEqual([{ id: 'g3-mult', for: 'g3-area' }]);
     expect(recommendations(1)[0].id).toBe('g3-mult');
-    expect(before).not.toBe('g3-mult');
+    expect(before).toEqual([]);
     // Once the quest is passed, the repair step goes away.
     recordRun({ id: 'g3-area', mode: 'quest', correct: 6, total: 6, failed: false, bestCombo: 6, level: 1 });
     expect(repairSteps()).toEqual([]);

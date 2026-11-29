@@ -526,7 +526,7 @@ export class Galaxy {
     const now = Date.now();
     for (const nd of this.list) {
       nd.status = status(nd.id);
-      nd.glow = nd.status === 'mastered' ? starGlow(nd.id, now) : 1;
+      nd.glow = nd.status === 'earned' ? starGlow(nd.id, now) : 1;
       nd.target.copy(this.statusColor(nd));
       this.rings.setColorAt(nd.i, new THREE.Color(nd.glow, nd.glow, nd.glow));
     }
@@ -538,7 +538,7 @@ export class Galaxy {
   private statusColor(nd: NodeInfo): THREE.Color {
     const t = nd.base.clone();
     if (nd.status === 'locked') t.lerp(LOCKED, 0.68);
-    else if (nd.status === 'mastered') t.lerp(WHITE, 0.2 * nd.glow).multiplyScalar(0.55 + 0.45 * nd.glow);
+    else if (nd.status === 'earned') t.lerp(WHITE, 0.2 * nd.glow).multiplyScalar(0.55 + 0.45 * nd.glow);
     else if (nd.status === 'assumed') t.lerp(WHITE, 0.08);
     return t;
   }
@@ -871,7 +871,7 @@ export class Galaxy {
       m4.compose(nd.pos, q, sc);
       this.cores.setMatrixAt(nd.i, m4);
       this.cores.setColorAt(nd.i, nd.cur);
-      if (nd.status === 'mastered') {
+      if (nd.status === 'earned') {
         tilt.set(Math.PI / 2 + Math.sin(t + nd.i) * 0.4, t * 0.8 + nd.i, 0);
         ringQ.setFromEuler(tilt);
         m4.compose(nd.pos, ringQ, sc);
@@ -889,7 +889,7 @@ export class Galaxy {
       }
       this.dashRings.setMatrixAt(nd.i, m4);
       halosCol.setXYZ(nd.i, nd.cur.r, nd.cur.g, nd.cur.b);
-      halosSize.setX(nd.i, s * (nd.status === 'locked' ? 3 : nd.status === 'mastered' ? 3.6 + 1.6 * nd.glow : 5.2));
+      halosSize.setX(nd.i, s * (nd.status === 'locked' ? 3 : nd.status === 'earned' ? 3.6 + 1.6 * nd.glow : 5.2));
     }
     this.cores.instanceMatrix.needsUpdate = true;
     if (this.cores.instanceColor) this.cores.instanceColor.needsUpdate = true;
@@ -1023,11 +1023,11 @@ export class Galaxy {
       }
       const c = byId.get(id)!;
       const pathIdx = this.pathOrder.indexOf(id);
-      const mark = nd.status === 'mastered' ? ' ★' : nd.status === 'assumed' ? ' ☆' : nd.status === 'locked' ? ' 🔒' : '';
+      const mark = nd.status === 'earned' ? ' ★' : nd.status === 'assumed' ? ' ☆' : nd.status === 'locked' ? ' 🔒' : '';
       const text = (pathIdx >= 0 ? `${pathIdx + 1}. ` : '') + c.title + mark;
       if (el.textContent !== text) el.textContent = text;
       // A star whose glow is down to the review threshold is due: its label dims too.
-      el.className = 'node-label ' + cls + (nd.status === 'mastered' && nd.glow <= R_DUE ? ' fading' : nd.status === 'assumed' ? ' assumed' : '');
+      el.className = 'node-label ' + cls + (nd.status === 'earned' && nd.glow <= R_DUE ? ' fading' : nd.status === 'assumed' ? ' assumed' : '');
       el.style.display = vis ? 'block' : 'none';
       el.style.left = this.screenPos[nd.i * 3] + 'px';
       el.style.top = this.screenPos[nd.i * 3 + 1] + 'px';

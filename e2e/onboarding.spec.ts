@@ -26,9 +26,11 @@ async function signUp(page: Page, o: { name?: string; avatar?: number; age: stri
   await expectNoSideScroll(page, 'onboarding: placement');
 }
 
-/** Step 4: how the Atlas works, then into the atlas. */
+/** Step 4: the featured first lesson (and how the Atlas works, folded), then into the atlas. */
 async function enterAtlas(page: Page) {
-  await expect(page.getByRole('heading', { name: 'How the Atlas works' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Your first lesson' })).toBeVisible();
+  await expect(page.locator('.first-lesson .fl-why')).not.toBeEmpty();
+  await expect(page.locator('.onb-how summary')).toHaveText('How the Atlas works');
   await page.getByRole('button', { name: /Enter the Atlas/ }).click();
   await expect(page.locator('.screen-atlas')).toBeVisible();
 }
@@ -45,7 +47,7 @@ test('a new explorer signs up, skips the placement check and lands in the atlas'
   await expectNoSideScroll(page, 'atlas');
 
   const save = await readSave(page);
-  expect(save.v).toBe(2);
+  expect(save.v).toBe(3);
   expect(save.profile).toMatchObject({ name: 'Robo', avatar: 2, grade: 3 });
   expect(save.settings.voice).toBe(false); // read-aloud is on by default only for Explorers (K–2)
   // Skipping assumes nothing.

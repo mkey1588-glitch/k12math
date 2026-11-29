@@ -10,6 +10,7 @@
  * with the later evidence.
  */
 import { levelFor, migrate, NAME_MAX, type ConceptProgress, type Save } from './save';
+import { learnState } from '../game/evidence';
 
 /** Format of a stored book. */
 export const BOOK_VERSION = 1;
@@ -183,6 +184,8 @@ export function mergeProgress(a: ConceptProgress, b: ConceptProgress): ConceptPr
   setOpt(out, 'assumed', ev.assumed);
   // The review schedule: from the later review or quest.
   setOpt(out, 'rv', (b.rv?.at ?? -Infinity) > (a.rv?.at ?? -Infinity) ? b.rv : a.rv);
+  // The learning record: from the copy that recorded an answer last (like the estimate).
+  setOpt(out, 'ev', (b.ev?.at ?? -Infinity) > (a.ev?.at ?? -Infinity) ? b.ev : a.ev);
   return out;
 }
 
@@ -211,7 +214,7 @@ export function mergeSaves(a: Save, b: Save, aNewer: boolean): Save {
   return {
     ...o,
     ...n,
-    v: 2,
+    v: 3,
     profile: n.profile ? { ...n.profile } : o.profile ? { ...o.profile } : null,
     settings: { ...o.settings, ...n.settings },
     xp: Math.max(a.xp, b.xp),
@@ -229,6 +232,7 @@ export function mergeSaves(a: Save, b: Save, aNewer: boolean): Save {
     },
     review,
     placement: placement ? { ...placement } : null,
+    recent: (b.recent?.at ?? -Infinity) > (a.recent?.at ?? -Infinity) ? (b.recent ?? null) : (a.recent ?? null),
   };
 }
 
@@ -286,7 +290,7 @@ export function summarize(x: Explorer): ExplorerSummary {
     level: levelFor(s.xp).level,
     xp: s.xp,
     stars: prog.reduce((a, p) => a + p.stars, 0),
-    mastered: prog.filter((p) => p.stars >= 1).length,
+    mastered: prog.filter((p) => learnState(p) === 'mastered').length,
     badges: s.badges.length,
     bosses: Object.values(s.bosses).filter((b) => b.defeated).length,
     placed: !!s.placement,

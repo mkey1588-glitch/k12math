@@ -66,7 +66,7 @@ describe('reading a stored book', () => {
     expect(Object.keys(b.explorers).sort()).toEqual(['xaaaaaaaa', 'xbbbbbbbb']);
     expect(b.active).toBe('xbbbbbbbb');
     const s = b.explorers.xaaaaaaaa.save;
-    expect(s.v).toBe(2);
+    expect(s.v).toBe(3);
     expect(s.progress['k-add'].know).toBe(0.88); // seeded from 2 stars
     expect(s.progress['k-add'].rv).toBeDefined();
   });
@@ -284,6 +284,6 @@ describe('the picker', () => {
       progress: { 'k-add': prog({ stars: 3 }), 'k-sub': prog({ stars: 1 }), 'k-count': prog({ plays: 2 }) },
       placement: { at: 1, grade: 3, asked: 10, assumed: 4, level: 3 },
     });
-    expect(summarize(newExplorer(s, NOW, 'xaaaaaaaa'))).toEqual({ id: 'xaaaaaaaa', name: 'Robo', avatar: 1, grade: 3, level: 3, xp: 400, stars: 4, mastered: 2, badges: 2, bosses: 1, placed: true, at: NOW });
+    expect(summarize(newExplorer(s, NOW, 'xaaaaaaaa'))).toEqual({ id: 'xaaaaaaaa', name: 'Robo', avatar: 1, grade: 3, level: 3, xp: 400, stars: 4, mastered: 0, badges: 2, bosses: 1, placed: true, at: NOW });
   });
 });

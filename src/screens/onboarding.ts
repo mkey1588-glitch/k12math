@@ -7,7 +7,9 @@ import { NAME_MAX } from '../core/save';
 import { sfx } from '../core/audio';
 import { say } from '../core/speech';
 import { AVATARS, avatarSvg, mascotSvg } from '../ui/art';
-import { STAGES, stageForGrade, REALMS, LENS_INFO } from '../data/meta';
+import { STAGES, stageForGrade, REALMS, LENS_INFO, DOMAINS, gradeLabel } from '../data/meta';
+import { firstLesson, get, lessonReason, prereqsToReview } from '../graph/graph';
+import { reviewFirstBox } from '../ui/learning';
 import { mountPlacement } from './placement';
 import type { StageId } from '../data/types';
 
@@ -21,7 +23,7 @@ import type { StageId } from '../data/types';
 route(
   'onboarding',
   'dim',
-  (root) => {
+  (root, arg: { add?: boolean; lesson?: string } = {}) => {
     root.classList.add('onb');
     const others = explorers();
     beginExplorer();
@@ -159,22 +161,50 @@ route(
           sfx.click();
         };
         const how = (ic: string, t: string, d: string) => h('div', { class: 'rw-card', style: { alignItems: 'flex-start' } }, h('span', { class: 'ic', style: { fontSize: '1.6rem' }, 'aria-hidden': 'true' }, ic), h('div', null, h('b', null, t), h('div', { class: 'muted', style: { fontSize: '.88rem' } }, d)));
+        // One lesson to start with, why, and what is worth a look first (graph.ts: firstLesson). The
+        // profile was saved when the grade was chosen, so the pick goes by that grade and the placement.
+        // A link that named a lesson (?lesson=g3-fracline) features that lesson instead.
+        const asked = arg?.lesson ? get(arg.lesson) : undefined;
+        const pick = asked ? { concept: asked, reason: `You opened a link to this lesson. ${lessonReason(asked)}`, review: prereqsToReview(asked.id) } : firstLesson();
+        const featured = pick
+          ? h(
+              'div',
+              { class: 'first-lesson', style: { '--dom': DOMAINS[pick.concept.domain].color } },
+              h(
+                'div',
+                { class: 'row wrap', style: { gap: '6px' } },
+                h('span', { class: 'tag', style: { '--c': '#7c9cff' } }, gradeLabel(pick.concept.grade)),
+                h('span', { class: 'tag', style: { '--c': DOMAINS[pick.concept.domain].color } }, h('span', { 'aria-hidden': 'true' }, DOMAINS[pick.concept.domain].icon + ' '), DOMAINS[pick.concept.domain].short),
+                h('span', { class: 'tag avail-tag' }, h('span', { 'aria-hidden': 'true' }, '✓ '), 'Available now'),
+              ),
+              h('h3', { class: 'fl-title' }, pick.concept.title),
+              h('p', { class: 'fl-why' }, pick.reason),
+              reviewFirstBox(pick.concept.id, { open: (id) => finish({ lesson: id }), path: (id) => finish({ path: id }) }),
+              h('button', { class: 'btn btn-primary btn-lg fl-start', onclick: () => finish({ lesson: pick.concept.id }) }, `🚀 Start “${pick.concept.title}”`),
+            )
+          : null;
         card.append(
-          h('h2', null, 'How the Atlas works'),
+          h('h2', null, pick ? 'Your first lesson' : 'How the Atlas works'),
+          featured ?? '',
           h(
-            'div',
-            { class: 'col', style: { margin: '14px 0' } },
-            how('🌌', 'A galaxy of ideas', 'Kindergarten glows at the core and calculus at the rim. Each spiral arm is one strand of math. Lines show what each idea builds on.'),
-            how('🔭', 'Many ways to understand', `Every concept has lenses: ${Object.values(LENS_INFO).map((l) => l.icon + ' ' + l.label).join(' · ')}. They are ordered for how you learn best.`),
-            how('🎮', 'Quests, bosses & 3D', 'Play quests to earn stars and unlock new stars in the sky. Beat realm bosses and explore interactive animations and 3D models.'),
-            how('🧶', 'Big-idea threads', 'Follow one idea (equality, change, shape…) as it spirals from kindergarten to calculus.'),
+            'details',
+            { class: 'onb-how' },
+            h('summary', null, 'How the Atlas works'),
+            h(
+              'div',
+              { class: 'col', style: { margin: '10px 0' } },
+              how('🌌', 'A galaxy of ideas', 'Kindergarten glows at the core and calculus at the rim. Each spiral arm is one strand of math. Lines show what each idea builds on.'),
+              how('🔭', 'Many ways to understand', `Every concept has lenses: ${Object.values(LENS_INFO).map((l) => l.icon + ' ' + l.label).join(' · ')}. They are ordered for how you learn best.`),
+              how('🎮', 'Quests, bosses & 3D', 'Play quests to earn stars and unlock new stars in the sky. A concept is mastered when you get it right on your own, and again in a review a day or more later.'),
+              how('🧶', 'Big-idea threads', 'Follow one idea (equality, change, shape…) as it spirals from kindergarten to calculus.'),
+            ),
           ),
           h('div', { class: 'toggle-row' }, h('div', null, h('b', { id: 'onb-free' }, 'Free roam'), h('small', { id: 'onb-free-d' }, 'Unlock every concept now (for teachers, parents and the curious)')), free),
           h(
             'div',
             { class: 'onb-foot' },
             h('button', { class: 'btn', onclick: () => ((step = 2), render()) }, '← Back'),
-            h('button', { class: 'btn btn-primary btn-lg', onclick: finish }, '🚀 Enter the Atlas'),
+            h('button', { class: pick ? 'btn btn-lg' : 'btn btn-primary btn-lg', onclick: () => finish() }, '🌌 Enter the Atlas'),
           ),
         );
       }
@@ -215,10 +245,13 @@ route(
       persist();
     }
 
-    function finish() {
+    /** Leave onboarding: into the featured lesson, to its full path in the Atlas, or to the Atlas. */
+    function finish(to: { lesson?: string; path?: string } = {}) {
       sfx.select();
       commitProfile();
-      go('atlas', { tutorial: true });
+      if (to.lesson) go('lesson', to.lesson);
+      else if (to.path) go('atlas', { focus: to.path, path: to.path });
+      else go('atlas', { tutorial: true });
     }
 
     render(false);

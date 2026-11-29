@@ -6,7 +6,7 @@ import 'katex/dist/katex.min.css';
 import './styles/main.css';
 
 import { $ } from './core/dom';
-import { load, save, bus, learnerStage, connectCloud, flushSaves, onStorageEvent, refreshFromCloud, bookSnapshot, storageStatus, syncNow } from './core/state';
+import { load, save, bus, learnerStage, connectCloud, flushSaves, onStorageEvent, refreshFromCloud, bookSnapshot, storageStatus, syncNow, explorers, useExplorer } from './core/state';
 import { sfx } from './core/audio';
 import { initFx, confetti } from './core/fx';
 import { toast } from './ui/overlay';
@@ -16,7 +16,8 @@ import { onGalaxyMode, go } from './app';
 import { Galaxy } from './scenes/galaxy';
 import { world } from './world';
 import { badgeInfo } from './game/progression';
-import { validateGraph, ALL } from './graph/graph';
+import { validateGraph, ALL, get } from './graph/graph';
+import { orbitPlan } from './game/mastery';
 
 import './screens/title';
 import './screens/onboarding';
@@ -87,5 +88,23 @@ if (import.meta.env.DEV) {
   import('./dev/playtest');
 }
 
-go('title');
+/**
+ * Entry points for links and tests. `?lesson=<concept id>` opens that lesson
+ * as whoever played last (someone new sets up an explorer first, and gets it
+ * as their featured first lesson); `?review` opens the Review Orbit when
+ * reviews are due. Anything else starts at the title screen.
+ */
+function start() {
+  const q = new URLSearchParams(location.search);
+  const lesson = q.get('lesson');
+  const last = explorers()[0];
+  if (lesson && get(lesson)) {
+    if (last && useExplorer(last.id)) go('lesson', lesson);
+    else go('onboarding', { lesson });
+    return;
+  }
+  if (q.has('review') && last && useExplorer(last.id)) return go(orbitPlan().length ? 'review' : 'atlas');
+  go('title');
+}
+start();
 void connectCloud();

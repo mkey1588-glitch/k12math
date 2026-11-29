@@ -10,6 +10,7 @@ import { DOMAINS, STAGES } from '../data/meta';
 import { badgeInfo, type RunOutcome } from '../game/progression';
 import { conceptChip } from './atlas';
 import { world } from '../world';
+import { learnSentence, learnTag } from '../ui/learning';
 
 route('results', 'dim', (root, a: { id: string; mode: 'quest' | 'blitz'; outcome: RunOutcome; correct: number; answered: number; total: number; failed: boolean; bestCombo: number; score: number }) => {
   const c = get(a.id)!;
@@ -35,6 +36,8 @@ route('results', 'dim', (root, a: { id: string; mode: 'quest' | 'blitz'; outcome
     h('h1', null, title),
     a.mode === 'quest' ? h('div', { class: 'big-stars', role: 'img', 'aria-label': `${o.stars} of 3 stars` }, ...starEls) : h('div', { style: { fontSize: '4rem', margin: '16px 0' }, 'aria-hidden': 'true' }, '⚡'),
     h('p', { class: 'muted' }, sub),
+    // Stars are how the quest went; the learning record is what the answers showed.
+    h('div', { class: 'res-learn' }, learnTag(c.id), h('div', { class: 'muted', style: { fontSize: '.88rem' } }, learnSentence(c.id))),
     h(
       'div',
       { class: 'res-stats' },

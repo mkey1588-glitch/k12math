@@ -31,6 +31,12 @@ export interface AnswerCtx {
   big: boolean;
   /** Called after every change the learner makes. */
   change(state: WidgetState): void;
+  /**
+   * A guided correction: what to make visible (a misconception id the widget
+   * knows, such as the clock's 'clock-hands-swap') and the learner's first
+   * try, drawn faintly beside the live answer.
+   */
+  guide?: { focus?: string | null; ghost?: WidgetState };
 }
 
 export interface WidgetCtx {

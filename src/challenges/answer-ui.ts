@@ -16,7 +16,7 @@ import { exprPad } from './expr-input';
 import { graphPad } from './graphpad';
 import { mountAnswerWidget } from '../widgets';
 import { startWidget, specOf, type WidgetState } from '../widgets/answers';
-import type { AnswerHandle } from '../widgets/kit';
+import type { AnswerCtx, AnswerHandle } from '../widgets/kit';
 import type { MisconceptionId } from '../data/misconceptions';
 import type { OrderProblem, StageId, WidgetProblem } from '../data/types';
 
@@ -47,6 +47,8 @@ export interface PadOpts {
   changed(): void;
   /** Submit (Enter in the expression box). */
   submit(): void;
+  /** A guided correction: what the widget should make visible, and the learner's first try. */
+  guide?: { focus?: string | null; ghost?: unknown };
 }
 
 export interface DoView {
@@ -69,7 +71,18 @@ export function padHelp(p: DoProblem, big: boolean): string {
   }
 }
 
-export function mountDo(p: DoProblem, o: { stage: StageId; color: string; onDone: (v: { ok: boolean; mis?: MisconceptionId }) => void }): DoView {
+export function mountDo(
+  p: DoProblem,
+  o: {
+    stage: StageId;
+    color: string;
+    onDone: (v: { ok: boolean; mis?: MisconceptionId; state: unknown }) => void;
+    /** A guided correction: extra help in the widget. */
+    guide?: { focus?: string | null; ghost?: unknown };
+    /** A guided try that missed: return true to keep the pad open for another try. */
+    again?: (v: { ok: boolean; mis?: MisconceptionId; state: unknown }) => boolean;
+  },
+): DoView {
   const big = o.stage === 1;
   const wrap = h('div', { class: `do do-${p.kind}${big ? ' do-big' : ''}`, style: { '--dom': o.color } });
   const msg = h('div', { class: 'do-msg', role: 'status', 'aria-live': 'polite' });
@@ -85,6 +98,7 @@ export function mountDo(p: DoProblem, o: { stage: StageId; color: string; onDone
       msg.textContent = '';
     },
     submit: () => submit(),
+    guide: o.guide,
   };
   const pad = makePad(p, opts);
   check.disabled = !pad.alwaysReady;
@@ -105,12 +119,23 @@ export function mountDo(p: DoProblem, o: { stage: StageId; color: string; onDone
       pad.focus?.();
       return;
     }
+    const given = { ...v, state: pad.get() };
+    if (!v.ok && o.again?.(given)) {
+      // A guided try that missed: the pad stays as the learner left it, open for another try.
+      wrap.classList.remove('shake');
+      void wrap.offsetWidth;
+      wrap.classList.add('shake');
+      sfx.wrong();
+      check.disabled = true;
+      pad.focus?.();
+      return;
+    }
     done = true;
     check.disabled = true;
     pad.lock();
     wrap.classList.add(v.ok ? 'right' : 'wrong');
     pad.reveal?.(v.ok);
-    o.onDone(v);
+    o.onDone(given);
   }
   check.onclick = submit;
 
@@ -161,7 +186,7 @@ function widgetPad(p: WidgetProblem, o: PadOpts): Pad<WidgetState> {
   let pending: WidgetState | null = null;
   let locked = false;
   let gone = false;
-  const ready = mountAnswerWidget(el, p.task, { stage: o.stage, color: o.color, answer: { big: o.big, change: () => o.changed() } })
+  const ready = mountAnswerWidget(el, p.task, { stage: o.stage, color: o.color, answer: { big: o.big, change: () => o.changed(), guide: o.guide as AnswerCtx['guide'] } })
     .then((hd) => {
       if (gone) return hd.destroy();
       handle = hd;

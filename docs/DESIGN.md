@@ -165,9 +165,10 @@ Atlas (choose a star) → Lesson (lenses + interactives) → Quest (practice) �
 
 ### 4.3 Progression
 
-- **XP**: 10 per correct answer × level multiplier (1, 1.25, 1.5) + 2 per best-combo step + 25 per new star + 20 for a first mastery; bosses give 12 per correct answer + 150 for a win + 200 for a first win; the Review Orbit gives 8 per correct answer. The placement check gives no XP. Level *n* needs 60·(n−1)·n total XP.
+- **XP**: 10 per correct answer × level multiplier (1, 1.25, 1.5) + 2 per best-combo step + 25 per new star + 20 for a concept's first star; bosses give 12 per correct answer + 150 for a win + 200 for a first win; the Review Orbit gives 8 per correct answer. The placement check gives no XP. Level *n* needs 60·(n−1)·n total XP.
 - **15 badges**: First Steps, Triple Star, On Fire (10× combo), Many Ways (every lens of a concept), Explorer (25 concepts visited), Bridge Builder, Thread Weaver, Realm Keeper, Boss Breaker, Flawless, Lightning (20 in Blitz), Polymath (all nine strands), Centurion (100 correct), Scholar (50 mastered), Summit (a calculus concept).
 - **Free Roam** (profile setting) opens every concept and boss for teachers, parents and curious learners.
+- **Stars are game performance, mastery is evidence.** Stars and XP measure how a quest went and drive unlocks, bosses and badges. Course mastery is a separate learning record for each concept, built only from answers: new, learning, practiced (at least 3 right on its own, estimate ≥ 0.85), and mastered (practiced, then right on its own in a review a day or more later). A 4 out of 6 quest earns a star and stays learning. See [MASTERY.md](MASTERY.md) for the transitions, what each screen reads, save migration and the correction loop.
 
 ### 4.4 Feel
 

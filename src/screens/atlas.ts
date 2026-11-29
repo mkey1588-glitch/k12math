@@ -8,19 +8,20 @@ import { say } from '../core/speech';
 import { save, stars, persist, bus } from '../core/state';
 import { hud } from '../ui/hud';
 import { mascotSvg, ringSvg, starsHtml } from '../ui/art';
-import { ALL, get, status, dependents, related, threadsOf, pathTo, recommendations, repairSteps, gradeProgress, byDomain, byGrade, missingPrereqs, mastered, assumed, ancestors } from '../graph/graph';
+import { ALL, get, status, dependents, related, threadsOf, pathTo, recommendations, repairSteps, gradeProgress, byDomain, byGrade, missingPrereqs, earned, assumed, ancestors, learnStateOf } from '../graph/graph';
 import { DOMAINS, DOMAIN_ORDER, REALMS, gradeLabel, gradeShort } from '../data/meta';
 import { THREADS } from '../data/threads';
 import { bossReady, bossDefeated } from '../game/progression';
 import { isFading, fadingStars, orbitPlan, starGlow } from '../game/mastery';
 import type { DomainId } from '../data/types';
 import { md1 } from '../core/markup';
+import { learnSentence, learnTag, reviewFirstBox } from '../ui/learning';
 
 /** The star mark for a concept: ★ earned (dim when fading), ☆ assumed known, 🔒 locked. */
 export function statusMark(id: string): HTMLElement | string | null {
   const st = status(id);
   const mark = (cls: string, title: string, glyph: string) => h('span', { class: cls, title }, h('span', { 'aria-hidden': 'true' }, glyph), h('span', { class: 'sr-only' }, ` (${title.toLowerCase()})`));
-  if (st === 'mastered') return mark('mark-star' + (isFading(id) ? ' fading' : ''), isFading(id) ? 'Earned, fading: review it' : 'Earned', '★');
+  if (st === 'earned') return mark('mark-star' + (isFading(id) ? ' fading' : ''), isFading(id) ? 'Earned, fading: review it' : 'Earned', '★');
   if (st === 'assumed') return mark('mark-assumed', 'Assumed known from your placement check', '☆');
   return st === 'locked' ? mark('mark-lock', 'Locked', '🔒') : null;
 }
@@ -164,7 +165,7 @@ route(
               'span',
               { class: 'realm-txt' },
               h('span', { class: 'nm' }, r.title, isMine ? h('span', { 'aria-hidden': 'true' }, ' 📍') : null, isMine ? h('span', { class: 'sr-only' }, ' (your grade)') : null),
-              h('span', { class: 'sub' }, `${r.name} · ${p.done}/${p.total} mastered${p.assumed ? ` · ${p.assumed} ☆` : ''}`),
+              h('span', { class: 'sub' }, `${r.name} · ${p.done}/${p.total} ★ earned${p.assumed ? ` · ${p.assumed} ☆` : ''}`),
             ),
           );
           const row = h('div', { class: 'realm-item' + (open ? ' on' : '') }, main, bossBtn);
@@ -181,7 +182,7 @@ route(
         for (const d of DOMAIN_ORDER) {
           const dom = DOMAINS[d];
           const n = byDomain(d).length;
-          const m = byDomain(d).filter((c) => mastered(c.id)).length;
+          const m = byDomain(d).filter((c) => earned(c.id)).length;
           body.appendChild(
             h(
               'button',
@@ -202,14 +203,14 @@ route(
               },
               h('span', { class: 'sw', 'aria-hidden': 'true' }),
               h('span', { class: 'dom-txt' }, h('span', { class: 'dom-nm' }, h('span', { 'aria-hidden': 'true' }, dom.icon + ' '), dom.name), h('span', { class: 'faint dom-desc' }, dom.desc)),
-              h('span', { class: 'cnt' }, `${m}/${n}`, h('span', { class: 'sr-only' }, ' mastered')),
+              h('span', { class: 'cnt' }, `${m}/${n}`, h('span', { class: 'sr-only' }, ' earned')),
             ),
           );
         }
       } else {
         body.appendChild(h('h2', { class: 'side-h' }, 'Big ideas that spiral K → 12'));
         for (const t of THREADS) {
-          const done = t.steps.filter((s) => mastered(s)).length;
+          const done = t.steps.filter((s) => earned(s)).length;
           body.appendChild(
             h(
               'button',
@@ -230,7 +231,7 @@ route(
               },
               h('span', { class: 'ic', 'aria-hidden': 'true' }, t.icon),
               h('span', { class: 'thread-txt' }, h('span', { class: 'thread-nm' }, t.name), h('span', { class: 'desc' }, t.desc)),
-              h('span', { class: 'cnt' }, `${done}/${t.steps.length}`, h('span', { class: 'sr-only' }, ' mastered')),
+              h('span', { class: 'cnt' }, `${done}/${t.steps.length}`, h('span', { class: 'sr-only' }, ' earned')),
             ),
           );
         }
@@ -281,16 +282,16 @@ route(
       const missing = missingPrereqs(id);
       const chips = (ids: string[]) => h('div', { class: 'chips' }, ...ids.map((x) => conceptChip(x, (y) => select(y))));
       const path = pathTo(id);
-      const fading = st === 'mastered' && isFading(id);
+      const fading = st === 'earned' && isFading(id);
       const skipped = [...ancestors(id)].filter((a) => assumed(a)).length;
       const myGrade = save().profile?.grade ?? 0;
       // Without a placement check, a path can start far below the learner's grade: offer the check.
       const offerPlacement = !save().placement && path.some((pid) => get(pid)!.grade < myGrade - 1);
       const statusText =
-        st === 'mastered'
+        st === 'earned'
           ? fading
-            ? 'Mastered · fading: a quick review brings it back'
-            : 'Mastered'
+            ? 'Star earned · fading: a quick review brings it back'
+            : 'Star earned'
           : st === 'assumed'
             ? 'Assumed known from your placement check'
             : st === 'available'
@@ -312,6 +313,8 @@ route(
           st === 'assumed' ? null : h('span', { class: 'sr-only' }, `${stars(id)} of 3 stars. `),
           statusText,
         ),
+        learnStateOf(id) !== 'new' ? h('div', { class: 'learn-line' }, learnTag(id), h('span', { class: 'faint' }, ' ' + learnSentence(id))) : null,
+        st !== 'earned' ? reviewFirstBox(id, { open: (x) => select(x, true, true), path: (x) => (g.showPath(pathTo(x)), card?.remove(), (card = showConceptCard(x, true)), focusOn(card.querySelector('.path-list h3') ?? card.querySelector('h2'))) }) : null,
         h('p', { class: 'sum', html: md1(c.summary) }),
         h('div', { class: 'big-idea', html: '💡 ' + md1(c.bigIdea) }),
         fading && orbitPlan().length ? h('button', { class: 'btn btn-sm btn-gold', onclick: () => (sfx.select(), go('review')) }, '🪐 Review it in the Review Orbit') : null,
@@ -354,7 +357,7 @@ route(
         h(
           'div',
           { class: 'col', style: { marginTop: '6px' } },
-          h('button', { class: 'btn btn-primary', onclick: () => openLesson(id) }, st === 'locked' ? '👀 Peek inside' : st === 'mastered' ? '🔁 Revisit lesson' : st === 'assumed' ? '⭐ Earn its stars' : '🚀 Begin quest'),
+          h('button', { class: 'btn btn-primary', onclick: () => openLesson(id) }, st === 'locked' ? '👀 Peek inside' : st === 'earned' ? '🔁 Revisit lesson' : st === 'assumed' ? '⭐ Earn its stars' : '🚀 Begin quest'),
           path.length > 1 && !pathMode
             ? h('button', { class: 'btn btn-sm', onclick: () => (sfx.click(), g.showPath(path), card?.remove(), (card = showConceptCard(id, true)), focusOn(card.querySelector('.path-list h3'))) }, `🧭 Show my path here (${path.length} steps)`)
             : null,
@@ -403,7 +406,7 @@ route(
               { style: { marginBottom: '6px' } },
               h('a', { href: '#', onclick: (e: Event) => (e.preventDefault(), select(sid, true, true)) }, c.title),
               h('span', { class: 'faint', style: { fontSize: '.82rem' } }, ` · ${gradeLabel(c.grade)} `),
-              mastered(sid) || assumed(sid) ? statusMark(sid) : null,
+              earned(sid) || assumed(sid) ? statusMark(sid) : null,
             );
           }),
         ),
@@ -420,7 +423,25 @@ route(
       const repair = new Map(repairSteps().map((r) => [r.id, r.for]));
       const plan = orbitPlan();
       const fading = fadingStars().length;
-      recsLabel.style.display = list.length || plan.length ? '' : 'none';
+      const recent = save().recent;
+      const resume = recent && get(recent.id) ? recent : null;
+      recsLabel.style.display = list.length || plan.length || resume ? '' : 'none';
+      if (resume) {
+        // After a reload (or any return): pick up the lesson opened last.
+        const rc = get(resume.id)!;
+        recs.appendChild(
+          h(
+            'div',
+            { role: 'listitem', class: 'rec-li' },
+            h(
+              'button',
+              { type: 'button', class: 'rec panel resume-rec', style: { '--c': DOMAINS[rc.domain].color }, onclick: () => (sfx.select(), go('lesson', rc.id)) },
+              h('span', { class: 't' }, h('span', { 'aria-hidden': 'true' }, '↩ '), `Resume: ${rc.title}`),
+              h('span', { class: 's' }, resume.kind === 'quest' ? 'Your last quest · start it again from the lesson' : 'The lesson you opened last'),
+            ),
+          ),
+        );
+      }
       if (plan.length) {
         // The daily Review Orbit leads the row whenever stars are fading (and today's cap allows).
         recs.appendChild(
@@ -431,7 +452,7 @@ route(
               'button',
               { type: 'button', class: 'rec panel review-rec', style: { '--c': '#fcd34d' }, onclick: () => (sfx.select(), go('review')) },
               h('span', { class: 't' }, h('span', { 'aria-hidden': 'true' }, '🪐 '), 'Review Orbit'),
-              h('span', { class: 's' }, `${fading} star${fading === 1 ? '' : 's'} fading · ${plan.length} questions`),
+              h('span', { class: 's' }, `${fading} review${fading === 1 ? '' : 's'} due · ${plan.length} questions`),
             ),
           ),
         );
@@ -582,7 +603,15 @@ route(
     renderRecs();
     if (arg?.focus) setTimeout(() => select(arg.focus!), 250);
     else g.overview();
-    if (arg?.path) setTimeout(() => g.showPath(pathTo(arg.path!)), 400);
+    if (arg?.path) {
+      // "See the full path": the path lights up in the galaxy, and the card lists it step by step.
+      setTimeout(() => {
+        g.showPath(pathTo(arg.path!));
+        card?.remove();
+        card = showConceptCard(arg.path!, true);
+        focusOn(card.querySelector('.path-list h3') ?? card.querySelector('h2'));
+      }, 400);
+    }
     if (arg?.tutorial || !save().stats.answered) setTimeout(tutorial, 900);
     if (innerWidth < 640) setSide(false);
     sfx.setMood('calm');

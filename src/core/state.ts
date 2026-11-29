@@ -562,6 +562,12 @@ export function peekProg(id: string): ConceptProgress | undefined {
   return S.progress[id];
 }
 
+/** Remember the lesson or quest just opened, to offer it again after a reload. */
+export function noteRecent(id: string, kind: 'lesson' | 'quest', now = Date.now()) {
+  S.recent = { id, at: now, kind };
+  persist();
+}
+
 export function stars(id: string): number {
   return S.progress[id]?.stars ?? 0;
 }

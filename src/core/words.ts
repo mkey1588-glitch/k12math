@@ -243,3 +243,27 @@ function tidy(s: string): string {
     .replace(/([(\[])\s+/g, '$1')
     .trim();
 }
+
+/* ------------------------------ numbers and fractions as words ------------------------------ */
+
+const ONES = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+
+/** A whole number in words up to 99 ("twenty-four"); larger numbers stay as digits. */
+export function numberWord(n: number): string {
+  if (!Number.isInteger(n)) return String(n);
+  if (n < 0) return `negative ${numberWord(-n)}`;
+  if (n < 20) return ONES[n];
+  if (n < 100) return TENS[Math.floor(n / 10)] + (n % 10 ? `-${ONES[n % 10]}` : '');
+  return String(n);
+}
+
+/**
+ * A fraction's accessible name: "one over four", the way it is written. A
+ * fraction that is a whole number says so too: "four over four, which is one".
+ */
+export function fractionName(n: number, d: number): string {
+  if (d === 1) return numberWord(n);
+  const base = `${numberWord(n)} over ${numberWord(d)}`;
+  return n !== 0 && n % d === 0 ? `${base}, which is ${numberWord(n / d)}` : n === 0 ? 'zero' : base;
+}
