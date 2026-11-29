@@ -12,12 +12,18 @@ import { defineConfig, devices } from '@playwright/test';
  * editing files during a run cannot reload a page mid-test.
  */
 const PORT = Number(process.env.E2E_PORT ?? 5299);
+/**
+ * GitHub's CI runners draw the WebGL scenes in software about 2.5 times slower
+ * than a laptop (up to 5 times in the longest specs), so on CI every timeout
+ * is 2.5 times longer instead of failing tests that are only slow there.
+ */
+const slow = process.env.CI ? 2.5 : 1;
 const chrome = devices['Desktop Chrome'];
 
 export default defineConfig({
   testDir: 'e2e',
-  timeout: 120_000,
-  expect: { timeout: 15_000 },
+  timeout: 120_000 * slow,
+  expect: { timeout: 15_000 * slow },
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
@@ -25,7 +31,7 @@ export default defineConfig({
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
     baseURL: `http://localhost:${PORT}`,
-    actionTimeout: 30_000,
+    actionTimeout: 30_000 * slow,
     reducedMotion: 'reduce',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
