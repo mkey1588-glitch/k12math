@@ -276,7 +276,6 @@ test.describe('answer by doing', () => {
     cur = await nextProblem(page);
     const { a, h, k } = cur.p.task;
     const cv = page.locator('.gp-canvas canvas');
-    await cv.focus();
     const live = page.locator('.gp [aria-live]');
     const at = async () => (/vertex \((-?\d+), (-?\d+)\) through \((-?\d+), (-?\d+)\)/.exec((await live.textContent()) ?? '') ?? []).slice(1).map(Number);
     const moveTo = async (i: 0 | 2, x: number, y: number) => {
@@ -285,7 +284,12 @@ test.describe('answer by doing', () => {
       for (let s = 0; s < Math.abs(y - p[i + 1]); s++) await page.keyboard.press(y > p[i + 1] ? 'ArrowUp' : 'ArrowDown');
     };
     // The readout fills in once the pad is ready (later on slow CI runners): only then can the moves be counted from it.
+    await settle(page);
     await expect(live).toContainText(/vertex \(-?\d+, -?\d+\) through \(-?\d+, -?\d+\)/);
+    // A new question takes focus as it comes in (its text, 60 ms after it is drawn, later on a busy runner):
+    // focus the graph only once the card has settled, and make sure it kept focus before using the keys.
+    await cv.focus();
+    await expect(cv).toBeFocused();
     const dx = a === 0.5 ? 2 : 1;
     // Move the second point first, out of the vertex's way, then the vertex.
     await page.keyboard.press('Space');

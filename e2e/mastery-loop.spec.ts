@@ -17,6 +17,11 @@ import { test, expect, seed, nextProblem, answer, readSave, playQuest, finishCor
 
 const once = (name: string) => test.skip(name !== 'desktop', 'one size is enough for this flow');
 
+/** A new quest question takes focus as it comes in (its text, 60 ms after it is drawn): wait for that before using the keys. */
+async function questionFocused(page: Page) {
+  await expect(page.locator('.prob-card .prob-q').first()).toBeFocused();
+}
+
 async function tabTo(page: Page, selector: string, max = 40) {
   for (let i = 0; i < max; i++) {
     if (await page.evaluate((sel) => !!document.activeElement?.matches(sel), selector)) return;
@@ -145,6 +150,7 @@ test.describe('the correction loop', () => {
     const first = await nextProblem(page);
     const d = first.p.denom!;
     const n = Math.round(first.p.answer * d);
+    await questionFocused(page);
     await tabTo(page, '.prob-card .place-wrap canvas');
     // The keys are explained under the line, and the first press lands one jump from 0.
     await expect(page.locator('.place-help')).toContainText('the first press lands one jump from 0');
@@ -201,6 +207,7 @@ test.describe('the correction loop', () => {
       first = await nextProblem(page, first.seq);
     }
     test.skip(Math.round(first.p.answer * first.p.denom!) < 2, 'no fraction with a top of 2 or more came up');
+    await questionFocused(page);
     await tabTo(page, '.prob-card .place-wrap canvas');
     await page.keyboard.press('Home');
     await page.keyboard.press('Enter');
@@ -244,6 +251,7 @@ test.describe('the correction loop', () => {
     const first = await nextProblem(page);
     const n = Math.round(first.p.answer * first.p.denom!);
     const line = page.locator('.prob-card .place-wrap canvas');
+    await questionFocused(page);
     await tabTo(page, '.prob-card .place-wrap canvas');
     for (let i = 0; i < n; i++) await page.keyboard.press('ArrowRight');
     // Enter held down: the first press checks, the repeats press nothing (not even Next).
