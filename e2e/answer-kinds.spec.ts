@@ -77,7 +77,10 @@ async function check(page: Page, o: { ok: boolean; mis?: string | null } = { ok:
 
 async function nextQuestion(page: Page, seq: number) {
   await page.locator('.feedback .btn-primary').click();
-  return nextProblem(page, seq);
+  const next = await nextProblem(page, seq);
+  // The new card animates in and its pad gets ready first; keys or taps sent sooner can be lost on a slow runner.
+  await settle(page);
+  return next;
 }
 
 /** Pixel position of a grid point on the graph pad (mirrors Plot.fit: equal scale, pad 8, 0.6 margin). */
@@ -166,9 +169,11 @@ test.describe('answer by doing', () => {
     cur = await nextQuestion(page, cur.seq);
     const w = cur.p.wrong![0];
     const wrongT = (w.v.h % 12) * 60 + w.v.m;
-    await page.locator('.aw-clock canvas').focus();
+    await expect.poll(value).toBe(0); // the new clock starts at 12:00
+    await cv.focus();
     for (let i = 0; i < Math.floor(wrongT / 60); i++) await page.keyboard.press('PageUp');
     for (let i = 0; i < (wrongT % 60) / 5; i++) await page.keyboard.press('ArrowRight');
+    await expect.poll(value).toBe(wrongT);
     await check(page, { ok: false, mis: w.mis });
   });
 
