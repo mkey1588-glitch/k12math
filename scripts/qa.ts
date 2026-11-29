@@ -33,6 +33,7 @@ import { MISCONCEPTIONS, misconception } from '../src/data/misconceptions';
 import { Rng } from '../src/core/rng';
 import { fmt } from '../src/core/frac';
 import { useRng } from '../src/challenges/problem';
+import { DIAGNOSED_ON_LINE } from '../src/challenges/diagnose';
 import { gradeExpr, isDo, solution, startInput, checkGraph, checkOrder, solveGraph, showAnswer, type DoProblem, type GraphState } from '../src/challenges/check';
 import { checkWidget, solveWidget, startWidget, widgetLimits, SPECS } from '../src/widgets/answers';
 import { formProblem, samplePoints, toTex, tryParse, varsOf } from '../src/core/algebra';
@@ -360,6 +361,8 @@ for (const c of CONCEPTS) {
   }
 }
 badTags.forEach(err);
+// Number-line misconceptions are found from where the marker landed (challenges/diagnose.ts), not from tags.
+for (const id of DIAGNOSED_ON_LINE) usedTags.add(id);
 for (const m of MISCONCEPTIONS) if (!usedTags.has(m.id)) warn(`misconception ${m.id}: no generator tags a distractor with it`);
 
 const pct = (a: number, b: number) => (b ? `${((100 * a) / b).toFixed(1)}%` : '–');

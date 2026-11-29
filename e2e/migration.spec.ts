@@ -39,7 +39,7 @@ test('a version 1 save from before profiles loads with everything intact', async
   const book = await readBook(page);
   expect(Object.keys(book.explorers)).toEqual([book.active]);
   const s = book.explorers[book.active].save;
-  expect(s.v).toBe(2);
+  expect(s.v).toBe(3);
   expect(s.profile).toEqual(v1.profile);
   // Its settings are kept; the display options (milestone 3) start automatic.
   expect(s.settings).toEqual({ ...v1.settings, graphics: 'auto', readable: false, contrast: 'auto' });
@@ -92,9 +92,16 @@ test('a version 2 save keeps its placement, mastery estimates and review schedul
   expect(s.placement).toEqual(v2.placement);
   expect(s.review).toEqual(v2.review);
   expect(s.profile).toEqual(v2.profile);
-  for (const [id, p] of Object.entries(v2.progress)) expect(s.progress[id], id).toEqual(p);
+  // Everything is kept as it was. A played concept also gets a learning record from before records were kept
+  // (version 3, docs/MASTERY.md): 3 stars at 0.97 is practiced, and its schedule went past the step its stars
+  // started at (a review passed when due), so it counts as mastered, confirmed at that review.
+  for (const [id, p] of Object.entries(v2.progress)) expect(s.progress[id], id).toMatchObject(p);
+  expect(s.progress['k-add'].ev).toMatchObject({ legacy: true, solo: 0, practicedAt: 0, confirmedAt: now - 3 * DAY });
+  expect(s.progress['k-count'].ev).toBeUndefined(); // assumed known, never played: no record
   // The profile still reports the placement check.
   await page.locator('.player-chip').click();
   await expect(page.locator('.placement-panel')).toContainText('12 questions');
   await expect(page.locator('.placement-panel')).toContainText('2 ideas assumed known');
+  // And its learning record lists the earlier progress as mastered.
+  await expect(page.locator('.learn-record details[data-state="mastered"] [data-id="k-add"]')).toContainText('earlier progress');
 });

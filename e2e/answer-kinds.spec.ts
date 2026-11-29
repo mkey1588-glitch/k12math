@@ -6,7 +6,7 @@
  * misconception note. The last tests run hands-on problems through a boss
  * fight, the Review Orbit and the placement check.
  */
-import { test, expect, seed, continueToAtlas, openLesson, nextProblem, answer, readSave, expectNoSideScroll, recordSpeech, spoken, playedAgo, playPlacement, type Page, type LiveProblem } from './fixtures';
+import { test, expect, seed, continueToAtlas, openLesson, nextProblem, answer, readSave, finishCorrection, expectNoSideScroll, recordSpeech, spoken, playedAgo, playPlacement, type Page, type LiveProblem } from './fixtures';
 import type { Locator } from '@playwright/test';
 
 type Pt = { x: number; y: number };
@@ -66,12 +66,13 @@ async function center(l: Locator): Promise<Pt> {
 
 /** Check the answer on screen and expect the feedback panel to say right (or wrong with a note). */
 async function check(page: Page, o: { ok: boolean; mis?: string | null } = { ok: true }) {
-  await page.locator('.prob-card .do-check').click();
-  const fb = page.locator('.feedback');
+  await page.locator('.prob-card .do-check').last().click();
+  const fb = page.locator('.feedback').first();
   await expect(fb).toBeVisible();
   await expect(fb).toHaveClass(o.ok ? /\bok\b/ : /\bno\b/);
-  if (o.mis) await expect(fb.locator(`.mis-note[data-mis="${o.mis}"]`)).toBeVisible();
-  await expect(fb.locator('.explain')).toBeVisible();
+  if (o.mis) await expect(fb.locator(`.mis-note[data-mis="${o.mis}"]`).first()).toBeVisible();
+  // A clock set wrong starts the correction loop, whose worked steps come with its follow-up.
+  if (!(await fb.evaluate((el) => el.classList.contains('correction')))) await expect(fb.locator('.explain')).toBeVisible();
   await expectNoSideScroll(page, 'feedback');
 }
 
@@ -175,6 +176,10 @@ test.describe('answer by doing', () => {
     for (let i = 0; i < (wrongT % 60) / 5; i++) await page.keyboard.press('ArrowRight');
     await expect.poll(value).toBe(wrongT);
     await check(page, { ok: false, mis: w.mis });
+    // The clock stays as it was set, and the learner fixes it with a guided clock, then sets one like it alone.
+    await expect(page.locator('.cx-first')).toContainText('Your clock shows');
+    // Then the quest goes on with its next question.
+    await nextProblem(page, await finishCorrection(page));
   });
 
   test('widget: 3D base-ten blocks are built with the buttons', async ({ page, isMobile }) => {

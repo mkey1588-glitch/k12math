@@ -1,11 +1,11 @@
 /** Quest & Blitz: adaptive game-based challenge runs. */
 import { h, clear } from '../core/dom';
 import { route, go } from '../app';
-import { announce, dialogOpen, focusOn } from '../ui/a11y';
+import { announce, dialogOpen, focusOn, noRepeat } from '../ui/a11y';
 import { md } from '../core/markup';
 import { sfx } from '../core/audio';
 import { say, hush } from '../core/speech';
-import { learnerStage, stars, save } from '../core/state';
+import { learnerStage, stars, save, noteRecent } from '../core/state';
 import { confetti, sparksAt, floatText, shake } from '../core/fx';
 import { Rng } from '../core/rng';
 import { hud } from '../ui/hud';
@@ -16,6 +16,7 @@ import { DOMAINS, STAGES, LENS_INFO } from '../data/meta';
 import { useRng } from '../challenges/problem';
 import { renderProblem, answerText, answerHtml, problemKey, spokenPrompt, type ProblemView, type Given } from '../challenges/render';
 import { misconceptionFor, misNote, explainBlock, answerReveal } from '../challenges/feedback';
+import { loopKind, runCorrection } from '../challenges/correction';
 import { timeFactor } from '../challenges/check';
 import { recordRun } from '../game/progression';
 import { recordProblem } from '../game/mastery';
@@ -85,6 +86,8 @@ route('challenge', 'dim', (root, arg: { id: string; mode: 'quest' | 'blitz' }) =
   let score = 0;
   let streak = 0;
   let view: ProblemView | null = null;
+  /** The correction loop after a wrong hands-on answer, while it runs. */
+  let loop: { destroy(): void } | null = null;
   let qStart = 0;
   let blitzEnd = 0;
   let timer = 0;
@@ -148,6 +151,8 @@ route('challenge', 'dim', (root, arg: { id: string; mode: 'quest' | 'blitz' }) =
     if (!blitz && (idx >= total || hearts <= 0)) return end();
     clear(stageArea);
     view?.destroy();
+    loop?.destroy();
+    loop = null;
     hinted = false;
     const p = makeProblem(c, rng, level, seen, { fast: blitz });
     curFactor = timeFactor(p);
@@ -178,7 +183,7 @@ route('challenge', 'dim', (root, arg: { id: string; mode: 'quest' | 'blitz' }) =
 
   function answered(ok: boolean, p: Problem, given: Given) {
     hush();
-    recordProblem(c.id, p, ok, { level, source: blitz ? 'blitz' : 'quest', hinted });
+    recordProblem(c.id, p, ok, { level, source: blitz ? 'blitz' : 'quest', help: hinted ? 'hint' : 'none' });
     const mis = ok ? null : misconceptionFor(p, given);
     // Hands-on answers take longer, so the speed bonus allows them more time.
     const secs = (performance.now() - qStart) / 1000 / timeFactor(p);
@@ -220,9 +225,26 @@ route('challenge', 'dim', (root, arg: { id: string; mode: 'quest' | 'blitz' }) =
       setTimeout(next, ok ? 450 : 1300);
       return;
     }
+    const doneLabel = idx >= total || hearts <= 0 ? 'See results →' : 'Next →';
+    if (!ok && loopKind(p)) {
+      // A fraction placed or a clock set wrong: the first try stays, and the learner fixes it
+      // with a guided model, then answers one like it alone (challenges/correction.ts).
+      if (status) announce(status);
+      loop = runCorrection(p, given, rng, {
+        area: stageArea,
+        stage: stageId,
+        color: dom.color,
+        record: (q, right, help) => recordProblem(c.id, q, right, { level, source: 'quest', help }),
+        revealFirst: () => view?.reveal(),
+        speak: st.voice ? (t) => say(t) : undefined,
+        doneLabel,
+        onDone: () => next(),
+      });
+      return;
+    }
     const praise = PRAISE[Math.floor(Math.random() * PRAISE.length)];
     const enc = ENCOURAGE[Math.floor(Math.random() * ENCOURAGE.length)];
-    const cont = h('button', { class: 'btn btn-primary' }, idx >= total || hearts <= 0 ? 'See results →' : 'Next →');
+    const cont = h('button', { class: 'btn btn-primary' }, doneLabel);
     const fb = h(
       'div',
       { class: 'feedback panel ' + (ok ? 'ok' : 'no') },
@@ -238,7 +260,8 @@ route('challenge', 'dim', (root, arg: { id: string; mode: 'quest' | 'blitz' }) =
       !ok ? h('button', { class: 'btn btn-sm', onclick: () => (sfx.click(), anotherWayModal(c, usedLenses)) }, '🔭 See it another way') : null,
       cont,
     );
-    cont.onclick = () => (sfx.click(), next());
+    // A held Enter (the key that checked the answer) does not press Next too.
+    noRepeat(cont).onclick = () => (sfx.click(), next());
     stageArea.appendChild(fb);
     const shown = answerText(p).startsWith('<') ? 'shown on screen' : answerText(p);
     announce(ok ? `Correct! ${praise} ${status}` : `Not quite. The answer is ${shown}. ${status} The explanation is above the Next button.`);
@@ -255,6 +278,7 @@ route('challenge', 'dim', (root, arg: { id: string; mode: 'quest' | 'blitz' }) =
     over = true;
     clearInterval(timer);
     view?.destroy();
+    loop?.destroy();
     const failed = !blitz && hearts <= 0;
     const outcome = recordRun({ id: c.id, mode: arg.mode, correct, total: blitz ? Math.max(1, idx) : total, failed, bestCombo, level: startLevel });
     if (!failed && outcome.stars >= 1) confetti();
@@ -285,12 +309,14 @@ route('challenge', 'dim', (root, arg: { id: string; mode: 'quest' | 'blitz' }) =
   };
   addEventListener('keydown', onKey);
   if (blitz) blitzEnd = performance.now() + 60000;
+  else noteRecent(c.id, 'quest');
   sfx.setMood('quest');
   next();
   return () => {
     over = true;
     clearInterval(timer);
     view?.destroy();
+    loop?.destroy();
     top.destroy();
     removeEventListener('keydown', onKey);
   };

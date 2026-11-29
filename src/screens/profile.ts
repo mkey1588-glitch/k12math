@@ -9,7 +9,10 @@ import { hud } from '../ui/hud';
 import { avatarSvg, AVATARS } from '../ui/art';
 import { confirmBox } from '../ui/overlay';
 import { confirmDeleteExplorer, openImport, openSaveCode, storageText } from '../ui/explorers';
-import { ALL, assumed, domainProgress, gradeProgress, mastered } from '../graph/graph';
+import { ALL, assumed, domainProgress, get, gradeProgress } from '../graph/graph';
+import { masteryOf } from '../game/mastery';
+import { STATE_INFO, type LearnState } from '../game/evidence';
+import { learnLine } from '../ui/learning';
 import { DOMAINS, DOMAIN_ORDER, REALMS, STAGES, gradeLabel } from '../data/meta';
 import { BADGES } from '../game/progression';
 import { clearPlacement } from '../game/placement';
@@ -54,7 +57,15 @@ route('profile', 'dim', (root) => {
   const top = hud({ back: { label: 'Atlas', onClick: () => go('atlas') } });
   const st = STAGES[learnerStage()];
   const totalStars = Object.values(s.progress).reduce((a, x) => a + x.stars, 0);
-  const masteredN = ALL.filter((c) => mastered(c.id)).length;
+  // Course mastery, from the evidence (not from stars): see game/evidence.ts and docs/MASTERY.md.
+  const record = Object.keys(s.progress)
+    .filter((id) => get(id))
+    .map((id) => ({ id, m: masteryOf(id) }))
+    .filter((x) => x.m.state !== 'new');
+  const byState = (st: LearnState) => record.filter((x) => x.m.state === st);
+  const masteredN = byState('mastered').length;
+  const dueN = record.filter((x) => x.m.due).length;
+  const legacyN = record.filter((x) => x.m.ev?.legacy).length;
 
   let rowId = 0;
   type OnOff = { [K in keyof Settings]: Settings[K] extends boolean ? K : never }[keyof Settings];
@@ -171,8 +182,8 @@ route('profile', 'dim', (root) => {
       'div',
       { class: 'muted', style: { fontSize: '.9rem' } },
       fading
-        ? `${fading} star${fading === 1 ? ' is' : 's are'} fading. ${reviewBudget()} of ${DAILY_CAP} review questions left today.`
-        : 'Every star is bright. Stars start to fade a day after you earn them; reviews spread out to 3, 7, 14 and 30 days.',
+        ? `${fading} review${fading === 1 ? ' is' : 's are'} due. ${reviewBudget()} of ${DAILY_CAP} review questions left today.`
+        : 'No reviews due. A review comes a day after a quest, then after 3, 7, 14 and 30 days. Getting it right on your own in a review is what makes an idea mastered.',
     ),
     plan ? h('button', { class: 'btn btn-sm btn-gold', style: { marginTop: '10px' }, onclick: () => (sfx.select(), go('review')) }, `🪐 Start a review (${plan} questions)`) : null,
   );
@@ -211,7 +222,7 @@ route('profile', 'dim', (root) => {
       h('h1', null, p.name),
       h('div', { class: 'muted' }, `Level ${L.level} · ${s.xp} XP`),
       h('div', { class: 'bar', style: { margin: '10px 0' }, role: 'img', 'aria-label': `${Math.round(L.pct * 100)}% of the way to level ${L.level + 1}` }, h('i', { style: { width: `${L.pct * 100}%` } })),
-      h('div', { class: 'res-stats', style: { margin: '8px 0 0' } }, h('div', null, h('b', null, String(totalStars)), h('small', null, 'Stars')), h('div', null, h('b', null, String(masteredN)), h('small', null, 'Mastered')), h('div', null, h('b', null, String(s.stats.days.length)), h('small', null, 'Days'))),
+      h('div', { class: 'res-stats', style: { margin: '8px 0 0' } }, h('div', null, h('b', null, String(totalStars)), h('small', null, 'Stars')), h('div', { title: STATE_INFO.mastered.desc }, h('b', null, String(masteredN)), h('small', null, 'Mastered')), h('div', null, h('b', null, String(s.stats.days.length)), h('small', null, 'Days'))),
       h(
         'div',
         { class: 'row wrap', style: { justifyContent: 'center', gap: '6px', marginTop: '12px' }, role: 'group', 'aria-label': 'Shape companion' },
@@ -281,20 +292,56 @@ route('profile', 'dim', (root) => {
     savesPanel,
   );
 
+  // The learning record: what is mastered, practiced, being learned, and due for review.
+  const group = (st: LearnState) => {
+    const list = byState(st);
+    const info = STATE_INFO[st];
+    return h(
+      'details',
+      { class: 'lr-group', dataset: { state: st }, open: list.length <= 6 ? true : undefined },
+      h('summary', null, h('span', { 'aria-hidden': 'true' }, info.icon + ' '), h('b', null, `${info.label} · ${list.length}`), h('span', { class: 'faint' }, ` — ${info.desc}`)),
+      list.length
+        ? h(
+            'ul',
+            { class: 'lr-list' },
+            ...list
+              .sort((a, b) => get(a.id)!.grade - get(b.id)!.grade || get(a.id)!.title.localeCompare(get(b.id)!.title))
+              .map((x) => h('li', { dataset: { id: x.id } }, h('a', { href: '#', onclick: (e: Event) => (e.preventDefault(), go('lesson', x.id)) }, get(x.id)!.title), h('span', { class: 'faint' }, ` · ${learnLine(x.id)}${x.m.ev?.legacy ? ' · earlier progress' : ''}`))),
+          )
+        : h('div', { class: 'faint', style: { fontSize: '.85rem' } }, 'None yet.'),
+    );
+  };
+  const recordPanel = h(
+    'div',
+    { class: 'panel learn-record' },
+    h('h2', { class: 'sec-title' }, h('span', { 'aria-hidden': 'true' }, '📒 '), 'Learning record'),
+    h(
+      'p',
+      { class: 'muted', style: { fontSize: '.88rem', margin: '0 0 8px' } },
+      'Stars and XP show how your quests went. This record shows what you can do: answers you got right on your own, and reviews on later days. ',
+      dueN ? h('b', null, `${dueN} review${dueN === 1 ? '' : 's'} due now. `) : null,
+      legacyN ? `${legacyN} idea${legacyN === 1 ? '' : 's'} come${legacyN === 1 ? 's' : ''} from earlier progress, from before this record was kept: a review confirms them.` : null,
+    ),
+    group('mastered'),
+    group('practiced'),
+    group('learning'),
+  );
+
   // A column that scrolls on its own (on wide screens): focusable, so the keyboard can scroll it.
   const right = h(
     'div',
-    { class: 'col scroll', style: { minHeight: 0 }, tabindex: 0, role: 'region', 'aria-label': 'Strand mastery and badges' },
+    { class: 'col scroll', style: { minHeight: 0 }, tabindex: 0, role: 'region', 'aria-label': 'Learning record, stars and badges' },
+    recordPanel,
     h(
       'div',
       { class: 'panel' },
-      h('h2', { class: 'sec-title' }, h('span', { 'aria-hidden': 'true' }, '🧬 '), 'Strand mastery'),
+      h('h2', { class: 'sec-title' }, h('span', { 'aria-hidden': 'true' }, '🧬 '), 'Stars by strand and grade'),
       h('div', { class: 'row wrap', style: { alignItems: 'flex-start', gap: '20px' } }, h('div', { style: { flex: '1 1 300px' }, html: radar() }), h(
         'div',
         { class: 'grade-bars', style: { flex: '1 1 300px' } },
         ...REALMS.map((r) => {
           const g = gradeProgress(r.grade);
-          return h('div', { class: 'gb' }, h('span', { style: { fontWeight: 800 } }, r.name), h('div', { class: 'bar', 'aria-hidden': 'true' }, h('i', { style: { width: `${g.pct * 100}%` } })), h('span', { class: 'faint', style: { textAlign: 'right' } }, `${g.done}/${g.total}`, h('span', { class: 'sr-only' }, ' mastered')));
+          return h('div', { class: 'gb' }, h('span', { style: { fontWeight: 800 } }, r.name), h('div', { class: 'bar', 'aria-hidden': 'true' }, h('i', { style: { width: `${g.pct * 100}%` } })), h('span', { class: 'faint', style: { textAlign: 'right' } }, `${g.done}/${g.total}`, h('span', { class: 'sr-only' }, ' with a star')));
         }),
       )),
     ),

@@ -158,6 +158,53 @@ export function place(
   };
 }
 
+/** "$\\tfrac{n}{d}$" */
+export const tf = (n: number, d: number) => `$\\tfrac{${n}}{${d}}$`;
+
+/** Prompts for placing a fraction, from plain to everyday contexts (`f`: the fraction, `u`: one jump). */
+const PLACE_CONTEXTS: ((f: string, u: string) => string)[] = [
+  (f) => `Place ${f} on the number line.`,
+  (f, u) => `A trail is 1 mile long, with a flag every ${u} mile. Mark ${f} mile from the start.`,
+  (f, u) => `A ribbon 1 meter long has a mark every ${u} meter. Show ${f} meter on the line.`,
+  (f, u) => `A swimmer swims 1 lap in jumps of ${u} lap. Show where ${f} lap ends.`,
+];
+export const PLACE_CONTEXT_COUNT = PLACE_CONTEXTS.length;
+
+/**
+ * Place n/d on a number line from 0 to `max` (1 or 2) with a mark every 1/d
+ * and the whole numbers labeled: the Grade 3 number-line question
+ * (3.NF.A.2). `context` picks the prompt: 0 is the plain one.
+ */
+export function fracPlaceQ(n: number, d: number, max: 1 | 2, context = 0): PlaceProblem {
+  return place(PLACE_CONTEXTS[context % PLACE_CONTEXTS.length](tf(n, d), tf(1, d)), n / d, 0, max, {
+    step: 1 / d,
+    tol: 0.5 / d,
+    denom: d,
+    labelEvery: d,
+    hint: `The space from 0 to 1 is cut into ${d} equal jumps. Each jump is ${tf(1, d)}.`,
+    explain:
+      n === d
+        ? steps(`${tf(d, d)} is ${d} jumps of ${tf(1, d)}: one whole.`, 'Put the marker right on **1**.')
+        : n > d
+          ? steps(`Each jump is ${tf(1, d)}, and ${d} jumps reach 1.`, `${tf(n, d)} is ${n - d} more jump${n - d > 1 ? 's' : ''} past 1.`, `Count ${n} jumps from 0 in all and put the marker there.`)
+          : steps(`Each jump is ${tf(1, d)}.`, `Count ${n} jump${n > 1 ? 's' : ''} from 0 to land on ${tf(n, d)}.`),
+  });
+}
+
+/**
+ * Set the clock to h:mm, to the nearest 5 minutes (2.MD.C.7), with the usual
+ * slips as known wrong answers: hands swapped, the minutes off by one five,
+ * and the hour on either side.
+ */
+export function clockSetQ(h: number, m: number): WidgetProblem {
+  const t = `${h}:${String(m).padStart(2, '0')}`;
+  return widgetQ(`Set the clock to **${t}**.`, { w: 'clock', h, m, step: 5 }, {
+    wrong: [[{ h: m / 5, m: (h * 5) % 60 }, 'clock-hands-swap'], [{ m: (m + 5) % 60 }, 'clock-count-fives'], [{ m: (m + 55) % 60 }, 'clock-count-fives'], [{ h: (h % 12) + 1 }, 'clock-hour-past'], [{ h: h === 1 ? 12 : h - 1 }, 'clock-hour-past']],
+    hint: 'Move the long hand first: count by fives to the minutes. Then check where the short hand is.',
+    explain: steps(`${m} minutes: count by fives (${Array.from({ length: m / 5 }, (_, i) => (i + 1) * 5).join(', ')}), so the long hand points to ${m / 5}.`, `The short hand is just past ${h}, on its way to ${(h % 12) + 1}.`, `That shows **${t}**.`),
+  });
+}
+
 /* ---------- answer by doing: widget, expression, graph and ordering problems ---------- */
 
 /** A known wrong answer for a "do" problem: the wrong target (or order, or expression) and its misconception. */

@@ -126,3 +126,15 @@ export function syncInert() {
 
 /** "Grade 3 · Level 2" for screen readers: the middle dot is not read. */
 export const spokenList = (parts: (string | null | false | undefined)[]) => parts.filter(Boolean).join(', ');
+
+/**
+ * Ignore a held key on a button: with Enter or Space held down, the key
+ * repeats, and the repeats would press the button that took focus after an
+ * answer (Next, Try one like it) as if the learner had chosen it.
+ */
+export function noRepeat<T extends HTMLElement>(b: T): T {
+  b.addEventListener('keydown', (e) => {
+    if (e.repeat && (e.key === 'Enter' || e.key === ' ')) e.preventDefault();
+  });
+  return b;
+}

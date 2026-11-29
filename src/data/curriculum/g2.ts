@@ -1,7 +1,7 @@
 /** Grade 2 — Tens Thicket. Stage 1 (Explorer). */
 import { def, W, story, hands, visual, symbol, pattern, model } from '../builder';
 import { fewestCoins, coinList } from '../../widgets/answers';
-import { mc, num, place, emo, shapeSvg, clockSvg, fracPie, fracBar, blocks, coins, barChart, rulerSvg, tag, tags, steps, run, countUp, widgetQ, orderQ } from '../../challenges/problem';
+import { mc, num, place, emo, shapeSvg, clockSvg, fracPie, fracBar, blocks, coins, barChart, rulerSvg, tag, tags, steps, run, countUp, widgetQ, orderQ, clockSetQ } from '../../challenges/problem';
 import type { Concept } from '../types';
 
 /** Place-by-place sum: "Add the hundreds… tens… ones…", then the total. */
@@ -506,12 +506,7 @@ const concepts: Concept[] = [
       if (r.chance(L === 3 ? 0.35 : 0.45)) {
         const h2 = r.int(1, 12);
         const m2 = r.int(1, 11) * 5;
-        const t2 = `${h2}:${String(m2).padStart(2, '0')}`;
-        return widgetQ(`Set the clock to **${t2}**.`, { w: 'clock', h: h2, m: m2, step: 5 }, {
-          wrong: [[{ h: m2 / 5, m: (h2 * 5) % 60 }, 'clock-hands-swap'], [{ m: (m2 + 5) % 60 }, 'clock-count-fives'], [{ m: (m2 + 55) % 60 }, 'clock-count-fives'], [{ h: (h2 % 12) + 1 }, 'clock-hour-past'], [{ h: h2 === 1 ? 12 : h2 - 1 }, 'clock-hour-past']],
-          hint: 'Move the long hand first: count by fives to the minutes. Then check where the short hand is.',
-          explain: steps(`${m2} minutes: count by fives (${Array.from({ length: m2 / 5 }, (_, i) => (i + 1) * 5).join(', ')}), so the long hand points to ${m2 / 5}.`, `The short hand is just past ${h2}, on its way to ${(h2 % 12) + 1}.`, `That shows **${t2}**.`),
-        });
+        return clockSetQ(h2, m2);
       }
       const hh = r.int(1, 12);
       const mm = r.int(0, 11) * 5;

@@ -60,6 +60,7 @@ docs/CURRICULUM_MAP.md     generated map of every concept, link and thread
 ## Documentation
 
 - [docs/DESIGN.md](docs/DESIGN.md): teaching approach, game design, dependency model, architecture and QA.
+- [docs/MASTERY.md](docs/MASTERY.md): course mastery from evidence (states, transitions, which screen reads which, save migration), the correction loop for the number line and the clock, the first lesson and resume, and the `?lesson=` / `?review` entry points.
 - [docs/PUBLISHING.md](docs/PUBLISHING.md): publishing as a claude.ai artifact (the capabilities to declare and what to check on the live page) and the Vercel deployment.
 - [docs/CURRICULUM_MAP.md](docs/CURRICULUM_MAP.md): every concept, link and thread (generated).
 - [src/widgets/CATALOG.md](src/widgets/CATALOG.md): the interactives and their modes.

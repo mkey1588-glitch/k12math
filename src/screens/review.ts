@@ -6,7 +6,7 @@
  */
 import { h, clear } from '../core/dom';
 import { route, go } from '../app';
-import { announce, focusOn } from '../ui/a11y';
+import { announce, focusOn, noRepeat } from '../ui/a11y';
 import { md } from '../core/markup';
 import { sfx } from '../core/audio';
 import { say, hush } from '../core/speech';
@@ -18,6 +18,7 @@ import { get } from '../graph/graph';
 import { DOMAINS, STAGES } from '../data/meta';
 import { renderProblem, answerText, spokenPrompt, type ProblemView, type Given } from '../challenges/render';
 import { misconceptionFor, misNote, explainBlock, answerReveal } from '../challenges/feedback';
+import { loopKind, runCorrection } from '../challenges/correction';
 import { makeProblem } from './challenge';
 import { orbitPlan, recordProblem, reviewAnswer, reviewBudget, fadingStars } from '../game/mastery';
 import { conceptChip } from './atlas';
@@ -36,6 +37,8 @@ route('review', 'dim', (root) => {
   const missed = new Set<string>();
   let i = 0;
   let view: ProblemView | null = null;
+  /** The correction loop after a wrong hands-on answer, while it runs. */
+  let loop: { destroy(): void } | null = null;
   let hinted = false;
 
   const top = hud({ back: { label: 'Atlas', onClick: () => go('atlas') } });
@@ -55,6 +58,8 @@ route('review', 'dim', (root) => {
 
   function next() {
     view?.destroy();
+    loop?.destroy();
+    loop = null;
     clear(area);
     if (i >= plan.length) return end();
     const c = get(plan[i])!;
@@ -89,7 +94,7 @@ route('review', 'dim', (root) => {
 
   function answered(id: string, ok: boolean, p: Problem, given: Given) {
     hush();
-    recordProblem(id, p, ok, { level: LEVEL, source: 'review', hinted });
+    recordProblem(id, p, ok, { level: LEVEL, source: 'review', help: hinted ? 'hint' : 'none' });
     reviewAnswer(id, ok);
     results[i] = ok;
     if (!ok) missed.add(id);
@@ -97,11 +102,27 @@ route('review', 'dim', (root) => {
     renderTrack();
     const mis = ok ? null : misconceptionFor(p, given);
     const c = get(id)!;
+    if (!ok && loopKind(p)) {
+      // A fraction placed or a clock set wrong: fix it with a guided model, then one like it alone.
+      // The review has already counted the miss (this star comes back tomorrow).
+      sfx.wrong();
+      loop = runCorrection(p, given, rng, {
+        area,
+        stage: st.id,
+        color: DOMAINS[c.domain].color,
+        record: (q, right, help) => recordProblem(id, q, right, { level: LEVEL, source: 'review', help }),
+        revealFirst: () => view?.reveal(),
+        speak: st.voice ? (t) => say(t) : undefined,
+        doneLabel: i >= plan.length ? 'See your orbit →' : 'Next →',
+        onDone: () => next(),
+      });
+      return;
+    }
     if (ok) {
       sfx.correct(results.filter(Boolean).length);
       if (view) sparksAt(view.el, '#fcd34d', 26);
     } else sfx.wrong();
-    const cont = h('button', { class: 'btn btn-primary' }, i >= plan.length ? 'See your orbit →' : 'Next →');
+    const cont = noRepeat(h('button', { class: 'btn btn-primary' }, i >= plan.length ? 'See your orbit →' : 'Next →'));
     cont.onclick = () => (sfx.click(), next());
     area.appendChild(
       h(

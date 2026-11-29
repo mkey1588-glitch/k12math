@@ -407,7 +407,7 @@ const CATALOG = {
   'whole-count': {
     name: 'Lost track of how many pieces make a whole',
     desc: 'Does not connect the denominator with the number of unit pieces that make one whole.',
-    concepts: ['g1-halves', 'g2-fractions'],
+    concepts: ['g1-halves', 'g2-fractions', 'g3-fracline'],
     say: 'Count the equal pieces in the whole: 2 halves, 3 thirds or 4 fourths make one whole.',
   },
   'fraction-flip': {
@@ -431,8 +431,32 @@ const CATALOG = {
   'numerator-counts': {
     name: 'Lost track of what the top number counts',
     desc: 'Does not see n/d as n copies of the unit fraction 1/d.',
-    concepts: ['g3-unitfrac'],
+    concepts: ['g3-unitfrac', 'g3-fracline'],
     say: 'The top number counts the pieces: 3/8 means 3 pieces, each one 1/8.',
+  },
+  'line-count-marks': {
+    name: 'Counted the marks, not the jumps',
+    desc: 'Counts the tick marks on a number line (often calling 0 “one”) instead of the equal jumps between them, so a fraction lands one jump off.',
+    concepts: ['g3-fracline'],
+    say: 'Count the jumps between the marks, starting from 0. Each jump is one equal part, and the mark where you stop is the fraction.',
+  },
+  'fraction-as-whole': {
+    name: 'Read a fraction as a whole number',
+    desc: 'Places a/b at the whole number a or b, reading one part of the fraction on its own.',
+    concepts: ['g3-fracline'],
+    say: 'A fraction is one number. 3/4 means 3 jumps of 1/4 from 0, so it sits between 0 and 1, not at 3.',
+  },
+  'line-whole-is-line': {
+    name: 'Used the whole line as one whole',
+    desc: 'On a line from 0 to 2, treats the full line as one whole, so 3/4 lands at 1½.',
+    concepts: ['g3-fracline'],
+    say: 'One whole is the space from 0 to 1, not the whole line. Cut 0 to 1 into equal jumps and count from 0.',
+  },
+  'line-from-end': {
+    name: 'Counted from the wrong end',
+    desc: 'Counts the jumps back from 1 (or from the end of the line) instead of forward from 0.',
+    concepts: ['g3-fracline'],
+    say: 'Fractions are measured from 0. Start at 0 and jump to the right.',
   },
   'equiv-add': {
     name: 'Added to make an equal fraction',

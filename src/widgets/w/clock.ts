@@ -37,6 +37,47 @@ function drawFace(s: Surface, cx: number, cy: number, R: number, total: number, 
 }
 
 /**
+ * A guided correction's extra help on the clock (`AnswerCtx.guide`): the
+ * learner's first try as faint hands, and what their slip needs to see:
+ * which hand is which ('clock-hands-swap'), the minutes counted by fives
+ * from the top of the hour ('clock-count-fives'), or the hour the short hand
+ * has just passed ('clock-hour-past').
+ */
+function drawGuide(s: Surface, cx: number, cy: number, R: number, total: number, guide: NonNullable<AnswerCtx['guide']>) {
+  const m = ((total % 720) + 720) % 720;
+  const ghost = (guide.ghost as { t?: number } | undefined)?.t;
+  if (typeof ghost === 'number') {
+    const gm = ((ghost % 720) + 720) % 720;
+    const ga = ((gm % 60) / 60) * Math.PI * 2;
+    const gh = (gm / 60 / 12) * Math.PI * 2;
+    s.line(cx, cy, cx + Math.sin(gh) * R * 0.5, cy - Math.cos(gh) * R * 0.5, 'rgba(200,210,255,.45)', 5);
+    s.line(cx, cy, cx + Math.sin(ga) * R * 0.82, cy - Math.cos(ga) * R * 0.82, 'rgba(200,210,255,.45)', 3);
+    s.text('first try', cx + Math.sin(ga) * R * 0.6, cy - Math.cos(ga) * R * 0.6 + 14, { size: 10, color: C.dim });
+  }
+  const ma = ((m % 60) / 60) * Math.PI * 2;
+  const ha = (m / 60 / 12) * Math.PI * 2;
+  if (guide.focus === 'clock-hands-swap') {
+    s.text('hour', cx + Math.sin(ha) * R * 0.5, cy - Math.cos(ha) * R * 0.5 - 14, { size: 13, color: C.gold });
+    s.text('minutes', cx + Math.sin(ma) * R * 0.82, cy - Math.cos(ma) * R * 0.82 - 20, { size: 13, color: C.cyan });
+  } else if (guide.focus === 'clock-count-fives') {
+    for (let i = 1; i <= 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      s.text(String((i * 5) % 60).padStart(2, '0'), cx + Math.sin(a) * (R + 22), cy - Math.cos(a) * (R + 22), { size: 13, color: C.cyan });
+    }
+  } else if (guide.focus === 'clock-hour-past') {
+    const hr = Math.floor(m / 60);
+    const a0 = (hr / 12) * Math.PI * 2 - Math.PI / 2;
+    s.g.beginPath();
+    s.g.moveTo(cx, cy);
+    s.g.arc(cx, cy, R * 0.62, a0, a0 + Math.PI / 6);
+    s.g.closePath();
+    s.g.fillStyle = 'rgba(252,211,77,.25)';
+    s.g.fill();
+    s.text(`hour: ${hr === 0 ? 12 : hr}`, cx, cy + R * 0.36, { size: 13, color: C.gold });
+  }
+}
+
+/**
  * Answer mode `set`: drag the long hand (the short hand follows, as on a real
  * clock) or use the buttons; with the clock focused, arrow keys move one
  * step and Page Up/Down an hour. No digital readout. An elapsed-time task
@@ -122,7 +163,10 @@ function setMode(host: HTMLElement, a: AnswerCtx): AnswerHandle<States['clock']>
   answer.help(root, spec.help(t, a.big));
   s.draw = () => {
     const { cx, cy, R } = geo();
-    drawFace(s, cx, cy, R, total, { big: a.big, sweepFrom: elapsed ? start : undefined });
+    // Counting the fives: shade the minutes from the top of the hour to the long hand.
+    const fives = a.guide?.focus === 'clock-count-fives' && !elapsed;
+    drawFace(s, cx, cy, R, total, { big: a.big, sweepFrom: elapsed ? start : fives ? total - (((total % 60) + 60) % 60) : undefined });
+    if (a.guide) drawGuide(s, cx, cy, R, total, a.guide);
   };
   live.set(spec.say(t, state()));
   return handle;

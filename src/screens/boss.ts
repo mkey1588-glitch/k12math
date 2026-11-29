@@ -9,7 +9,7 @@ import { confetti, shake, floatText } from '../core/fx';
 import { Rng } from '../core/rng';
 import { hud } from '../ui/hud';
 import { modal } from '../ui/overlay';
-import { byGrade, mastered, isAvailable } from '../graph/graph';
+import { byGrade, earned, isAvailable } from '../graph/graph';
 import { REALMS, STAGES, DOMAINS } from '../data/meta';
 import { renderProblem, answerText, spokenPrompt, type ProblemView, type Given } from '../challenges/render';
 import { misconceptionFor, misNote, explainBlock, answerReveal } from '../challenges/feedback';
@@ -25,7 +25,7 @@ route('boss', 'dim', (root, grade: number) => {
   const realm = REALMS.find((r) => r.grade === grade)!;
   const stageId = learnerStage();
   const st = STAGES[stageId];
-  const pool = byGrade(grade).filter((c) => mastered(c.id) || isAvailable(c.id));
+  const pool = byGrade(grade).filter((c) => earned(c.id) || isAvailable(c.id));
   const concepts = pool.length ? pool : byGrade(grade);
   const rng = new Rng();
   const seen = new Set<string>();
@@ -88,11 +88,11 @@ route('boss', 'dim', (root, grade: number) => {
     // Dev builds can force a problem kind (e2e tests): then look for a concept that offers it.
     const want: string | undefined = import.meta.env.DEV ? (window as any).__axiomKind : undefined;
     let c = concepts[rng.int(0, concepts.length - 1)];
-    let lvl = (mastered(c.id) ? 2 : 1) as Level;
+    let lvl = (earned(c.id) ? 2 : 1) as Level;
     let p = makeProblem(c, rng, lvl, seen);
     for (let i = 0; want && p.kind !== want && i < 30; i++) {
       c = concepts[rng.int(0, concepts.length - 1)];
-      lvl = (mastered(c.id) ? 2 : 1) as Level;
+      lvl = (earned(c.id) ? 2 : 1) as Level;
       p = makeProblem(c, rng, lvl, seen);
     }
     cur = p;

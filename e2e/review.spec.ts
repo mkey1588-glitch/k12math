@@ -22,9 +22,9 @@ test('fading stars come back in the daily Review Orbit', async ({ page }) => {
   // The old save loaded with its stars, and the fading ones lead the recommendations.
   const card = page.locator('.recs .review-rec');
   await expect(card).toContainText('Review Orbit');
-  await expect(card).toContainText('6 stars fading · 5 questions');
+  await expect(card).toContainText('6 reviews due · 5 questions');
   const before = await readSave(page);
-  expect(before.v).toBe(2);
+  expect(before.v).toBe(3);
   for (const [id, p] of Object.entries(progress)) expect(before.progress[id].stars, id).toBe(p.stars);
 
   // Fading stars are drawn dimmer on the scope chart.
@@ -83,5 +83,5 @@ test('fading stars come back in the daily Review Orbit', async ({ page }) => {
 
   // One fading star is left for another orbit today.
   await done.getByRole('button', { name: /Atlas/ }).click();
-  await expect(page.locator('.recs .review-rec')).toContainText('1 star fading · 2 questions');
+  await expect(page.locator('.recs .review-rec')).toContainText('1 review due · 2 questions');
 });

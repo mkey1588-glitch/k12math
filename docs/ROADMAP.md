@@ -176,6 +176,15 @@ Publishing now needs the `db` and `user` capabilities ([PUBLISHING.md](PUBLISHIN
 
 **M3 status (November 2026), §5 accessibility and touch.** Done (see the status note under §5), merged into main (d6fa0c9) and published as artifact version 3, which also turns on account saves (`db` and `user`, see docs/PUBLISHING.md). `npm run ci` passes with 1,606 unit tests, QA at RUNS=600 reports 0 errors and 0 warnings, and the e2e suite passes at phone, tablet and desktop sizes: 126 tests run and 6 size-specific ones are skipped (33 are new: axe scans, a keyboard-only quest, the widget sweep, touch sizes, display options). Still open: a quest played with VoiceOver by hand, and a way to lengthen or turn off the boss and placement clocks.
 
+**Mastery from evidence, the correction loop and the first lesson (November 2026).** Built on the branch `mastery-correction-loop` (see [MASTERY.md](MASTERY.md)).
+- **Mastery:** stars and XP stay game performance. Course mastery comes from a learning record: answers alone, with a hint or in a guided correction, plus follow-up reviews. A 4 out of 6 quest earns a star, stays learning and comes back for review the next day.
+- **Correction loop:** fractions on the number line and setting a clock. The first try stays as the learner left it, followed by a guided model (or a diagnostic question first), then a follow-up answered alone.
+- **First lesson:** the end of onboarding features one lesson with a reason, at most two prerequisites worth reviewing and the full path. The Atlas offers Resume and the due review after a reload.
+- **Checks:** QA at RUNS=600 with 0 errors and 0 warnings; 1,642 unit tests (36 new); the build; 171 e2e tests, with 39 new in `e2e/mastery-loop.spec.ts`.
+- **Still open:**
+  - The loop covers the number line and the clock only. The other hands-on kinds keep the previous feedback.
+  - VoiceOver has not been tried on the loop by hand.
+
 ## Risks
 
 - **Content volume** (203 concepts × 3 levels of hints, explanations and tagged distractors). Mitigation: shared explanation builders for each generator family, and review by a math teacher.

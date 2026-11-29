@@ -57,7 +57,7 @@ describe('recordAnswer', () => {
     // Two Grade 3 concepts start from the same estimate for a Grade 3 learner.
     expect(estimate('g3-div', NOW)).toBe(estimate('g3-facts', NOW));
     const plain = recordAnswer('g3-div', true, { guess: 0.02, level: 2, source: 'quest' }, NOW);
-    const hinted = recordAnswer('g3-facts', true, { guess: 0.02, level: 2, source: 'quest', hinted: true }, NOW);
+    const hinted = recordAnswer('g3-facts', true, { guess: 0.02, level: 2, source: 'quest', help: 'hint' }, NOW);
     expect(hinted).toBeLessThan(plain);
     expect(hinted).toBeGreaterThan(estimate('g3-unknowns', NOW));
   });
@@ -228,7 +228,7 @@ describe('save migration', () => {
   it('loads an old save with its stars and everything else intact', () => {
     localStorage.setItem(KEY, JSON.stringify(v1));
     const s = load();
-    expect(s.v).toBe(2);
+    expect(s.v).toBe(3);
     expect(s.profile).toEqual(v1.profile);
     expect(s.xp).toBe(1234);
     expect(s.bosses).toEqual(v1.bosses);
@@ -288,7 +288,7 @@ describe('save migration', () => {
     expect(book.v).toBe(1);
     expect(Object.keys(book.explorers)).toEqual([book.active]);
     const back = book.explorers[book.active].save;
-    expect(back.v).toBe(2);
+    expect(back.v).toBe(3);
     expect(back.profile).toEqual(v1.profile);
     expect(back.progress['k-add'].stars).toBe(3);
     expect(back.progress['k-add'].rv.n).toBe(2);

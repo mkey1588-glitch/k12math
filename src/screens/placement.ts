@@ -15,7 +15,7 @@ import { sparksAt } from '../core/fx';
 import { Rng } from '../core/rng';
 import { hud } from '../ui/hud';
 import { mascotSvg } from '../ui/art';
-import { ALL, get, mastered } from '../graph/graph';
+import { ALL, get, earned } from '../graph/graph';
 import { DOMAINS, STAGES, gradeLabel } from '../data/meta';
 import { renderProblem, spokenPrompt, type ProblemView } from '../challenges/render';
 import { timeFactor } from '../challenges/check';
@@ -49,7 +49,7 @@ export function mountPlacement(host: HTMLElement, o: PlacementOpts): () => void 
   const level: Level = st.id === 1 ? 1 : 2;
   const rng = new Rng();
   const seen = new Set<string>();
-  const check = new Placement(grade, { mastered: ALL.filter((c) => mastered(c.id)).map((c) => c.id) });
+  const check = new Placement(grade, { mastered: ALL.filter((c) => earned(c.id)).map((c) => c.id) });
   let view: ProblemView | null = null;
   let timer = 0;
   let qStart = 0;
