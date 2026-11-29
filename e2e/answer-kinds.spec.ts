@@ -274,6 +274,8 @@ test.describe('answer by doing', () => {
       for (let s = 0; s < Math.abs(x - p[i]); s++) await page.keyboard.press(x > p[i] ? 'ArrowRight' : 'ArrowLeft');
       for (let s = 0; s < Math.abs(y - p[i + 1]); s++) await page.keyboard.press(y > p[i + 1] ? 'ArrowUp' : 'ArrowDown');
     };
+    // The readout fills in once the pad is ready (later on slow CI runners): only then can the moves be counted from it.
+    await expect(live).toContainText(/vertex \(-?\d+, -?\d+\) through \(-?\d+, -?\d+\)/);
     const dx = a === 0.5 ? 2 : 1;
     // Move the second point first, out of the vertex's way, then the vertex.
     await page.keyboard.press('Space');

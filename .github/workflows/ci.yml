@@ -29,14 +29,19 @@ jobs:
       - run: npm run ci
 
   e2e:
-    # One job per screen size, side by side: the whole suite on one runner takes over 45 minutes.
-    name: End-to-end tests (${{ matrix.project }})
+    # Side by side: one job per screen size, plus the long widget sweep (desktop only) on its own.
+    # The whole suite on one runner takes over 45 minutes.
+    name: End-to-end tests (${{ matrix.name }})
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        project: [phone, tablet, desktop]
+        include:
+          - { id: phone, name: phone, args: --project=phone }
+          - { id: tablet, name: tablet, args: --project=tablet }
+          - { id: desktop, name: desktop, args: --project=desktop --grep-invert "every interactive has a name" }
+          - { id: widgets, name: widget sweep, args: --project=desktop e2e/widgets-a11y.spec.ts }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -47,12 +52,12 @@ jobs:
       - run: npx playwright install --with-deps chromium
       # The suite starts its own dev server. With CI set it uses 2 workers, longer timeouts
       # (software WebGL is slow on these runners) and retries a failed test once.
-      - run: npx playwright test --project=${{ matrix.project }}
+      - run: npx playwright test ${{ matrix.args }}
       - name: Keep the report when a test fails
         if: ${{ failure() || cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report-${{ matrix.project }}
+          name: playwright-report-${{ matrix.id }}
           path: |
             playwright-report/
             test-results/

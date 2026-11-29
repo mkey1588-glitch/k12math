@@ -16,7 +16,8 @@ interface Config {
 
 test('every interactive has a name, a readout and keyboard control for what it drags', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'widgets are the same code at every size');
-  test.setTimeout(900_000);
+  // 15 minutes; 2.5 times that on CI, where the configured timeout is longer (playwright.config.ts).
+  test.setTimeout(info.timeout * 7.5);
   const consoleErrors: string[] = [];
   page.on('console', (m) => m.type() === 'error' && consoleErrors.push(m.text()));
   await seed(page, { grade: 5 });
