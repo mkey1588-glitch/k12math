@@ -1,5 +1,7 @@
 # Axiom Atlas · A K–12 Math Odyssey
 
+[![CI](https://github.com/mkey1588-glitch/k12math/actions/workflows/ci.yml/badge.svg)](https://github.com/mkey1588-glitch/k12math/actions/workflows/ci.yml)
+
 The entire K–12 mathematics curriculum (Common Core K–8, plus Algebra I, Geometry, Algebra II, Precalculus and AP-style Calculus) as one living 3D galaxy of **203 connected concepts**.
 
 **Play it:** https://k12math-peach.vercel.app (deployed on Vercel from `main`).
@@ -14,6 +16,8 @@ npm run e2e      # end-to-end tests (Playwright) at phone, tablet and desktop si
 npm run ci       # type-check + QA (RUNS=150) + unit tests + build
 npm run map      # regenerate docs/CURRICULUM_MAP.md
 ```
+
+On GitHub, every push and pull request runs `npm run ci` and the e2e suite ([.github/workflows/ci.yml](.github/workflows/ci.yml)).
 
 The first `npm run e2e` needs Playwright's browser: `npx playwright install chromium`. The e2e suite starts its own dev server on port 5299 with hot reload off (`E2E_PORT` changes the port), so it leaves a running `npm run dev` alone and saving files during a run cannot reload a page mid-test.
 

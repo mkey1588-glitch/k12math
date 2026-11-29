@@ -1,0 +1,64 @@
+# Runs on every push and pull request. Vercel deploys main on its own; this
+# workflow shows whether that commit passed the project's checks.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Type check, QA, unit tests and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # tsc --noEmit, QA at RUNS=150, Vitest, vite build
+      - run: npm run ci
+
+  e2e:
+    # Side by side: one job per screen size, plus the long widget sweep (desktop only) on its own.
+    # The whole suite on one runner takes over 45 minutes.
+    name: End-to-end tests (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { id: phone, name: phone, args: --project=phone }
+          - { id: tablet, name: tablet, args: --project=tablet }
+          - { id: desktop, name: desktop, args: --project=desktop --grep-invert "every interactive has a name" }
+          - { id: widgets, name: widget sweep, args: --project=desktop e2e/widgets-a11y.spec.ts }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      # The suite starts its own dev server. With CI set it uses 2 workers, longer timeouts
+      # (software WebGL is slow on these runners) and retries a failed test once.
+      - run: npx playwright test ${{ matrix.args }}
+      - name: Keep the report when a test fails
+        if: ${{ failure() || cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report-${{ matrix.id }}
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
