@@ -4,7 +4,7 @@
  * live save and `storage.ts` for where saves are kept).
  */
 import type { StageId } from '../data/types';
-import { firstReview, seedEstimate, type ReviewState } from '../game/memory';
+import { firstReview, repairReview, seedEstimate, type ReviewState } from '../game/memory';
 import { cleanEvidence, legacyEvidence, type Evidence } from '../game/evidence';
 
 export interface ConceptProgress {
@@ -115,7 +115,9 @@ const num = (x: unknown, d: number) => (typeof x === 'number' && Number.isFinite
  * Bring any stored save up to the current format without losing progress.
  * Version 1 saves (stars only) get a mastery estimate seeded from their stars
  * and accuracy, and a review schedule that starts from the last time each
- * starred concept was played. Version 1 and 2 saves get a learning record
+ * starred concept was played. Every review schedule is checked and repaired
+ * (`repairReview`): a missing or out-of-range step and bad times never reach
+ * the game. Version 1 and 2 saves get a learning record
  * from their stars and review history (`legacyEvidence`): stars, XP, badges
  * and boss wins are kept as they are. Safe to run on a current save (fills
  * gaps only).
@@ -156,6 +158,10 @@ export function migrate(d: any, now = Date.now()): Save {
         p.knowAt = p.last || now;
       }
     }
+    // A schedule with a missing or bad step or times is repaired by the scheduling rules (memory.ts).
+    const rv = repairReview(raw.rv, p, now);
+    if (rv) p.rv = rv;
+    else delete p.rv;
     if (p.stars >= 1 && !p.rv) p.rv = firstReview(p.stars, p.last || now);
     const ev = cleanEvidence(raw.ev, now) ?? (before3 ? legacyEvidence(p, now) : undefined);
     if (ev) p.ev = ev;

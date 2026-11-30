@@ -130,7 +130,9 @@ export function renderProblem(
       grid.appendChild(b);
       return b;
     });
-    if (p.choices.length === 3) grid.style.gridTemplateColumns = 'repeat(3, minmax(140px, 1fr))';
+    // Three choices sit in one row where there is room; the layout itself lives in the stylesheet,
+    // so narrow screens can stack them (an inline grid would override that).
+    grid.classList.toggle('three', p.choices.length === 3);
     el.appendChild(grid);
     const key = (e: KeyboardEvent) => {
       // Number keys pick a choice, except while typing or with a dialog open.
