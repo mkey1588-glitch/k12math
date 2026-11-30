@@ -161,11 +161,58 @@ export function noteLens(id: string, kind: string) {
   }
 }
 
-/** A realm boss unlocks once 60% of the grade's concepts are known (a star, or assumed known by placement). */
-export function bossReady(grade: number): boolean {
+/** A realm boss unlocks once this share of its grade's concepts have a star or are assumed known by placement. */
+export const BOSS_SHARE = 0.6;
+
+/** Where a realm's boss gate stands: how many concepts count, how many it needs, and whether it is open. */
+export interface BossGate {
+  ready: boolean;
+  /** Concepts in the grade with at least one star, or assumed known from the placement check. */
+  have: number;
+  /** The fewest that open the gate: the smallest count that is BOSS_SHARE of the grade or more. */
+  need: number;
+  total: number;
+  /** Of `have`, how many are assumed known (no star yet). */
+  assumed: number;
+  /** Free roam opens every boss whatever the count. */
+  freeRoam: boolean;
+}
+
+/** A realm boss unlocks once 60% of the grade's concepts are known (a star, or assumed known by placement), or with free roam. */
+export function bossGate(grade: number): BossGate {
   const list = byGrade(grade);
-  if (!list.length) return false;
-  return list.filter((c) => known(c.id)).length / list.length >= 0.6 || save().settings.freeRoam;
+  const have = list.filter((c) => known(c.id)).length;
+  const assumedN = list.filter((c) => known(c.id) && !earned(c.id)).length;
+  let need = 0;
+  while (list.length && need / list.length < BOSS_SHARE) need++;
+  const freeRoam = !!save().settings.freeRoam;
+  return { ready: list.length > 0 && (have / list.length >= BOSS_SHARE || freeRoam), have, need, total: list.length, assumed: assumedN, freeRoam };
+}
+
+export function bossReady(grade: number): boolean {
+  return bossGate(grade).ready;
+}
+
+/**
+ * The boss gate in words, matching the rule: what counts (concepts with a
+ * star, and those assumed known when the placement check assumed some), how
+ * many are needed, and how many more. `label` names the button (its title
+ * and accessible name); `detail` is the sentence shown when a locked boss is
+ * pressed.
+ */
+export function bossGateText(grade: number, realm: { name: string; boss: { name: string } }): { label: string; detail: string } {
+  const g = bossGate(grade);
+  const counts = save().placement || g.assumed ? 'have a star or are assumed known from your placement check' : 'have a star';
+  const progress = `${g.have} of the ${g.total} concepts in ${realm.name} ${counts}`;
+  if (bossDefeated(grade)) return { label: `${realm.boss.name} defeated! Fight again`, detail: `${progress}.` };
+  if (g.ready) {
+    const why = g.freeRoam && g.have < g.need ? 'Free roam is on, so every boss is open.' : `${progress}: ${g.need} or more (60%) open the gate.`;
+    return { label: `Boss ready: ${realm.boss.name}. ${why}`, detail: why };
+  }
+  const more = g.need - g.have;
+  const rule = `${realm.boss.name} unlocks when ${g.need} of the ${g.total} concepts in ${realm.name} (60%) ${counts}.`;
+  const left = `You have ${g.have}, so ${more} more to go.`;
+  return { label: `Boss locked: ${rule} ${left}`, detail: `${rule} ${left}` };
 }
 export function bossDefeated(grade: number): boolean {
   return !!save().bosses[String(grade)]?.defeated;

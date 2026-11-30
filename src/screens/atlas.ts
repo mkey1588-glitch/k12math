@@ -11,7 +11,8 @@ import { mascotSvg, ringSvg, starsHtml } from '../ui/art';
 import { ALL, get, status, dependents, related, threadsOf, pathTo, recommendations, repairSteps, gradeProgress, byDomain, byGrade, missingPrereqs, earned, assumed, ancestors, learnStateOf } from '../graph/graph';
 import { DOMAINS, DOMAIN_ORDER, REALMS, gradeLabel, gradeShort } from '../data/meta';
 import { THREADS } from '../data/threads';
-import { bossReady, bossDefeated } from '../game/progression';
+import { bossReady, bossDefeated, bossGateText } from '../game/progression';
+import { toast } from '../ui/overlay';
 import { isFading, fadingStars, orbitPlan, starGlow } from '../game/mastery';
 import type { DomainId } from '../data/types';
 import { md1 } from '../core/markup';
@@ -21,7 +22,7 @@ import { learnSentence, learnTag, reviewFirstBox } from '../ui/learning';
 export function statusMark(id: string): HTMLElement | string | null {
   const st = status(id);
   const mark = (cls: string, title: string, glyph: string) => h('span', { class: cls, title }, h('span', { 'aria-hidden': 'true' }, glyph), h('span', { class: 'sr-only' }, ` (${title.toLowerCase()})`));
-  if (st === 'earned') return mark('mark-star' + (isFading(id) ? ' fading' : ''), isFading(id) ? 'Earned, fading: review it' : 'Earned', '★');
+  if (st === 'earned') return mark('mark-star' + (isFading(id) ? ' fading' : ''), isFading(id) ? 'Star earned, fading: review it' : 'Star earned', '★');
   if (st === 'assumed') return mark('mark-assumed', 'Assumed known from your placement check', '☆');
   return st === 'locked' ? mark('mark-lock', 'Locked', '🔒') : null;
 }
@@ -63,7 +64,7 @@ route(
     const top = hud({ search: () => openSearch(), extra: [sideToggle, overviewBtn, chartBtn] });
     const recsLabel = h('h2', { class: 'recs-label', id: 'recs-label' }, h('span', { 'aria-hidden': 'true' }, '✦ '), 'Recommended next');
     const recs = h('div', { class: 'recs', role: 'list', 'aria-labelledby': 'recs-label' });
-    const hint = h('div', { class: 'legend-hint hide-sm', 'aria-hidden': 'true', html: '<b>Drag</b> to orbit · <b>Scroll</b> to zoom · <b>Click</b> a star · <b>Double-click</b> to open<br><span style="color:#38e1ff">━ builds on</span> &nbsp; <span style="color:#ffb347">━ leads to</span> &nbsp; <span style="color:var(--gold)">◯ mastered</span> &nbsp; <span style="color:var(--fading)">◯ fading</span> &nbsp; <span style="color:var(--assumed)">◌ assumed known</span>' });
+    const hint = h('div', { class: 'legend-hint hide-sm', 'aria-hidden': 'true', html: '<b>Drag</b> to orbit · <b>Scroll</b> to zoom · <b>Click</b> a star · <b>Double-click</b> to open<br><span style="color:#38e1ff">━ builds on</span> &nbsp; <span style="color:#ffb347">━ leads to</span> &nbsp; <span style="color:var(--gold)">◯ star earned</span> &nbsp; <span style="color:var(--fading)">◯ star fading</span> &nbsp; <span style="color:var(--assumed)">◌ assumed known</span>' });
     const intro = h(
       'div',
       { class: 'sr-only' },
@@ -120,7 +121,9 @@ route(
           const isMine = save().profile?.grade === r.grade;
           const open = openRealms.has(r.grade);
           const listId = `realm-list-${r.grade}`;
-          const bossText = done ? `${r.boss.name} defeated! Fight again` : ready ? `Boss ready: ${r.boss.name}` : `Boss locked: it unlocks at 60% mastery`;
+          // The gate's own words (progression.ts): what counts, how many it needs, how many more.
+          const gate = bossGateText(r.grade, r);
+          const bossText = gate.label;
           const bossBtn = h(
             'button',
             {
@@ -136,7 +139,8 @@ route(
                   go('boss', r.grade);
                 } else {
                   sfx.wrong();
-                  announce(`${r.boss.name} unlocks when you master 60% of ${r.title}.`);
+                  // Shown and read out: a locked boss says what it needs and how much is left.
+                  toast('🔒', `${r.boss.name} is locked`, gate.detail, 6000);
                 }
               },
             },
@@ -165,7 +169,13 @@ route(
               'span',
               { class: 'realm-txt' },
               h('span', { class: 'nm' }, r.title, isMine ? h('span', { 'aria-hidden': 'true' }, ' 📍') : null, isMine ? h('span', { class: 'sr-only' }, ' (your grade)') : null),
-              h('span', { class: 'sub' }, `${r.name} · ${p.done}/${p.total} ★ earned${p.assumed ? ` · ${p.assumed} ☆` : ''}`),
+              h(
+                'span',
+                { class: 'sub' },
+                `${r.name} · `,
+                h('span', { 'aria-hidden': 'true' }, `${p.done}/${p.total} ★${p.assumed ? ` · ${p.assumed} ☆` : ''}`),
+                h('span', { class: 'sr-only' }, `${p.done} of ${p.total} concepts with a star${p.assumed ? `, ${p.assumed} assumed known` : ''}`),
+              ),
             ),
           );
           const row = h('div', { class: 'realm-item' + (open ? ' on' : '') }, main, bossBtn);
@@ -203,7 +213,7 @@ route(
               },
               h('span', { class: 'sw', 'aria-hidden': 'true' }),
               h('span', { class: 'dom-txt' }, h('span', { class: 'dom-nm' }, h('span', { 'aria-hidden': 'true' }, dom.icon + ' '), dom.name), h('span', { class: 'faint dom-desc' }, dom.desc)),
-              h('span', { class: 'cnt' }, `${m}/${n}`, h('span', { class: 'sr-only' }, ' earned')),
+              h('span', { class: 'cnt' }, h('span', { 'aria-hidden': 'true' }, `${m}/${n} ★`), h('span', { class: 'sr-only' }, `${m} of ${n} with a star`)),
             ),
           );
         }
@@ -231,7 +241,7 @@ route(
               },
               h('span', { class: 'ic', 'aria-hidden': 'true' }, t.icon),
               h('span', { class: 'thread-txt' }, h('span', { class: 'thread-nm' }, t.name), h('span', { class: 'desc' }, t.desc)),
-              h('span', { class: 'cnt' }, `${done}/${t.steps.length}`, h('span', { class: 'sr-only' }, ' earned')),
+              h('span', { class: 'cnt' }, h('span', { 'aria-hidden': 'true' }, `${done}/${t.steps.length} ★`), h('span', { class: 'sr-only' }, `${done} of ${t.steps.length} with a star`)),
             ),
           );
         }

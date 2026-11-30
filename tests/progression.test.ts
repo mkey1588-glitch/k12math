@@ -214,7 +214,7 @@ describe('bosses', () => {
     expect(recordBoss(4, true, true, 6).badges).toEqual(['flawless']);
   });
 
-  it('opens a realm boss at 60% mastery of the grade', () => {
+  it('opens a realm boss when 60% of the grade\'s concepts have a star', () => {
     const g1 = byGrade(1);
     const need = Math.ceil(g1.length * 0.6);
     master(g1.slice(0, need - 1).map((c) => c.id));

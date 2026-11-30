@@ -138,7 +138,7 @@ route(
         });
         card.append(
           h('h2', null, 'Where are you on your journey?'),
-          h('p', { class: 'muted', style: { margin: 0 } }, 'Pick your grade (or course). Everything up to it opens right away. Ideas beyond it unlock as you master what they build on.'),
+          h('p', { class: 'muted', style: { margin: 0 } }, 'Pick your grade (or course). Everything up to it opens right away. Ideas beyond it unlock when you earn a star on what they build on, or when the placement check finds you already know it.'),
           grid,
           stage,
           h('div', { class: 'onb-foot' }, h('button', { class: 'btn', onclick: () => ((step = 0), render()) }, '← Back'), h('button', { class: 'btn btn-primary', onclick: next }, 'Next →')),

@@ -48,7 +48,8 @@ export function learnTag(id: string, now = Date.now()): HTMLElement {
   const info = STATE_INFO[m.state];
   return h(
     'span',
-    { class: `tag learn-tag ${ICON_CLASS[m.state]}${m.due ? ' due' : ''}`, title: info.desc, dataset: { learn: m.state, due: String(m.due) } },
+    // No title: on plain text a tooltip would become the spoken name, and the tag should read as its state.
+    { class: `tag learn-tag ${ICON_CLASS[m.state]}${m.due ? ' due' : ''}`, dataset: { learn: m.state, due: String(m.due) } },
     h('span', { 'aria-hidden': 'true' }, info.icon + ' '),
     h('span', { class: 'sr-only' }, 'Learning record: '),
     learnLine(id, now),

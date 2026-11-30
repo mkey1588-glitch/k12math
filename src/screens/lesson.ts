@@ -66,7 +66,7 @@ route('lesson', 'dim', (root, id: string) => {
         status(id) === 'assumed'
           ? h('span', { class: 'tag tag-assumed', style: { '--c': 'var(--assumed)' }, title: 'From your placement check. Earn stars with the quest.' }, h('span', { 'aria-hidden': 'true' }, '☆ '), 'Assumed known')
           : h('span', { role: 'img', 'aria-label': `${stars(id)} of 3 stars`, html: starsHtml(stars(id)) }),
-        status(id) === 'earned' && isFading(id) ? h('span', { class: 'tag', style: { '--c': 'var(--fading)' }, title: 'Review it in the Review Orbit' }, '★ Fading') : null,
+        status(id) === 'earned' && isFading(id) ? h('span', { class: 'tag', style: { '--c': 'var(--fading)' }, title: 'Review it in the Review Orbit' }, h('span', { 'aria-hidden': 'true' }, '★ '), 'Star fading') : null,
         availabilityTag(id),
         learnTag(id),
         p?.plays ? h('span', { class: 'faint', style: { fontSize: '.8rem' } }, `best ${Math.round(p.best * 100)}% · ${p.plays} play${p.plays > 1 ? 's' : ''}`) : null,
@@ -302,7 +302,7 @@ function connectionMap(c: Concept): HTMLElement {
     const tcol = me ? '#0a0f2b' : st === 'locked' ? '#9aa3cf' : '#eef1ff';
     const badge = st === 'earned' ? ' ★' : st === 'assumed' ? ' ☆' : '';
     const dash = st === 'assumed' && !me ? ' stroke-dasharray="5 3"' : '';
-    const said = `${rel}${cc.title}, ${gradeLabel(cc.grade)}${st === 'earned' ? ', earned' : st === 'assumed' ? ', assumed known' : st === 'locked' ? ', locked' : ''}`;
+    const said = `${rel}${cc.title}, ${gradeLabel(cc.grade)}${st === 'earned' ? ', star earned' : st === 'assumed' ? ', assumed known' : st === 'locked' ? ', locked' : ''}`;
     // Every node but this concept's own is a link to its lesson, reached with Tab and opened with Enter.
     const a11y = me ? `role="img" aria-label="${escapeXml(`This lesson: ${cc.title}`)}"` : `role="link" tabindex="0" aria-label="${escapeXml(said)}"`;
     return `<g class="node" data-id="${id}" ${a11y}><rect x="${x}" y="${y}" width="${bw}" height="${bh}" rx="9" fill="${fill}" stroke="${col}" stroke-width="${me ? 0 : 1.5}"${dash}/>
