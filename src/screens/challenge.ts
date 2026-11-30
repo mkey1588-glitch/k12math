@@ -50,6 +50,16 @@ export function makeProblem(c: Concept, rng: Rng, level: Level, seen: Set<string
   return p;
 }
 
+/**
+ * Dev builds only: `window.__axiomSeed` (a number) seeds a run's questions,
+ * so a browser test can count on a given question (e2e/mobile.spec.ts).
+ * Production runs are always random.
+ */
+function devSeed(): number | undefined {
+  const s = import.meta.env.DEV ? (window as any).__axiomSeed : undefined;
+  return typeof s === 'number' && Number.isFinite(s) ? s : undefined;
+}
+
 export function anotherWayModal(c: Concept, used: Set<string>) {
   const lenses = orderedLenses(c);
   const L = lenses.find((l) => !used.has(l.kind)) ?? lenses[0];
@@ -96,7 +106,7 @@ route('challenge', 'dim', (root, arg: { id: string; mode: 'quest' | 'blitz' }) =
   let hinted = false;
   /** How much longer than a multiple-choice question the problem on screen takes (`timeFactor`). */
   let curFactor = 1;
-  const rng = new Rng();
+  const rng = new Rng(devSeed());
   const seen = new Set<string>();
   const usedLenses = new Set<string>();
   const results: boolean[] = [];

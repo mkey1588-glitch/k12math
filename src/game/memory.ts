@@ -91,8 +91,43 @@ export interface ReviewState {
 }
 
 export function schedule(step: number, now: number): ReviewState {
-  const n = clamp(Math.round(step), 0, INTERVALS.length - 1);
+  // A step that is not a number (never from a repaired save, see repairReview) starts over at the first interval.
+  const n = Number.isFinite(step) ? clamp(Math.round(step), 0, INTERVALS.length - 1) : 0;
   return { n, at: now, due: now + INTERVALS[n] * DAY };
+}
+
+/** A finite, positive time in ms. */
+const isTime = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
+
+/**
+ * A review schedule read from a save, made usable with the scheduling rules
+ * above. `migrate` (core/save.ts) calls it for every concept, so saves read
+ * from this device, from the Claude account and from save codes all pass
+ * through it.
+ *  - `at` (last practice) must be a positive finite time; otherwise the
+ *    concept's last play, otherwise now.
+ *  - `n` (interval step) must be a whole number from 0 to 4. A number out of
+ *    range is clamped, as `schedule` does. A missing or non-numeric step is
+ *    read from a valid `due` (the interval nearest to due − at); otherwise it
+ *    is set as a first review sets it from the stars (`firstReview`: 1 star →
+ *    step 0, 2 → 1, 3 → 2).
+ *  - `due` must be a finite time after `at`, and is then kept as it is (an
+ *    overdue review stays due); otherwise it is `at` plus the step's interval.
+ * A valid schedule comes back unchanged. Undefined when there is no schedule.
+ */
+export function repairReview(raw: unknown, o: { stars: number; last: number }, now: number): ReviewState | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const { n: rawN, at: rawAt, due: rawDue } = raw as Record<string, unknown>;
+  const atOk = isTime(rawAt);
+  const at: number = isTime(rawAt) ? rawAt : isTime(o.last) ? o.last : now;
+  const due: number | null = isTime(rawDue) && rawDue > at ? rawDue : null;
+  let n: number;
+  if (typeof rawN === 'number' && Number.isFinite(rawN)) n = clamp(Math.round(rawN), 0, INTERVALS.length - 1);
+  else if (atOk && due !== null) {
+    const days = (due - at) / DAY;
+    n = INTERVALS.reduce((best, iv, i) => (Math.abs(iv - days) < Math.abs(INTERVALS[best] - days) ? i : best), 0);
+  } else n = clamp(Math.round(o.stars) - 1, 0, INTERVALS.length - 1);
+  return { n, at, due: due ?? at + INTERVALS[n] * DAY };
 }
 
 /** The first review after a star: a stronger first quest waits longer (1★ 1 day, 2★ 3 days, 3★ 7 days). */

@@ -127,6 +127,16 @@ Save version 3 adds two fields:
 - A miss returns the concept to Learning, and it comes back the next day.
 - A 1-star legacy concept stays Learning until the learner gets enough independent answers.
 
+**Review schedules are checked on every read.** A save read from this device, from the Claude account or from a save code goes through `migrate`. That runs `repairReview` (`game/memory.ts`) on each concept's schedule `{ n, at, due }`:
+- **`at`** (last practice) must be a positive finite time. Otherwise the concept's last play is used, or failing that, now.
+- **`n`** (interval step) must be a whole number from 0 to 4:
+  - an out-of-range or fractional number is rounded and clamped, as `schedule()` does;
+  - a missing or non-numeric step is read from a valid due date (the interval nearest to due − at);
+  - otherwise it is set as a first review sets it from the stars (1 star → step 0, 2 → 1, 3 → 2).
+- **`due`** must be a finite time after `at`, and is then kept as it is, so an overdue review stays due. Otherwise it is `at` plus the step's interval.
+
+A valid schedule comes through unchanged, and stars, XP, badges and the learning record are untouched. Before this check, a schedule missing its step reached the game. A right review then computed `NaN` for the next step and date, which were stored as `null` and left the concept due forever. `schedule()` now also refuses a step that is not a number (it starts over at the first interval). Tests: `tests/schedules.test.ts` and `e2e/schedules.spec.ts`.
+
 **Merging two copies** of an explorer (two devices, or the device and the Claude account) takes the learning record that changed last, the way it takes the estimate. It also takes the newer `recent`. Stars, XP and badges still take the larger value or the union.
 
 **Save codes** carry the record and `recent` unchanged (`tests/evidence.test.ts`), and older codes migrate as above. An older version of the app that reads a version 3 save keeps the new fields as they are.
@@ -201,6 +211,7 @@ The same review-first box and learning tag appear in every lesson header and on 
 |---|---|
 | A lesson | `/?lesson=<concept id>`, for example <https://k12math-peach.vercel.app/?lesson=g3-fracline> or `?lesson=g2-time`. It opens the lesson as whoever played last. Someone new sets up an explorer first and gets that lesson as their featured first lesson ("You opened a link to this lesson."). |
 | The review that is due | `/?review` opens the Review Orbit when reviews are due, and the Atlas otherwise. |
+| A fixed question (dev builds) | `window.__axiomSeed = <number>` before a quest starts seeds its questions. For example, with one star on `g3-fraceq` (the quest starts at level 2), seed 3 opens with "Which is greater: 1/5 or 4/5?" (three choices); with none, seed 1 opens with a four-choice question (`e2e/mobile.spec.ts`). |
 | Hands-on questions only (dev builds) | `window.__axiomKind = 'widget'` before starting a quest. `window.__axiomProblem` shows the live problem and `window.__axiomInput` fills it (`e2e/fixtures.ts`). |
 | Earlier progress | Put a version 1 save under `localStorage['axiom-atlas-save-v1']` (see `saveFor` in `e2e/fixtures.ts`). It moves into the explorers book and migrates. |
 | Time passing | `timeTravel(page, days)` in `e2e/fixtures.ts` moves every time in the device's saves back and reloads. |
