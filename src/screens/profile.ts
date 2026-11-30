@@ -30,7 +30,7 @@ function radar(): string {
     return [c + Math.cos(a) * r, c + Math.sin(a) * r];
   };
   const said = DOMAIN_ORDER.map((d) => `${DOMAINS[d].name} ${Math.round(domainProgress(d).pct * 100)}%`).join(', ');
-  let s = `<svg class="radar" viewBox="0 0 ${W} ${W}" role="img" aria-label="Strand mastery: ${said}">`;
+  let s = `<svg class="radar" viewBox="0 0 ${W} ${W}" role="img" aria-label="Stars by strand, as a share of the stars each strand can give: ${said}">`;
   for (const k of [0.25, 0.5, 0.75, 1]) {
     s += `<polygon points="${DOMAIN_ORDER.map((_, i) => pt(i, R * k).join(',')).join(' ')}" fill="none" stroke="rgba(150,170,255,.15)"/>`;
   }

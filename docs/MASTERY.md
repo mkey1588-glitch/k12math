@@ -76,6 +76,35 @@ Misses outside a due review lower the estimate. Practice and mastery are only ta
 
 The code names follow this split. `earned(id)` is the old star test, renamed, and `NodeStatus` uses `'earned'`. `mastered(id)` and `learnStateOf(id)` read the evidence.
 
+### Wording: stars for game rewards, "Mastered" for the learning record
+
+Wherever the interface shows game rewards, it uses star words. "Mastered" (and Practiced, Learning, Not started) appears only for the learning record. Visible text and accessible names say the same thing; `tests/wording.test.ts` and `e2e/wording.spec.ts` check this.
+
+| Where | Game reward (stars) | Learning record |
+|---|---|---|
+| Atlas legend | "◯ star earned", "◯ star fading", "◌ assumed known" | — |
+| Star mark on chips and cards (`statusMark`) | "Star earned" or "Star earned, fading: review it" (screen readers: "(star earned)") | — |
+| Realms side panel | "Grade 3 · 1/18 ★" (screen readers: "1 of 18 concepts with a star") | — |
+| Strands and threads | "4/12 ★" (screen readers: "4 of 12 with a star") | — |
+| Concept card | "1 of 3 stars. Star earned" | Tag "Learning record: Practiced · review tomorrow", with a sentence |
+| Lesson header | "1 of 3 stars"; "★ Star fading" when its review is due | Same tag |
+| Quest results | "You earned 1 star on …" | Same tag and sentence |
+| Review Orbit | "“…” shines again!" / "This star will come back tomorrow." | Same tag after each answer (for example "Mastered" after a right review when due) |
+| Profile | "Stars", "Stars by strand and grade" (the radar reads "Stars by strand, as a share of the stars each strand can give") | "Mastered" (count), and the Mastered, Practiced and Learning lists |
+| Scope chart | "★ star earned", "★ star fading"; chips read "…, star earned" | — |
+| Badges | "Earn a star on …" | — |
+| Onboarding | "Ideas beyond it unlock when you earn a star on what they build on, or when the placement check finds you already know it." | "A concept is mastered when you get it right on your own, and again in a review a day or more later." |
+
+**Boss gate** (`bossGate` and `bossGateText` in `game/progression.ts`). The rule is unchanged: a realm boss opens when at least 60% of the grade's concepts have a star or are assumed known by the placement check, or when free roam is on. "Needed" is the fewest concepts that pass that rule. The button's title, its accessible name and the message shown when a locked boss is pressed use the same words, for example for Grade 3 (18 concepts):
+
+- **Locked (10 with a star):** "Boss locked: Gearmaw the Multiplier unlocks when 11 of the 18 concepts in Grade 3 (60%) have a star. You have 10, so 1 more to go."
+- **Ready (11 with a star):** "Boss ready: Gearmaw the Multiplier. 11 of the 18 concepts in Grade 3 have a star: 11 or more (60%) open the gate."
+- **With a placement check:** "have a star" reads "have a star or are assumed known from your placement check".
+- **With free roam:** "Boss ready: Gearmaw the Multiplier. Free roam is on, so every boss is open."
+- **Defeated:** "Gearmaw the Multiplier defeated! Fight again" (unchanged).
+
+Pressing a locked boss shows its requirement on screen and reads it out (a toast). Before this change it was only read out.
+
 ## 5. Saves: version 3, migration and how earlier progress enters review
 
 Save version 3 adds two fields:

@@ -23,6 +23,7 @@ import { makeProblem } from './challenge';
 import { orbitPlan, recordProblem, reviewAnswer, reviewBudget, fadingStars } from '../game/mastery';
 import { conceptChip } from './atlas';
 import { world } from '../world';
+import { learnTag } from '../ui/learning';
 import type { Level, Problem } from '../data/types';
 
 const LEVEL: Level = 2;
@@ -133,6 +134,8 @@ route('review', 'dim', (root) => {
           'div',
           { class: 'msg' },
           h('b', null, ok ? `“${c.title}” shines again!` : 'Not quite. This star will come back tomorrow.'),
+          // The learning record after this review: a right answer alone, when due, makes practice mastered.
+          h('div', { class: 'rev-learn' }, learnTag(id)),
           !ok ? answerReveal(p) : null,
           mis ? misNote(mis) : null,
           p.explain ? explainBlock(p.explain) : null,
