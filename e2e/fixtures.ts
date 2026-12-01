@@ -196,6 +196,28 @@ export async function live(page: Page): Promise<{ seq: number; p: LiveProblem | 
   });
 }
 
+/**
+ * Wait until the page's animations have run (endless ones are skipped). A new
+ * question card slides in from 40 px to the right, and on a busy machine its
+ * entrance stays pending for a few frames before it runs: the card holds still
+ * there, so Playwright's "stable" check passes, and a tap aimed at it lands
+ * about 40 px right of the target once the card snaps into place. Wait for
+ * this before measuring anything on a new card to click by position.
+ */
+export async function animationsDone(page: Page): Promise<void> {
+  await page.evaluate(() =>
+    Promise.race([
+      Promise.all(
+        document
+          .getAnimations()
+          .filter((a) => a.effect?.getComputedTiming().endTime !== Infinity)
+          .map((a) => a.finished.catch(() => undefined)),
+      ),
+      new Promise((resolve) => setTimeout(resolve, 10_000)),
+    ]),
+  );
+}
+
 /** Wait until a problem newer than `after` is on screen and return it. */
 export async function nextProblem(page: Page, after = 0): Promise<{ seq: number; p: LiveProblem }> {
   await expect.poll(async () => (await live(page)).seq, { message: 'waiting for the next problem' }).toBeGreaterThan(after);
@@ -235,10 +257,15 @@ export async function answer(page: Page, p: LiveProblem, correct: boolean, o: { 
     await box.press('Enter');
     return { kind: 'num', correct, mis: null };
   }
+  // A number line: tap where the value is (the line runs from 40 px in from each end), measured
+  // once the card has settled, and check the marker landed there before locking it in.
   const line = card.locator('.place-wrap canvas');
+  await animationsDone(page);
   const b = (await line.boundingBox())!;
   const v = correct ? p.answer : p.answer - p.min! > (p.max! - p.min!) / 2 ? p.min! : p.max!;
   await line.click({ position: { x: 40 + ((v - p.min!) / (p.max! - p.min!)) * (b.width - 80), y: b.height * 0.55 } });
+  await expect(line).toHaveAttribute('aria-valuetext', /^Marker at /);
+  expect(Number(await line.getAttribute('aria-valuenow')), 'where the tap put the marker').toBeCloseTo(v, 6);
   await card.locator('.place-wrap .btn-primary').click();
   return { kind: 'place', correct, mis: null };
 }
