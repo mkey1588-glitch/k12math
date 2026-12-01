@@ -8,7 +8,7 @@ import { say } from '../core/speech';
 import { save, stars, persist, bus } from '../core/state';
 import { hud } from '../ui/hud';
 import { mascotSvg, ringSvg, starsHtml } from '../ui/art';
-import { ALL, get, status, dependents, related, threadsOf, pathTo, recommendations, repairSteps, gradeProgress, byDomain, byGrade, missingPrereqs, earned, assumed, ancestors, learnStateOf } from '../graph/graph';
+import { ALL, get, status, dependents, related, threadsOf, pathTo, recommendations, repairSteps, gradeProgress, byDomain, byGrade, missingPrereqs, earned, assumed, ancestors, learnStateOf, placementStart } from '../graph/graph';
 import { DOMAINS, DOMAIN_ORDER, REALMS, gradeLabel, gradeShort } from '../data/meta';
 import { THREADS } from '../data/threads';
 import { bossReady, bossDefeated, bossGateText } from '../game/progression';
@@ -435,7 +435,7 @@ route(
       const fading = fadingStars().length;
       const recent = save().recent;
       const resume = recent && get(recent.id) ? recent : null;
-      recsLabel.style.display = list.length || plan.length || resume ? '' : 'none';
+      recsLabel.style.display = list.length || plan.length || resume || placementStart() ? '' : 'none';
       if (resume) {
         // After a reload (or any return): pick up the lesson opened last.
         const rc = get(resume.id)!;
@@ -448,6 +448,26 @@ route(
               { type: 'button', class: 'rec panel resume-rec', style: { '--c': DOMAINS[rc.domain].color }, onclick: () => (sfx.select(), go('lesson', rc.id)) },
               h('span', { class: 't' }, h('span', { 'aria-hidden': 'true' }, '↩ '), `Resume: ${rc.title}`),
               h('span', { class: 's' }, resume.kind === 'quest' ? 'Your last quest · start it again from the lesson' : 'The lesson you opened last'),
+            ),
+          ),
+        );
+      }
+      // The placement check's suggested start, labeled apart from the grade the learner chose.
+      const start = placementStart();
+      const pl = save().placement;
+      if (start && pl) {
+        const estimate = gradeLabel(Math.max(0, Math.min(12, Math.round(pl.level))));
+        const chosen = gradeLabel(save().profile?.grade ?? pl.grade);
+        recs.appendChild(
+          h(
+            'div',
+            { role: 'listitem', class: 'rec-li' },
+            h(
+              'button',
+              { type: 'button', class: 'rec panel placement-rec', style: { '--c': DOMAINS[start.domain].color }, onclick: () => (sfx.select(), go('lesson', start.id)) },
+              h('span', { class: 't' }, h('span', { 'aria-hidden': 'true' }, '🧭 '), `Start here: ${start.title}`),
+              h('span', { class: 's' }, `Placement estimate: around ${estimate} · Selected grade: ${chosen}`),
+              h('span', { class: 'r' }, 'The first idea your placement check found you ready for.'),
             ),
           ),
         );
@@ -468,6 +488,7 @@ route(
         );
       }
       for (const c of list) {
+        if (c.id === start?.id) continue; // already offered above, as the placement's start
         const dom = DOMAINS[c.domain];
         const fix = repair.get(c.id);
         recs.appendChild(
@@ -589,7 +610,29 @@ route(
         'div',
         { class: 'tutorial panel' },
         h('span', { html: mascotSvg('mascot'), 'aria-hidden': 'true' }),
-        h('div', { class: 'grow' }, h('div', { style: { fontSize: '.98rem' } }, text), h('div', { class: 'row', style: { marginTop: '10px' } }, h('button', { class: 'btn btn-primary btn-sm', onclick: () => (t.remove(), sfx.click()) }, 'Got it!'))),
+        h(
+          'div',
+          { class: 'grow' },
+          h('div', { style: { fontSize: '.98rem' } }, text),
+          h(
+            'div',
+            { class: 'row', style: { marginTop: '10px' } },
+            h(
+              'button',
+              {
+                class: 'btn btn-primary btn-sm',
+                onclick: () => {
+                  t.remove();
+                  sfx.click();
+                  // Dismissed: the tour does not come back, after a reload either.
+                  save().atlasTour = true;
+                  persist();
+                },
+              },
+              'Got it!',
+            ),
+          ),
+        ),
       );
       root.appendChild(t);
       say(text);
@@ -622,7 +665,8 @@ route(
         focusOn(card.querySelector('.path-list h3') ?? card.querySelector('h2'));
       }, 400);
     }
-    if (arg?.tutorial || !save().stats.answered) setTimeout(tutorial, 900);
+    // The tour, for a new explorer, until it is dismissed (whether or not quests were played yet).
+    if (!save().atlasTour && (arg?.tutorial || !save().stats.answered)) setTimeout(tutorial, 900);
     if (innerWidth < 640) setSide(false);
     sfx.setMood('calm');
     persist();

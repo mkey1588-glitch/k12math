@@ -16,13 +16,22 @@ export function plainLabel(s: string): string {
   return s.replace(PICTO, '').replace(/\s+/g, ' ').trim();
 }
 
+/** Options for reading math as words. */
+export interface SpeakOptions {
+  /**
+   * Fractions of two whole numbers in words, the way the number line reads
+   * them ("one over three" rather than "1 over 3"): for accessible names.
+   */
+  numberWords?: boolean;
+}
+
 /** Strip markup to plain words: TeX becomes words, bold and emoji go, each line ends a sentence. */
-export function speakable(s: string): string {
+export function speakable(s: string, o: SpeakOptions = {}): string {
   return s
     .replace(/([^.!?:;,\s])[ \t]*\n+/g, '$1.\n') // each line of a worked explanation is its own sentence
     .replace(/\\\$(?=\d)/g, '\u0001') // "\$1.25" is read as "$1.25"
     .replace(/\\\$/g, ' dollars ')
-    .replace(/\$\$([^$]+)\$\$|\$([^$]+)\$/g, (_, a: string | undefined, b: string | undefined) => ` ${texToWords(a ?? b ?? '')} `)
+    .replace(/\$\$([^$]+)\$\$|\$([^$]+)\$/g, (_, a: string | undefined, b: string | undefined) => ` ${texToWords(a ?? b ?? '', o)} `)
     .replace(/\*\*?/g, '')
     .replace(PICTO, '')
     .replace(/\s+([.,;:!?)])/g, '$1')
@@ -90,7 +99,7 @@ function tokenize(src: string): Tok[] {
 }
 
 /** Read TeX as words: "\frac{3}{4}" → "3 over 4", "x^2" → "x squared", "\sqrt{2}" → "square root of 2". */
-export function texToWords(src: string): string {
+export function texToWords(src: string, o: SpeakOptions = {}): string {
   /** The token list being read (a group's tokens while reading inside it) and the cursor in it. */
   let toks = tokenize(src);
   let pos = 0;
@@ -164,6 +173,8 @@ export function texToWords(src: string): string {
       const part = (s: string) => (/\s/.test(tidy(s)) ? `(${tidy(s)})` : tidy(s));
       const a = part(arg());
       const b = part(arg());
+      // Two whole numbers, for an accessible name: "one over three", as the number line says it.
+      if (o.numberWords && /^\d+$/.test(a) && /^\d+$/.test(b)) return ` ${numberWord(Number(a))} over ${numberWord(Number(b))} `;
       return ` ${a} over ${b} `;
     }
     if (v === 'sqrt') {

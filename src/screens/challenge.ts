@@ -52,10 +52,11 @@ export function makeProblem(c: Concept, rng: Rng, level: Level, seen: Set<string
 
 /**
  * Dev builds only: `window.__axiomSeed` (a number) seeds a run's questions,
- * so a browser test can count on a given question (e2e/mobile.spec.ts).
+ * so a browser test can count on a given question (e2e/mobile.spec.ts,
+ * e2e/names.spec.ts). The Review Orbit uses it too.
  * Production runs are always random.
  */
-function devSeed(): number | undefined {
+export function devSeed(): number | undefined {
   const s = import.meta.env.DEV ? (window as any).__axiomSeed : undefined;
   return typeof s === 'number' && Number.isFinite(s) ? s : undefined;
 }

@@ -91,7 +91,13 @@ export function renderProblem(
   const el = h('div', { class: 'prob-card panel enter', role: 'group', 'aria-labelledby': qid });
   if (o.label) el.appendChild(h('div', { class: 'prob-num' }, o.label));
   if (o.onSay) el.appendChild(h('button', { type: 'button', class: 'icon-btn prob-say', title: 'Read aloud', 'aria-label': 'Read the question aloud', onclick: o.onSay }, '🔊'));
-  const question = h('div', { class: 'prob-q', id: qid, html: md(p.q) });
+  // A number-line question is named in words, its fractions read the way the line's slider reads
+  // them ("Place one over three on the number line"): the drawn math stays on screen but is hidden
+  // from assistive technology, and the words stand in for it (as on multiple-choice buttons).
+  const question =
+    p.kind === 'place'
+      ? h('div', { class: 'prob-q', id: qid }, h('div', { 'aria-hidden': 'true', html: md(p.q) }), h('span', { class: 'sr-only' }, speakable(p.q, { numberWords: true })))
+      : h('div', { class: 'prob-q', id: qid, html: md(p.q) });
   el.appendChild(question);
   if (p.visual) el.appendChild(h('div', { class: 'prob-visual', html: p.visual }));
   /** What gets focus first: the answer box for typed answers, the question otherwise. */

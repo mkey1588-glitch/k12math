@@ -303,6 +303,8 @@ export function applyPlacement(r: PlacementResult, now = Date.now()) {
     n++;
   }
   s.placement = { at: now, grade: r.grade, asked: r.asked, assumed: n, level: Math.round(r.level * 100) / 100 };
+  // The suggested starting lesson: the first concept on the frontier, nearest the learner's level.
+  if (r.frontier.length) s.placement.start = r.frontier[0];
   persist();
 }
 
