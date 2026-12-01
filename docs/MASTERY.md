@@ -177,6 +177,12 @@ The loop is in `src/challenges/correction.ts` (the wrong-placement diagnosis is 
    It is answered with no hint and counts as an **independent** answer: the independent retry.
 6. **Scoring:** the quest's score, hearts and stars come only from its regular questions (the first try lost its heart). The guided step and the follow-up change only the learning record.
 
+**Questions named in words.** A number-line question group is named by the same math-to-speech formatter that reads questions aloud (`speakable` in `core/words.ts`). Its `numberWords` option reads fractions of two whole numbers the way the slider does:
+- "Place one over three on the number line."
+- "A trail is 1 mile long, with a flag every one over four mile. Mark three over four mile from the start." The unit stays with each fraction.
+
+The drawn math stays on screen and is hidden from assistive technology, with the words standing in for it, as on multiple-choice buttons. Before this change the group was named "Place 1 3 on the number line." It applies wherever a number-line question appears: the Quest, the Review Orbit, and the correction loop's guided and "on your own" steps. The read-aloud button, the slider (named for its range and jump, for example "Number line from zero to one, in jumps of one over three") and its keys are unchanged. Tests: `tests/names-placement.test.ts` and `e2e/names.spec.ts`.
+
 **Keyboard and screen readers on the number line**
 - **Help text** under the line, linked to it with `aria-describedby`: "→ moves one jump (the first press lands one jump from 0), ← moves back, Home goes to 0 and End to 1. Enter or Lock it in checks your answer."
 - **First press:** with no marker yet, the marker starts from the left end, so counting presses counts jumps.
@@ -201,6 +207,16 @@ The loop is in `src/challenges/correction.ts` (the wrong-placement diagnosis is 
 
 The same review-first box and learning tag appear in every lesson header and on concept cards.
 
+**After a placement check**
+- **Stored start:** the result stores its suggested starting lesson as `placement.start`, the first concept on the check's frontier (not known yet, with everything it builds on known, nearest the learner's level).
+- **Onboarding:** the featured first lesson is that lesson.
+- **Atlas:** it shows as "🧭 Start here: …", labeled "Placement estimate: around Grade 2 · Selected grade: Grade 3" with the reason "The first idea your placement check found you ready for.", and opens the lesson directly. It stays until that lesson earns a star; a new placement check replaces it.
+- **Resume:** "Resume" (the lesson opened last) stays a separate card.
+- **Profile:** it says "Placement estimate" and "Selected grade".
+- **Nothing else changes:** stars, the learning record and the stored placement are untouched.
+
+**The Atlas tour.** Pressing "Got it!" is saved with the explorer (`Save.atlasTour`, which merges across copies as "either one dismissed it"). Before, the tour came back on every visit for anyone with no quest answers, including a learner who had taken the placement check.
+
 **After a reload**
 - The Atlas's recommendations start with "↩ Resume: <the lesson or quest opened last>" (`Save.recent`).
 - They are followed by "🪐 Review Orbit · N reviews due · M questions" when reviews are due.
@@ -211,7 +227,7 @@ The same review-first box and learning tag appear in every lesson header and on 
 |---|---|
 | A lesson | `/?lesson=<concept id>`, for example <https://k12math-peach.vercel.app/?lesson=g3-fracline> or `?lesson=g2-time`. It opens the lesson as whoever played last. Someone new sets up an explorer first and gets that lesson as their featured first lesson ("You opened a link to this lesson."). |
 | The review that is due | `/?review` opens the Review Orbit when reviews are due, and the Atlas otherwise. |
-| A fixed question (dev builds) | `window.__axiomSeed = <number>` before a quest starts seeds its questions. For example, with one star on `g3-fraceq` (the quest starts at level 2), seed 3 opens with "Which is greater: 1/5 or 4/5?" (three choices); with none, seed 1 opens with a four-choice question (`e2e/mobile.spec.ts`). |
+| A fixed question (dev builds) | `window.__axiomSeed = <number>` before a quest or a Review Orbit starts seeds its questions. At level 2 in `g3-fracline`, seed 7 opens with "Place 1/3 on the number line" (`e2e/names.spec.ts`). For example, with one star on `g3-fraceq` (the quest starts at level 2), seed 3 opens with "Which is greater: 1/5 or 4/5?" (three choices); with none, seed 1 opens with a four-choice question (`e2e/mobile.spec.ts`). |
 | Hands-on questions only (dev builds) | `window.__axiomKind = 'widget'` before starting a quest. `window.__axiomProblem` shows the live problem and `window.__axiomInput` fills it (`e2e/fixtures.ts`). |
 | Earlier progress | Put a version 1 save under `localStorage['axiom-atlas-save-v1']` (see `saveFor` in `e2e/fixtures.ts`). It moves into the explorers book and migrates. |
 | Time passing | `timeTravel(page, days)` in `e2e/fixtures.ts` moves every time in the device's saves back and reloads. |

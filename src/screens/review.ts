@@ -19,7 +19,7 @@ import { DOMAINS, STAGES } from '../data/meta';
 import { renderProblem, answerText, spokenPrompt, type ProblemView, type Given } from '../challenges/render';
 import { misconceptionFor, misNote, explainBlock, answerReveal } from '../challenges/feedback';
 import { loopKind, runCorrection } from '../challenges/correction';
-import { makeProblem } from './challenge';
+import { devSeed, makeProblem } from './challenge';
 import { orbitPlan, recordProblem, reviewAnswer, reviewBudget, fadingStars } from '../game/mastery';
 import { conceptChip } from './atlas';
 import { world } from '../world';
@@ -32,7 +32,7 @@ const XP_EACH = 8;
 route('review', 'dim', (root) => {
   const st = STAGES[learnerStage()];
   const plan = orbitPlan();
-  const rng = new Rng();
+  const rng = new Rng(devSeed());
   const seen = new Set<string>();
   const results: boolean[] = [];
   const missed = new Set<string>();

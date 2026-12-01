@@ -1032,3 +1032,6 @@ body.hc.dim-galaxy #galaxy-host { filter: blur(6px) brightness(0.3); }
   /* The way to the full path stands on its own line: a finger-sized target. */
   .review-first .path-link { display: inline-flex; align-items: center; min-height: 44px; }
 }
+/* The placement check's suggested start: a little wider, with a one-line reason. */
+.rec.placement-rec { width: 250px; background: linear-gradient(135deg, color-mix(in srgb, var(--c) 16%, transparent), rgba(12, 18, 44, .84)); border-color: color-mix(in srgb, var(--c) 50%, transparent); }
+.rec .r { display: block; font-size: .75rem; color: var(--text-2); margin-top: 3px; }

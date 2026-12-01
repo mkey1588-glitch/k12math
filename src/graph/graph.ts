@@ -282,12 +282,22 @@ export function prereqsToReview(id: string, limit = 2, now = Date.now()): Review
 }
 
 /**
+ * The placement check's suggested starting lesson (the first concept on its
+ * frontier), while it has no star yet. Undefined without a placement check.
+ */
+export function placementStart(): Concept | undefined {
+  const id = save().placement?.start;
+  return id && byId.has(id) && !earned(id) ? byId.get(id) : undefined;
+}
+
+/**
  * The lesson to feature for a learner who has just chosen a grade (and taken
- * or skipped the placement check): the top recommendation, a short reason in
- * plain words, and the prerequisites worth reviewing first.
+ * or skipped the placement check): the placement check's starting lesson when
+ * there is one, otherwise the top recommendation; a short reason in plain
+ * words; and the prerequisites worth reviewing first.
  */
 export function firstLesson(now = Date.now()): { concept: Concept; reason: string; review: ReviewPick[] } | undefined {
-  const c = recommendations(1, now)[0];
+  const c = placementStart() ?? recommendations(1, now)[0];
   if (!c) return undefined;
   return { concept: c, reason: lessonReason(c, now), review: prereqsToReview(c.id, 2, now) };
 }

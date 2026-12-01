@@ -158,7 +158,7 @@ route('profile', 'dim', (root) => {
       ? h(
           'div',
           { style: { fontSize: '.9rem' } },
-          `Placement check on ${new Date(pl.at).toLocaleDateString()}: ${pl.asked} questions, working around ${gradeLabel(Math.max(0, Math.min(12, Math.round(pl.level))))}. `,
+          `Placement check on ${new Date(pl.at).toLocaleDateString()}: ${pl.asked} questions. Placement estimate: working around ${gradeLabel(Math.max(0, Math.min(12, Math.round(pl.level))))} (your selected grade is ${gradeLabel(p.grade)}). `,
           h('b', null, `${assumedN} idea${assumedN === 1 ? '' : 's'} assumed known ☆`),
           ' (earn their stars any time).',
         )
@@ -254,7 +254,7 @@ route('profile', 'dim', (root) => {
       h(
         'div',
         { class: 'row', style: { marginTop: '10px', gap: '8px' } },
-        h('label', { class: 'faint', style: { fontSize: '.85rem' }, for: 'prof-grade' }, 'Grade:'),
+        h('label', { class: 'faint', style: { fontSize: '.85rem' }, for: 'prof-grade' }, 'Selected grade:'),
         h(
           'select',
           {

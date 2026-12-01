@@ -233,6 +233,7 @@ export function mergeSaves(a: Save, b: Save, aNewer: boolean): Save {
     review,
     placement: placement ? { ...placement } : null,
     recent: (b.recent?.at ?? -Infinity) > (a.recent?.at ?? -Infinity) ? (b.recent ?? null) : (a.recent ?? null),
+    atlasTour: !!(a.atlasTour || b.atlasTour),
   };
 }
 

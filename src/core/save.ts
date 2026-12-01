@@ -42,6 +42,8 @@ export interface PlacementRecord {
   assumed: number;
   /** Estimated working level on the grade scale (3.2 ≈ Grade 3). */
   level: number;
+  /** The suggested starting lesson: the first concept on the check's frontier (not known yet, its prerequisites known). */
+  start?: string;
 }
 
 /** Who the explorer is. A nickname only: the game keeps no other personal details. */
@@ -88,6 +90,8 @@ export interface Save {
   placement: PlacementRecord | null;
   /** The lesson or quest opened last (null: none yet). */
   recent: Recent | null;
+  /** The Atlas tour was dismissed ("Got it!"): it does not come back. */
+  atlasTour: boolean;
 }
 
 /** Longest nickname, in characters. */
@@ -106,6 +110,7 @@ export function freshSave(): Save {
     review: { day: '', done: 0 },
     placement: null,
     recent: null,
+    atlasTour: false,
   };
 }
 
@@ -135,8 +140,9 @@ export function migrate(d: any, now = Date.now()): Save {
     bosses: { ...src.bosses },
     badges: Array.isArray(src.badges) ? src.badges : [],
     review: { ...f.review, ...src.review },
-    placement: src.placement ?? null,
+    placement: cleanPlacement(src.placement),
     recent: cleanRecent(src.recent),
+    atlasTour: src.atlasTour === true,
   };
   const before3 = !(typeof src.v === 'number' && src.v >= 3);
   for (const [id, raw] of Object.entries<any>(src.progress ?? {})) {
@@ -169,6 +175,14 @@ export function migrate(d: any, now = Date.now()): Save {
     out.progress[id] = p;
   }
   return out;
+}
+
+/** The placement record as stored; a suggested start that is not a concept id is dropped. */
+function cleanPlacement(x: unknown): PlacementRecord | null {
+  if (!x || typeof x !== 'object') return null;
+  const r = { ...(x as PlacementRecord) };
+  if (r.start !== undefined && typeof r.start !== 'string') delete r.start;
+  return r;
 }
 
 /** The lesson to resume, when it is well formed. */
